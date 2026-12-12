@@ -1,5 +1,6 @@
 // UI smoke test. Build target/dashboard and the debug executable first.
 import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm, readdir } from "node:fs/promises";
@@ -29,17 +30,26 @@ try {
     headless: true,
   });
   const page = await browser.newPage({ baseURL });
-  const failures = [];
+  const failures = new Set();
+  const report = { paths: [], errors: [], httpErrors: [] };
+  const fail = (message) => {
+    failures.add(message);
+    if (!report.errors.includes(message)) report.errors.push(message);
+  };
   await page.route(/^https?:\/\//, (route) => {
     const url = new URL(route.request().url());
     if (url.origin === baseURL) return route.continue();
-    if (url.pathname.includes("monaco-editor"))
-      failures.push("External editor dependency " + url.hostname);
+    if (url.pathname.includes("monaco-editor")) fail("External editor dependency " + url.hostname);
     return route.abort();
   });
-  page.on("pageerror", (e) => failures.push(page.url() + " " + e.message));
+  page.on("pageerror", (e) => fail(new URL(page.url()).pathname + " " + e.message));
   page.on("response", (r) => {
-    if (r.url().startsWith(baseURL) && r.status() >= 400) failures.push(r.status() + " " + r.url());
+    const url = new URL(r.url());
+    if (url.origin === baseURL && r.status() >= 400) {
+      const key = r.status() + " " + r.request().method() + " " + url.pathname;
+      if (!failures.has(key)) report.httpErrors.push(key);
+      failures.add(key);
+    }
   });
   await page.goto("/");
   await page.waitForURL("**/dashboard/onboarding");
@@ -95,22 +105,42 @@ try {
   const root = "src/app/(dashboard)/dashboard";
   const paths = (await readdir(root, { recursive: true }))
     .filter((p) => p === "page.tsx" || p.endsWith("/page.tsx"))
-    .map((p) => p.slice(0, -8).replace(/\/$/, "").replace("[id]", "openai"));
+    .map((p) =>
+      p
+        .slice(0, -8)
+        .replace(/\/$/, "")
+        .replace("cli-code/[id]", "cli-code/claude")
+        .replace("cli-agents/[id]", "cli-agents/openclaw")
+        .replace("[kind]", "embedding")
+        .replace("[id]", "openai")
+        .replace("[name]", "fixture")
+    );
   for (const path of paths) {
     const url = "/dashboard" + (path ? "/" + path : "");
-    await page.goto(path === "translator" ? url + "?advanced=rawjson" : url, {
-      waitUntil: "domcontentloaded",
-    });
-    await page.locator("#root > *").first().waitFor({ timeout: 10000 });
-    if (["translator", "playground"].includes(path)) {
-      await page.locator(".monaco-editor .view-lines").first().waitFor({ timeout: 10000 });
+    report.paths.push(url);
+    const params =
+      path === "translator" ? "?advanced=rawjson" : path === "playground" ? "?tab=api" : "";
+    try {
+      await page.goto(url + params, { waitUntil: "domcontentloaded", timeout: 15000 });
+      await page.locator("#root > *").first().waitFor({ timeout: 6000 });
+      if (["translator", "playground"].includes(path)) {
+        await page.locator(".monaco-editor .view-lines").first().waitFor({ timeout: 10000 });
+      }
+      await page.waitForTimeout(450);
+      const text = await page.locator("body").innerText();
+      if (!text || text.includes("Invalid Date") || text.includes("Page not found"))
+        fail(url + " invalid body");
+    } catch (err) {
+      fail(url + " " + err.message.split("\n")[0]);
     }
-    await page.waitForTimeout(450);
-    let text = await page.locator("body").innerText();
-    if (!text || text.includes("Invalid Date") || text.includes("Page not found"))
-      failures.push(url + " invalid body");
   }
-  assert.deepEqual(failures, []);
+  await writeFile("target/browser-report.json", JSON.stringify(report, null, 2) + "\n");
+  console.log({
+    paths: paths.length,
+    pageErrors: report.errors.length,
+    httpErrors: report.httpErrors.length,
+  });
+  assert.deepEqual([...failures], []);
   console.log("Onboarding, login and " + paths.length + " dashboard paths passed");
 } finally {
   await browser?.close();

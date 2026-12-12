@@ -106,6 +106,13 @@ fn task_view(db: &Connection, mut v: Value) -> Result<Value> {
             v[b] = serde_json::from_str(s).unwrap_or_default();
         }
     }
+    // Older tasks and requests with no-log policies have no stored input.
+    if !v["input"].is_object() {
+        v["input"] = json!({});
+    }
+    if !v["input"]["messages"].is_array() {
+        v["input"]["messages"] = json!([]);
+    }
     if !v["artifacts"].is_array() {
         v["artifacts"] = json!([]);
     }

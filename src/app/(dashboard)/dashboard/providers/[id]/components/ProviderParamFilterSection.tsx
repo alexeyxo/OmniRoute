@@ -109,7 +109,7 @@ function useDirtySetter<T>(setValue: (value: T) => void, setDirty: (value: boole
 }
 
 function useProviderParamFilterConfig(providerId: string, t: Translate) {
-  const notify = useNotificationStore();
+  const notify = useNotificationStore((state) => state.addNotification);
   const [, setConfig] = useState<ParamFilterConfig>({ block: [], allow: [], autoLearn: false });
   // Loading is derived: true until a load attempt for the CURRENT provider
   // settles — this also re-shows the skeleton when providerId changes.
@@ -137,7 +137,7 @@ function useProviderParamFilterConfig(providerId: string, t: Translate) {
         setAllowTextState(formatCommaList(outcome.config.allow));
         setAutoLearnState(outcome.config.autoLearn);
       } else {
-        notify.notify(t("paramFiltersLoadError", { error: outcome.error }), "error");
+        notify({ message: t("paramFiltersLoadError", { error: outcome.error }), type: "error" });
       }
       setLoadedProviderId(providerId);
     };
@@ -155,9 +155,9 @@ function useProviderParamFilterConfig(providerId: string, t: Translate) {
       await putParamFilterConfig(providerId, body);
       setConfig(body);
       setDirty(false);
-      notify.notify(t("paramFiltersSaveSuccess"), "success");
+      notify({ message: t("paramFiltersSaveSuccess"), type: "success" });
     } catch (err) {
-      notify.notify(t("paramFiltersSaveError", { error: errorMessage(err) }), "error");
+      notify({ message: t("paramFiltersSaveError", { error: errorMessage(err) }), type: "error" });
     } finally {
       setSaving(false);
     }
@@ -172,9 +172,9 @@ function useProviderParamFilterConfig(providerId: string, t: Translate) {
       setAllowTextState("");
       setAutoLearnState(false);
       setDirty(false);
-      notify.notify(t("paramFiltersResetSuccess"), "success");
+      notify({ message: t("paramFiltersResetSuccess"), type: "success" });
     } catch (err) {
-      notify.notify(t("paramFiltersResetError", { error: errorMessage(err) }), "error");
+      notify({ message: t("paramFiltersResetError", { error: errorMessage(err) }), type: "error" });
     } finally {
       setSaving(false);
     }
