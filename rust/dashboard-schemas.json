@@ -34,6 +34,133 @@
     ],
     "additionalProperties": false
   },
+  "param-filters": {
+    "type": "object",
+    "properties": {
+      "block": {
+        "maxItems": 500,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "trim": true
+        }
+      },
+      "allow": {
+        "maxItems": 500,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "trim": true
+        }
+      },
+      "models": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "trim": true
+        },
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "block": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "trim": true
+              }
+            },
+            "allow": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200,
+                "trim": true
+              }
+            }
+          }
+        }
+      },
+      "autoLearn": {
+        "type": "boolean"
+      }
+    }
+  },
+  "cc-alias": {
+    "oneOf": [
+      {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "const": "provider"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "value"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "const": "model"
+          },
+          "modelId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "trim": true
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "on",
+                  "off"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "modelId",
+          "value"
+        ]
+      }
+    ]
+  },
   "evalRun": {
     "type": "object",
     "properties": {

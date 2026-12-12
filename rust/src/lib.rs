@@ -43,6 +43,7 @@ mod operations;
 mod pace;
 mod preferences;
 mod price_sync;
+mod provider_options;
 mod providers;
 mod proxy;
 mod registered;
@@ -270,6 +271,7 @@ fn build_state(
         snapshot: RwLock::new(Arc::new(Snapshot {
             routes,
             combos,
+            filters: Default::default(),
             mappings: vec![],
             fallbacks: Default::default(),
             settings: Default::default(),

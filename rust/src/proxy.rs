@@ -470,6 +470,14 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         payload["model"] = json!(t.model);
         if app.server.is_some() {
             preferences::apply(&snapshot.settings, &mut payload, path);
+            if matches!(path, "chat/completions" | "messages" | "responses")
+                && let Some(config) = snapshot
+                    .filters
+                    .get(&provider.id)
+                    .or_else(|| snapshot.filters.get(&provider.alias))
+            {
+                provider_options::filter(config, &provider.id, &t.model, &mut payload);
+            }
             if kiro.is_none() {
                 cache::prompt(&snapshot.settings, &mut payload, path, &provider.id);
             }

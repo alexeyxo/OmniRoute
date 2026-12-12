@@ -91,6 +91,7 @@ try {
     assert.equal(cancel.status, 200);
     const task = (await get("a2a/tasks")).tasks.find((t) => t.id === "cancel-demo");
     assert.deepEqual(task.artifacts, []);
+    assert.deepEqual(task.input.messages, []);
     assert.deepEqual(
       task.events.map((e) => e.state),
       ["submitted", "working", "cancelled"]
@@ -133,6 +134,56 @@ try {
     assert.deepEqual(await get("resilience"), await (await GET()).json());
   }
   console.log("Resilience GET and consecutive PATCH responses match TypeScript");
+  for (const [kind, changes] of [
+    [
+      "param-filters",
+      [
+        {
+          block: ["temperature", "max_tokens"],
+          allow: ["temperature"],
+          models: { small: { block: ["stream"], allow: ["max_tokens"] } },
+          autoLearn: true,
+        },
+        { allow: ["temperature"] },
+      ],
+    ],
+    [
+      "cc-alias",
+      [
+        { scope: "provider", value: "on" },
+        { scope: "model", modelId: "x/y", value: "off" },
+        { scope: "model", modelId: "x/y", value: null },
+        { scope: "provider", value: null },
+      ],
+    ],
+  ]) {
+    const path = "providers/openai/" + kind;
+    const handlers = await import("../../src/app/api/providers/[id]/" + kind + "/route.ts");
+    async function compare(method, body) {
+      const opts = {
+        method,
+        headers: { cookie, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      };
+      const ts = await handlers[method](new Request(base + "/api/" + path, opts), {
+        params: Promise.resolve({ id: "openai" }),
+      });
+      const rust = await api(path, opts);
+      assert.equal(ts.status, 200);
+      assert.equal(rust.status, ts.status);
+      assert.deepEqual(await rust.json(), await ts.json());
+    }
+    await compare("GET");
+    for (const change of changes) {
+      await compare("PUT", change);
+      await compare("GET");
+    }
+    if (kind === "param-filters") {
+      await compare("DELETE");
+      await compare("GET");
+    }
+  }
+  console.log("Provider parameter filters and discovery aliases match TypeScript");
   const { checkCompression } = await import("./compression.mjs");
   await checkCompression({ base, api, cookie, data, reference });
 } finally {

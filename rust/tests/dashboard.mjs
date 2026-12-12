@@ -131,6 +131,9 @@ const mock = createServer(async (req, res) => {
   res.end(
     JSON.stringify({
       model: parsed.model,
+      ...(parsed.model === "filtered"
+        ? { echo: { temperature: parsed.temperature, top_p: parsed.top_p } }
+        : {}),
       ...(parsed.model === "response-route"
         ? { echoInput: parsed.input, echoMessages: parsed.messages }
         : {}),
@@ -751,6 +754,30 @@ try {
       (await request("/api/v1/multimodal-embeddings")).data,
       (await request("/api/v1/embeddings")).data
     );
+  }
+  if (native) {
+    const path = "/api/providers/" + node.id + "/param-filters";
+    const invoke = async () =>
+      (
+        await request("/v1/chat/completions", {
+          model: "test/filtered",
+          messages: [{ role: "user", content: "filter" }],
+          temperature: 0.4,
+          top_p: 0.9,
+        })
+      ).echo;
+    await request(
+      path,
+      {
+        block: ["temperature"],
+        models: { filtered: { allow: ["temperature"], block: ["top_p"] } },
+      },
+      true,
+      "PUT"
+    );
+    assert.deepEqual(await invoke(), { temperature: 0.4 });
+    await request(path, undefined, true, "DELETE");
+    assert.deepEqual(await invoke(), { temperature: 0.4, top_p: 0.9 });
   }
   await request("/api/combos/reorder", { comboIds: [combo.id] });
   await request("/api/model-combo-mappings/" + mapping.id, undefined, true, "DELETE");

@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub struct Snapshot {
+    pub filters: BTreeMap<String, Value>,
     pub settings: BTreeMap<String, Value>,
     pub fallbacks: BTreeMap<String, Vec<String>>,
     pub mappings: Vec<(String, String)>,
@@ -239,6 +240,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         aliases.extend(m);
     }
     Ok(Snapshot {
+        filters: values(db, "provider_param_filters")?,
         settings,
         fallbacks,
         mappings,

@@ -6,6 +6,8 @@ import { z } from "zod";
 import * as schemas from "../src/shared/validation/schemas.ts";
 const original = schemas.default ?? schemas;
 const definitions = {
+  "param-filters": "updateParamFilterConfigSchema",
+  "cc-alias": "updateCcAliasSettingSchema",
   evalRun: "evalRunSuiteSchema",
   embeddings: "v1EmbeddingsSchema",
   generation: "v1ImageGenerationSchema",

@@ -163,12 +163,20 @@ fn catalog_view(item: &Value, source: &str) -> Value {
     json!({"object":"list","data":item["data"],"meta":meta})
 }
 
+static SNAPSHOT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!("../catalog.json")).expect("model picker catalog")
+});
+
+pub(super) fn provider_id(id: &str) -> &str {
+    SNAPSHOT["catalog"]
+        .get(id)
+        .and_then(|entry| entry["id"].as_str())
+        .unwrap_or(id)
+}
+
 // /api/models/catalog is grouped for the model picker. /api/models stays flat.
 pub(super) async fn grouped(State(app): State<App>) -> Response {
-    use std::{collections::HashSet, sync::LazyLock};
-    static SNAPSHOT: LazyLock<Value> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("../catalog.json")).expect("model picker catalog")
-    });
+    use std::collections::HashSet;
     app.store.run(|db|{
         let mut stmt=db.prepare("SELECT DISTINCT provider FROM provider_connections")?;
         let providers=stmt.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<HashSet<_>>>()?;

@@ -25,6 +25,7 @@ pub fn routes() -> Router<App> {
         .merge(reports::routes())
         .merge(providers::routes())
         .merge(preferences::routes())
+        .merge(provider_options::routes())
         .merge(tasks::routes())
         .merge(agents::routes())
         .merge(backup::routes())
