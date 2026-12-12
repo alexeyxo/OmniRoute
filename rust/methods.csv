@@ -55,7 +55,7 @@ route,original,registered,missing,excluded
 /api/cli-tools/claude-settings,DELETE GET POST,DELETE GET POST,,
 /api/cli-tools/cline-settings,DELETE GET POST,DELETE GET POST,,
 /api/cli-tools/codewhale-settings,DELETE GET POST,,DELETE GET POST,
-/api/cli-tools/codex-profiles,DELETE GET PATCH POST PUT,DELETE GET POST PUT,PATCH,
+/api/cli-tools/codex-profiles,DELETE GET PATCH POST PUT,DELETE GET PATCH POST PUT,,
 /api/cli-tools/codex-settings,DELETE GET POST,DELETE GET POST,,
 /api/cli-tools/config,GET POST,,GET POST,
 /api/cli-tools/crush-settings,DELETE GET POST,,DELETE GET POST,

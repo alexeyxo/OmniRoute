@@ -99,10 +99,38 @@ export async function extensions({ request, root, data, cookie, key, connection 
     assert.ok(!JSON.stringify(items).includes(options.apiKey));
     if (tool === "codex") {
       const { profileId } = await request(cli + "codex-profiles", { name: "local" });
-      assert.equal((await request(cli + "codex-profiles")).profiles[0].id, profileId);
+      const profileRoute = cli + "codex-profiles";
+      const profile = async () => (await request(profileRoute)).profiles[0];
+      assert.equal((await profile()).id, profileId);
+      assert.equal((await profile()).model, options.model);
+      assert.equal((await profile()).contextWindow, null);
+      for (const contextWindow of [0, -5, 1.1, 100000001, "64", undefined]) {
+        assert.equal((await send(profileRoute, { profileId, contextWindow }, "PATCH")).status, 400);
+      }
+      for (const [id, code] of [
+        ["../bad", 400],
+        ["missing", 404],
+      ]) {
+        assert.equal(
+          (await send(profileRoute, { profileId: id, contextWindow: 1 }, "PATCH")).status,
+          code
+        );
+      }
+      const active = join(data, ".codex/config.toml");
+      const before = await readFile(active, "utf8");
+      for (const contextWindow of [1, null, 100000000]) {
+        assert.deepEqual(await request(profileRoute, { profileId, contextWindow }, true, "PATCH"), {
+          success: true,
+          contextWindow,
+        });
+        assert.equal((await profile()).contextWindow, contextWindow);
+        assert.equal(await readFile(active, "utf8"), before);
+      }
+      assert.ok(!JSON.stringify(await profile()).includes(options.apiKey));
       await request(path, { ...body, model: "test/changed" });
       await request(cli + "codex-profiles", { profileId }, true, "PUT");
       assert.match((await request(path)).config, /test\/model/);
+      assert.match(await readFile(active, "utf8"), /model_context_window = 100000000/);
       await request(cli + "codex-profiles", { profileId }, true, "DELETE");
     }
     await request(cli + "backups", { tool, backupId: update.backupId });

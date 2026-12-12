@@ -1,3 +1,4 @@
+mod profiles;
 mod reset;
 // Fixed file mapping. Neither a route parameter nor snapshot content supplies a path.
 use super::*;
@@ -25,7 +26,11 @@ pub fn routes() -> Router<App> {
         )
         .route(
             "/api/cli-tools/codex-profiles",
-            get(handle).post(handle).put(handle).delete(handle),
+            get(handle)
+                .post(handle)
+                .put(handle)
+                .patch(profiles::patch)
+                .delete(handle),
         )
         .route("/api/cli-tools/guide-settings/{toolId}", post(handle))
         .route("/api/cli-tools/openclaw/auto-order", get(order));
@@ -556,7 +561,6 @@ async fn handle(
             .lock()
             .map_err(|_| anyhow::anyhow!("Configuration busy"))?;
         let secret = state.shared.as_ref().unwrap();
-        let root = cli_root()?;
         let backups_dir = server.data.join("cli-backups");
         let dir = if profiles {
             server.data.join("cli-profiles")
@@ -566,10 +570,16 @@ async fn handle(
         if (profiles || backups) && method == Method::GET {
             let mut records = load_list(&dir, secret, (!tool.is_empty()).then_some(tool.as_str()))?;
             for item in &mut records {
+                if profiles {
+                    profiles::metadata(item);
+                }
                 item.as_object_mut().unwrap().remove("files");
                 item.as_object_mut().unwrap().remove("managed");
             }
             if profiles {
+                records.sort_by_cached_key(|item| {
+                    item["name"].as_str().unwrap_or_default().to_lowercase()
+                });
                 return Ok(json!({"profiles":records}));
             }
             if tool.is_empty() {
@@ -588,6 +598,16 @@ async fn handle(
             }
             return Ok(json!({"tool":tool,"backups":records}));
         }
+        if method == Method::GET && env::var_os("HOME").is_none_or(|v| v.is_empty()) {
+            let mut empty = status(&tool, Path::new(""), None)?;
+            for key in ["settingsPath", "configPath", "authPath"] {
+                if empty.get(key).is_some() {
+                    empty[key] = Value::Null;
+                }
+            }
+            return Ok(empty);
+        }
+        let root = cli_root()?;
         let files = paths(&root, &tool)?;
         if method == Method::GET {
             return status(&tool, &files[0], read(&files[0])?.as_deref());
@@ -658,8 +678,12 @@ async fn handle(
 }
 
 fn cli_root() -> Result<PathBuf> {
-    let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| anyhow::anyhow!("Missing HOME"))?)
-        .canonicalize()?;
+    let home = PathBuf::from(
+        env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .ok_or_else(|| anyhow::anyhow!("Missing HOME"))?,
+    )
+    .canonicalize()?;
     let mut root = home.clone();
     if let Ok(s) = env::var("CLI_CONFIG_HOME")
         && !s.is_empty()

@@ -18,7 +18,11 @@ export async function cliChecks({ api, get, post, put, base, home, group, test }
         const route = "cli-tools/codex-profiles";
         const { profileId } = await post(route, { name: "local" }, { success: true });
         test(Boolean(profileId), "missing profile id");
-        await get(route, { "profiles.0.name": "local" });
+        await get(route, { "profiles.0.name": "local", "profiles.0.model": body.model });
+        for (const contextWindow of [32768, null]) {
+          await api("PATCH", route, { profileId, contextWindow }, { success: true, contextWindow });
+          await get(route, { "profiles.0.contextWindow": contextWindow });
+        }
         await post(p, { ...config, model: "bench/other" }, { success: true });
         await put(route, { profileId }, { success: true, profileId });
         await api("DELETE", route, { profileId }, { success: true });
