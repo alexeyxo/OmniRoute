@@ -63,9 +63,14 @@ pub fn authorize(
     db: &Connection,
     key: &str,
     count: bool,
+    stored_owner: bool,
 ) -> Result<std::result::Result<keys::Policy, StatusCode>> {
-    let key = hash(key);
-    let Some(row)=rows(db,&format!("{SELECT} WHERE key=? AND is_active=1 AND (expires_at IS NULL OR unixepoch(expires_at)>unixepoch())"),[key])?.pop()else{return Ok(Err(StatusCode::UNAUTHORIZED))};
+    let (column, key) = if stored_owner {
+        ("id", key.to_owned())
+    } else {
+        ("key", hash(key))
+    };
+    let Some(row)=rows(db,&format!("{SELECT} WHERE {column}=? AND is_active=1 AND (expires_at IS NULL OR unixepoch(expires_at)>unixepoch())"),[key])?.pop()else{return Ok(Err(StatusCode::UNAUTHORIZED))};
     let id = row["id"].as_str().unwrap();
     if count {
         let n=db.execute("UPDATE registered_keys SET daily_used=CASE WHEN last_reset_day=date('now') THEN daily_used+1 ELSE 1 END,hourly_used=CASE WHEN last_reset_hour=strftime('%Y-%m-%dT%H','now') THEN hourly_used+1 ELSE 1 END,last_reset_day=date('now'),last_reset_hour=strftime('%Y-%m-%dT%H','now'),updated_at=datetime('now') WHERE id=? AND (daily_budget IS NULL OR last_reset_day<>date('now') OR daily_used<daily_budget) AND (hourly_budget IS NULL OR last_reset_hour<>strftime('%Y-%m-%dT%H','now') OR hourly_used<hourly_budget)",[id])?;

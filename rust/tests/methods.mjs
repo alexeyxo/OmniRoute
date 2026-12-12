@@ -113,7 +113,10 @@ try {
             "access-control-request-method": requested,
           },
         });
-        const localPreflight = route === "/a2a" || route.startsWith("/api/radar/");
+        const localPreflight =
+          route === "/a2a" ||
+          route.startsWith("/api/radar/") ||
+          /^\/api\/v1\/(files|batches)(\/|$)/.test(route);
         if (
           pre.status === (localPreflight ? 204 : 200) &&
           pre.headers.get("access-control-allow-origin") ===

@@ -345,7 +345,7 @@ fn zip_archive(sqlite: Vec<u8>, data: Value) -> Result<Vec<u8>> {
     zip.write_all(data.to_string().as_bytes())?;
     Ok(zip.finish()?.into_inner())
 }
-fn camel(column: &str) -> String {
+pub(super) fn camel(column: &str) -> String {
     let mut parts = column.split('_');
     let mut key = parts.next().unwrap_or_default().to_string();
     for part in parts {

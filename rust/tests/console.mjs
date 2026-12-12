@@ -18,6 +18,7 @@ const env = {
   JWT_SECRET: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
   API_PORT: "0",
+  OMNIROUTE_BATCH_POLL_MS: "60000",
 };
 await mkdir(reference);
 Object.assign(process.env, env, { DATA_DIR: reference });
@@ -186,6 +187,8 @@ try {
     }
   }
   console.log("Provider parameter filters and discovery aliases match TypeScript");
+  const { checkJobs } = await import("./jobs.mjs");
+  await checkJobs({ base, api, cookie, data, refDb });
   const { checkCooldowns } = await import("./cooldowns.mjs");
   await checkCooldowns({ base, api, cookie, data, refDb });
   const { checkPresets } = await import("./presets.mjs");

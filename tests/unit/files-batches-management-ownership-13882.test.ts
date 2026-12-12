@@ -110,7 +110,7 @@ async function listBatchesVia(headers: Headers) {
 
 async function getBatchVia(headers: Headers, id: string) {
   return batchByIdRoute.GET(new Request(`http://localhost/api/batches/${id}`, { headers }), {
-    params: { id },
+    params: Promise.resolve({ id }),
   });
 }
 

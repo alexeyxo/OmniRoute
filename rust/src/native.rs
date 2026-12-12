@@ -2,6 +2,16 @@ use super::*;
 use axum::http::{Method, header};
 use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
+pub(super) const CORS: [(&str, &str); 2] = [
+    (
+        "access-control-allow-methods",
+        "GET, POST, PUT, DELETE, PATCH, OPTIONS",
+    ),
+    (
+        "access-control-allow-headers",
+        "Content-Type, Authorization, x-api-key, anthropic-version, x-omniroute-connection, x-omniroute-allow-cross-version-fallback, X-OmniRoute-Lease-Owner, X-OmniRoute-Lease-Generation, x-internal-test, accept",
+    ),
+];
 type Map = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
@@ -34,6 +44,7 @@ pub fn routes() -> Router<App> {
         .merge(registered::routes())
         .merge(radar::routes())
         .merge(presets::routes())
+        .merge(jobs::routes())
         .merge(operations::routes())
         .merge(egress::routes())
         .merge(search::routes())
@@ -95,6 +106,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         && (!path.starts_with("/api/")
             || matches!(path.as_str(), "/api/v1" | "/api/chat" | "/api/tags")
             || path.starts_with("/api/v1/")
+            || jobs::matches(&path)
             || path.starts_with("/api/v1beta/"));
     let origin = headers.get(header::ORIGIN).cloned();
     let cross = origin.as_ref().is_some_and(|o| {
@@ -139,6 +151,16 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         if radar::disabled() {
             return radar::failure(StatusCode::NOT_FOUND, "Not found");
         }
+    }
+    if jobs::matches(&path) && method == Method::OPTIONS {
+        let mut res = next.run(req).await;
+        if cross && let Some(origin) = origin {
+            res.headers_mut()
+                .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+            res.headers_mut()
+                .append(header::VARY, HeaderValue::from_static("Origin"));
+        }
+        return res;
     }
     if api && method == Method::OPTIONS {
         let mut response = if path.starts_with("/api/") {
@@ -253,6 +275,16 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             StatusCode::UNAUTHORIZED,
             "Sign in to use privileged MCP tools",
         );
+    }
+    if jobs::matches(&path) {
+        let owner = if let Some(policy) = req.extensions().get::<keys::Policy>() {
+            Some(policy.id.clone())
+        } else if logged || master {
+            None
+        } else {
+            return jobs::unauthorized();
+        };
+        req.extensions_mut().insert(jobs::Owner(owner));
     }
     let audit = !api && method != Method::GET;
     let mut response = next.run(req).await;

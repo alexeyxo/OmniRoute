@@ -33,6 +33,7 @@ mod egress;
 mod favicon;
 mod handoff;
 mod ip_filter;
+mod jobs;
 mod keys;
 mod kiro;
 mod maintenance;
@@ -375,6 +376,7 @@ fn router(state: App) -> Result<Router> {
     if state.server.is_some() {
         price_sync::start(&state);
         maintenance::start(&state);
+        jobs::start(&state);
         app = app.merge(native::routes());
     }
     let mut app = app

@@ -3,18 +3,9 @@ mod feeds;
 // Local Radar state and the built-in model catalog. No remote feed is fetched here.
 use super::*;
 use axum::{body::Bytes, extract::Query, http::Method};
+use native::CORS;
 use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
-const CORS: [(&str, &str); 2] = [
-    (
-        "access-control-allow-methods",
-        "GET, POST, PUT, DELETE, PATCH, OPTIONS",
-    ),
-    (
-        "access-control-allow-headers",
-        "Content-Type, Authorization, x-api-key, anthropic-version, x-omniroute-connection, x-omniroute-allow-cross-version-fallback, X-OmniRoute-Lease-Owner, X-OmniRoute-Lease-Generation, x-internal-test, accept",
-    ),
-];
 pub fn routes() -> Router<App> {
     Router::new()
         .route(

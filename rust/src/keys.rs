@@ -92,20 +92,60 @@ pub fn authorize(
     session: Option<String>,
     count: bool,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
+    authorize_identity(db, Identity::Secret(key), session, count)
+}
+
+// This entry point accepts only the owner loaded from the persistent batch record.
+// Never use it to authenticate an ID supplied by an HTTP client.
+pub(super) fn batch_policy(
+    db: &Connection,
+    id: String,
+) -> Result<std::result::Result<Policy, StatusCode>> {
+    authorize_identity(db, Identity::StoredOwner(id), None, true)
+}
+enum Identity {
+    Secret(String),
+    StoredOwner(String),
+}
+fn authorize_identity(
+    db: &Connection,
+    identity: Identity,
+    session: Option<String>,
+    count: bool,
+) -> Result<std::result::Result<Policy, StatusCode>> {
     let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
-    if key.starts_with("ork_") {
-        let result = registered::authorize(&tx, &key, count)?;
-        tx.commit()?;
-        return Ok(result);
-    }
-    let Some(v) = tx
-        .query_row(
-            "SELECT * FROM api_keys WHERE key=? AND is_active=1",
-            [key],
-            row,
-        )
-        .optional()?
-    else {
+    let v = match &identity {
+        Identity::Secret(key) if key.starts_with("ork_") => {
+            let result = registered::authorize(&tx, key, count, false)?;
+            tx.commit()?;
+            return Ok(result);
+        }
+        Identity::Secret(key) => tx
+            .query_row(
+                "SELECT * FROM api_keys WHERE key=? AND is_active=1",
+                [key],
+                row,
+            )
+            .optional()?,
+        Identity::StoredOwner(id) => {
+            if !tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM api_keys WHERE id=?)",
+                [id],
+                |r| r.get::<_, bool>(0),
+            )? {
+                let result = registered::authorize(&tx, id, count, true)?;
+                tx.commit()?;
+                return Ok(result);
+            }
+            tx.query_row(
+                "SELECT * FROM api_keys WHERE id=? AND is_active=1",
+                [id],
+                row,
+            )
+            .optional()?
+        }
+    };
+    let Some(v) = v else {
         return Ok(Err(StatusCode::UNAUTHORIZED));
     };
     if !within(&v["accessSchedule"]) {
