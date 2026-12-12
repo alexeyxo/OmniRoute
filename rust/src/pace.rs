@@ -21,18 +21,15 @@ impl Rate {
         Self {
             rpm: d["requestsPerMinute"]
                 .as_u64()
-                .unwrap_or(100)
+                .unwrap_or(60)
                 .clamp(1, 60000) as u32,
             gap: Duration::from_millis(
                 d["minTimeBetweenRequests"]
                     .as_u64()
-                    .unwrap_or(200)
+                    .unwrap_or(350)
                     .min(60000),
             ),
-            slots: d["concurrentRequests"]
-                .as_u64()
-                .unwrap_or(10)
-                .clamp(1, 1024) as usize,
+            slots: d["concurrentRequests"].as_u64().unwrap_or(6).clamp(1, 1024) as usize,
         }
     }
 }
@@ -196,7 +193,10 @@ fn spacing_and_reservoir() {
     let now = Instant::now();
     let rate = Rate::read(None);
     let mut w = Window::new(now, rate);
-    for n in 0..100 {
+    assert_eq!(rate.rpm, 60);
+    assert_eq!(rate.gap, Duration::from_millis(350));
+    assert_eq!(rate.slots, 6);
+    for n in 0..rate.rpm {
         assert_eq!(w.reserve(now), now + rate.gap * n);
     }
     assert_eq!(w.reserve(now), now + PERIOD);
