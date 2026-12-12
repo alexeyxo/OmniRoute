@@ -1,7 +1,7 @@
 use super::*;
 use axum::body::Bytes;
 
-fn bad(message: &str) -> Response {
+pub(super) fn bad(message: &str) -> Response {
     (StatusCode::BAD_REQUEST,Json(json!({"error":{"message":message,"type":"invalid_request_error","code":"bad_request"}}))).into_response()
 }
 pub(super) fn received(value: &Value) -> &'static str {
@@ -104,24 +104,28 @@ fn terminal(row: &Value) -> bool {
         Some("banned" | "expired" | "credits_exhausted")
     )
 }
-fn remaining(row: &Value, now: i64) -> i64 {
-    let Some(until) = row["rateLimitedUntil"].as_str().map(str::trim) else {
-        return 0;
-    };
-    let end = until
-        .parse::<i64>()
+pub(super) fn epoch(s: &str) -> Option<i64> {
+    let s = s.trim();
+    s.parse::<i64>()
         .ok()
         .or_else(|| {
-            chrono::DateTime::parse_from_rfc3339(until)
+            chrono::DateTime::parse_from_rfc3339(s)
                 .ok()
-                .map(|v| v.timestamp_millis())
+                .map(|d| d.timestamp_millis())
         })
         .or_else(|| {
-            chrono::NaiveDateTime::parse_from_str(until, "%Y-%m-%d %H:%M:%S%.f")
+            chrono::NaiveDateTime::parse_from_str(s, "%F %T%.f")
                 .ok()
-                .map(|v| v.and_utc().timestamp_millis())
-        });
-    end.unwrap_or(0).saturating_sub(now).max(0)
+                .map(|d| d.and_utc().timestamp_millis())
+        })
+}
+fn remaining(row: &Value, now: i64) -> i64 {
+    row["rateLimitedUntil"]
+        .as_str()
+        .and_then(epoch)
+        .unwrap_or(0)
+        .saturating_sub(now)
+        .max(0)
 }
 fn list(db: &Connection, provider: Option<&str>) -> Result<Value> {
     let mut connections = records(db, provider)?;

@@ -38,7 +38,7 @@ impl Locks {
             now + Duration::from_secs(120),
         );
     }
-    fn list(&mut self) -> Value {
+    pub(super) fn list(&mut self) -> Value {
         let now = Instant::now();
         self.0.retain(|_, until| *until > now);
         let mut items:Vec<_>=self.0.iter().map(|((provider,connection,model),until)|json!({

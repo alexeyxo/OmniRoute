@@ -63,6 +63,14 @@ export async function checkModelLocks({
     assert.deepEqual(await r.json(), { error: { message } });
     lockModel(provider, connectionId, "model", "model_not_found", 120000);
     assert.equal((await both()).items.length, 1);
+    const health = await (
+      await api("resilience/connections?provider=" + encodeURIComponent(provider), { headers })
+    ).json();
+    const row = health.connections.find((c) => c.id === connectionId);
+    assert.equal(row.lockouts.length, 1);
+    assert.equal(row.lockouts[0].model, "model");
+    assert.equal(row.lockouts[0].reason, "model_not_found");
+    assert.ok(row.lockouts[0].remainingMs > 110000 && row.lockouts[0].remainingMs <= 120000);
     const before = received.length;
     assert.equal((await send("model", "blocked")).status, 503);
     assert.equal(received.length, before);

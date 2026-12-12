@@ -1,3 +1,4 @@
+mod connections;
 mod cooldowns;
 pub(crate) mod model_locks;
 use super::*;
@@ -149,6 +150,7 @@ pub fn routes() -> Router<App> {
             "/api/resilience/model-cooldowns",
             get(model_locks::handle).delete(model_locks::handle),
         )
+        .route("/api/resilience/connections", get(connections::handle))
         .route("/api/resilience", get(state).patch(state))
         .route(
             "/api/resilience/cooldowns",

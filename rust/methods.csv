@@ -404,7 +404,7 @@ route,original,registered,missing,excluded
 /api/rate-limits,GET POST,GET POST,,
 /api/relay/tokens/[id],DELETE GET PATCH,,DELETE GET PATCH,
 /api/relay/tokens,GET POST,,GET POST,
-/api/resilience/connections,GET,,GET,
+/api/resilience/connections,GET,GET,,
 /api/resilience/cooldowns,GET POST,GET POST,,
 /api/resilience/model-cooldowns,DELETE GET,DELETE GET,,
 /api/resilience/reset,POST,POST,,

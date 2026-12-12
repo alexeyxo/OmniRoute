@@ -90,6 +90,8 @@ try {
     await checkDiscovery({ base, cookie, dbs });
     const { checkProviderStats } = await import("./provider-stats.mjs");
     await checkProviderStats({ base, api, cookie, dbs });
+    const { checkConnectionHealth } = await import("./resilience-connections.mjs");
+    await checkConnectionHealth({ api, cookie, base, dbs });
     const { checkPurge } = await import("./purge.mjs");
     await checkPurge({ base, api, cookie, dbs, data, reference });
     const { checkHistory } = await import("./history.mjs");
