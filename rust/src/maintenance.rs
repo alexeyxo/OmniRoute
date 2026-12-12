@@ -114,6 +114,9 @@ pub fn start(app: &App) {
             tokio::select! {_=other.changed()=>break,_=tokio::time::sleep(wait)=>{}}
             let Some(app) = weak.upgrade() else { break };
             app.server.as_ref().unwrap().cache.active().await;
+            if let Err(e) = database::tick(&app).await {
+                eprintln!("Database maintenance failed: {e}");
+            }
             let _ = app.store.run(|db|{
                 agents::expire_tasks(db)?;
                 db.execute("DELETE FROM context_handoffs WHERE julianday(expires_at)<=julianday('now')",[])?;

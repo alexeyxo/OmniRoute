@@ -135,6 +135,16 @@ function waitState(key, id, status) {
 }
 try {
   await start();
+  const dbSettings = "/api/settings/database";
+  await call(
+    dbSettings,
+    null,
+    {
+      optimization: { cacheSize: 8192, scheduledVacuum: "never" },
+      retention: { callLogs: 31 },
+    },
+    "PATCH"
+  );
   const { node } = await call("/api/provider-nodes", null, {
     name: "Local",
     prefix: "test",
@@ -199,6 +209,11 @@ try {
   child.kill("SIGKILL");
   await exit;
   await start();
+  const restored = await call(dbSettings);
+  assert.equal(restored.optimization.scheduledVacuum, "never");
+  assert.equal(restored.retention.callLogs, 31);
+  const { stats } = await call(dbSettings + "/refresh-stats", null, {});
+  assert.equal(stats.cacheSize, -8192);
   const done = await waitState(a, recovering.id, "completed");
   assert.deepEqual(done.request_counts, { total: 3, completed: 2, failed: 1 });
   assert.equal(done.usage.total_tokens, 14);

@@ -45,6 +45,7 @@ pub fn routes() -> Router<App> {
         .merge(radar::routes())
         .merge(presets::routes())
         .merge(jobs::routes())
+        .merge(database::routes())
         .merge(operations::routes())
         .merge(egress::routes())
         .merge(search::routes())
@@ -502,7 +503,7 @@ fn positive(key: &str, fallback: u32) -> u32 {
 pub(super) fn call_retention() -> u32 {
     positive("CALL_LOG_RETENTION_DAYS", 7)
 }
-fn storage_health(data: &std::path::Path) -> Value {
+fn storage_health(data: &std::path::Path, days: u32) -> Value {
     let data = data.canonicalize().unwrap_or_else(|_| data.to_path_buf());
     let file = data.join("storage.sqlite");
     let size = file.metadata().map(|m| m.len()).unwrap_or_default();
@@ -533,7 +534,7 @@ fn storage_health(data: &std::path::Path) -> Value {
         }
     }
     json!({"driver":"sqlite","dbPath":display(&file),"sizeBytes":size,"dataDir":display(&data),"backupCount":times.len(),"lastBackupAt":times.iter().max(),
-        "retentionDays":{"app":positive("APP_LOG_RETENTION_DAYS",7),"call":call_retention()},
+        "retentionDays":{"app":positive("APP_LOG_RETENTION_DAYS",7),"call":days},
         "tableMaxRows":{"callLogs":positive("CALL_LOGS_TABLE_MAX_ROWS",100000),"proxyLogs":positive("PROXY_LOGS_TABLE_MAX_ROWS",100000)}})
 }
 async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
@@ -569,7 +570,7 @@ async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
                 )?;
                 json!({"logs":logs,"entries":logs,"total":logs.len()})
             }
-            "/api/storage/health" => storage_health(&data),
+            "/api/storage/health" => storage_health(&data, database::retention(db)?),
             _ => {
                 let (configured,active):(u32,u32)=db.query_row("SELECT count(distinct provider),count(distinct provider) FILTER(WHERE is_active=1) FROM provider_connections",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
                 let health = resilience::health(db)?;

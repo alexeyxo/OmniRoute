@@ -151,7 +151,7 @@ fn repair(dir: &Path, apply: bool) -> Result<Value> {
     }
     Ok(result)
 }
-fn snapshot(db: &Connection, dir: &Path, reason: &str) -> Result<Value> {
+pub(super) fn snapshot(db: &Connection, dir: &Path, reason: &str) -> Result<Value> {
     let id = format!("{reason}-{}.sqlite", Uuid::new_v4());
     let path = dir.join(&id);
     let mut options = fs::OpenOptions::new();
@@ -165,7 +165,27 @@ fn snapshot(db: &Connection, dir: &Path, reason: &str) -> Result<Value> {
         let _ = fs::remove_file(path);
         return Err(e.into());
     }
+    // Keep snapshots self-contained. Opening a WAL-mode backup read-only
+    // to describe it otherwise leaves a pair of sidecars after rotation.
+    {
+        let copy = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+        copy.execute_batch("PRAGMA journal_mode=DELETE;")?;
+    }
     describe(&path)
+}
+fn reason(name: &str) -> Option<&'static str> {
+    [
+        "manual",
+        "pre-restore",
+        "pre-write",
+        "pre-repair",
+        "automatic",
+    ]
+    .into_iter()
+    .find(|kind| {
+        name.strip_prefix(kind)
+            .is_some_and(|rest| rest.starts_with('-'))
+    })
 }
 fn describe(path: &Path) -> Result<Value> {
     let metadata = path.metadata()?;
@@ -176,7 +196,7 @@ fn describe(path: &Path) -> Result<Value> {
     })?;
     let created: chrono::DateTime<chrono::Utc> = metadata.modified()?.into();
     Ok(
-        json!({"id":id,"filename":id,"reason":if id.starts_with("manual-"){"manual"}else{"pre-restore"},"createdAt":created,"size":metadata.len(),"connectionCount":count}),
+        json!({"id":id,"filename":id,"reason":reason(&id).unwrap_or("manual"),"createdAt":created,"size":metadata.len(),"connectionCount":count}),
     )
 }
 async fn backups(
@@ -242,9 +262,7 @@ async fn backups(
                 let entry = entry?;
                 let name = entry.file_name();
                 let id = name.to_string_lossy();
-                if entry.file_type()?.is_file()
-                    && (id.starts_with("manual-") || id.starts_with("pre-restore-"))
-                    && id.ends_with(".sqlite")
+                if entry.file_type()?.is_file() && reason(&id).is_some() && id.ends_with(".sqlite")
                 {
                     items.push(describe(&entry.path())?);
                 }

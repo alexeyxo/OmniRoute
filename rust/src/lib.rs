@@ -28,6 +28,7 @@ mod config;
 mod connections;
 mod console;
 mod dashboard;
+mod database;
 mod db;
 mod egress;
 mod favicon;

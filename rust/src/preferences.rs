@@ -133,7 +133,7 @@ async fn preferences(
             };
             let old = dashboard::values(&tx, ns)?;
             if group == "purge-logs" {
-                let days = native::call_retention();
+                let days = database::retention(&tx)?;
                 let n = tx.execute(
                     "DELETE FROM call_logs WHERE unixepoch(timestamp)<unixepoch()-?*86400",
                     [days],

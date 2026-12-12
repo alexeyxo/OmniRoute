@@ -197,6 +197,8 @@ try {
   await checkRadar({ base, api, cookie, data, reference });
   const { checkCompression } = await import("./compression.mjs");
   await checkCompression({ base, api, cookie, data, refDb });
+  const { checkDatabase } = await import("./database.mjs");
+  await checkDatabase({ base, api, cookie, data, reference });
 } finally {
   server.kill("SIGTERM");
   await exit;

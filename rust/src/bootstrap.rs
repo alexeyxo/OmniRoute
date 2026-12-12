@@ -5,6 +5,7 @@ const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/mi
 pub struct Server {
     pub handoffs: crate::handoff::Pending,
     pub devices: crate::oauth::Devices,
+    pub vacuum_lock: std::sync::Arc<tokio::sync::Mutex<()>>,
     pub limits_lock: tokio::sync::Mutex<()>,
     pub refresh_locks: [tokio::sync::Mutex<()>; 64],
     pub cache: crate::cache::Cache,
@@ -112,7 +113,11 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         )?)?;
     }
+    let fresh = !path.exists() || path.metadata()?.len() == 0;
     let mut db = Connection::open(&path)?;
+    if fresh {
+        db.execute_batch("PRAGMA auto_vacuum=INCREMENTAL;")?;
+    }
     db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
     let tx = db.transaction()?;
     tx.execute_batch("CREATE TABLE IF NOT EXISTS _omniroute_migrations(version TEXT PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT(datetime('now')));")?;
@@ -189,6 +194,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     Ok(Server {
         handoffs: Default::default(),
         devices: Default::default(),
+        vacuum_lock: Default::default(),
         limits_lock: Default::default(),
         refresh_locks: std::array::from_fn(|_| Default::default()),
         cache: Default::default(),

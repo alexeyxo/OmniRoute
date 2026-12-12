@@ -27,6 +27,7 @@ impl Store {
                 path,
                 rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_URI,
             )?;
+            crate::database::configure(&db)?;
             return Ok((Self::native(db)?, initial));
         }
         if shared {
