@@ -308,6 +308,10 @@ test("authenticated Team PATCH rejects single-null and incomplete initial budget
       params(team.id)
     );
     assert.equal(response.status, 400);
+    assert.equal(
+      (await response.json()).error.message,
+      "maxBudgetUsd and budgetDuration must be configured or cleared together"
+    );
   }
   assert.equal(
     (

@@ -122,6 +122,7 @@ async fn simultaneous_queries_and_expiry() {
     );
     assert_ne!(k, key(&q, "one", "other", None, 5));
     let policy = keys::Policy {
+        billing_team: None,
         id: "key".to_string(),
         name: "".to_string(),
         no_log: false,

@@ -690,6 +690,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         let call_id = uuid::Uuid::new_v4().to_string();
         let result = if let Some(connection) = &provider.connection {
             let attempt = usage::Attempt {
+                billing_team: policy.as_ref().and_then(|p| p.billing_team.clone()),
                 call_id: call_id.clone(),
                 attempt: pos,
                 details: (app.server.is_some()

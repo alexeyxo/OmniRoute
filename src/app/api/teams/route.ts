@@ -29,7 +29,10 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const parsed = TeamCreateSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
-      return NextResponse.json(buildErrorBody(400, parsed.error.message), { status: 400 });
+      return NextResponse.json(
+        buildErrorBody(400, parsed.error.issues[0]?.message ?? "Invalid request"),
+        { status: 400 }
+      );
     }
     const team = createTeam(parsed.data);
     const ctx = getAuditRequestContext(request);

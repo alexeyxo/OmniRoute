@@ -59,6 +59,7 @@ mod routing;
 mod search;
 mod skills;
 mod tasks;
+mod teams;
 mod tools;
 mod translate;
 mod tunnel;

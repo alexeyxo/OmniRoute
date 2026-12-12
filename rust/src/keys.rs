@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub billing_team: Option<String>,
     pub provider: Option<String>,
     pub id: String,
     pub name: String,
@@ -92,7 +93,7 @@ pub fn authorize(
     session: Option<String>,
     count: bool,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
-    authorize_identity(db, Identity::Secret(key), session, count)
+    authorize_identity(db, Identity::Secret(key), session, count, &mut None)
 }
 
 // This entry point accepts only the owner loaded from the persistent batch record.
@@ -101,7 +102,21 @@ pub(super) fn batch_policy(
     db: &Connection,
     id: String,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
-    authorize_identity(db, Identity::StoredOwner(id), None, true)
+    authorize_identity(db, Identity::StoredOwner(id), None, true, &mut None)
+}
+pub(crate) fn authorize_client(
+    db: &Connection,
+    key: String,
+    session: Option<String>,
+    count: bool,
+    anthropic: bool,
+) -> Result<Result<Policy, Response>> {
+    let mut rejected = None;
+    let policy = authorize_identity(db, Identity::Secret(key), session, count, &mut rejected)?;
+    Ok(policy.map_err(|status| match rejected {
+        Some(budget) => teams::denied(&budget, anthropic),
+        None => error(status, "API key rejected or request limit reached"),
+    }))
 }
 enum Identity {
     Secret(String),
@@ -112,6 +127,7 @@ fn authorize_identity(
     identity: Identity,
     session: Option<String>,
     count: bool,
+    rejected: &mut Option<Value>,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
     let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
     let v = match &identity {
@@ -152,6 +168,15 @@ fn authorize_identity(
         return Ok(Err(StatusCode::FORBIDDEN));
     }
     let id = v["id"].as_str().unwrap().to_owned();
+    let billing_team = tx.query_row("SELECT team_id FROM api_key_billing_team_history WHERE api_key_id=? AND valid_to IS NULL",[&id],|r|r.get::<_,String>(0)).optional()?;
+    if count
+        && let Some(team) = &billing_team
+        && let Some(budget) = teams::blocked(&tx, team)?
+    {
+        *rejected = Some(budget);
+        tx.commit()?;
+        return Ok(Err(StatusCode::BAD_REQUEST));
+    }
     if count && billing::summary(&tx, &id)?["budgetCheck"]["allowed"] == false {
         return Ok(Err(StatusCode::PAYMENT_REQUIRED));
     }
@@ -179,6 +204,7 @@ fn authorize_identity(
     }
     tx.commit()?;
     Ok(Ok(Policy {
+        billing_team,
         provider: None,
         id,
         name: v["name"].as_str().unwrap_or_default().into(),

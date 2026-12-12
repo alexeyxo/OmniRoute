@@ -23,6 +23,7 @@ impl Details {
     }
 }
 pub struct Attempt {
+    pub billing_team: Option<String>,
     pub details: Option<Details>,
     pub attempt: usize,
     pub call_id: String,
@@ -111,7 +112,23 @@ impl Attempt {
             } else {
                 0.
             };
+            let team_cost = if self.billing_team.is_some() {
+                crate::billing::estimate(
+                    &db,
+                    &self.alias,
+                    &self.model,
+                    tokens.input,
+                    tokens.output,
+                )?
+            } else {
+                None
+            };
             if self.private {
+                if let Some(team) = &self.billing_team
+                    && (200..300).contains(&status)
+                {
+                    db.execute("INSERT INTO native_private_team_spend(team_id,timestamp,cost_usd) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?)",params![team,team_cost])?;
+                }
                 db.commit()?;
                 return Ok(());
             }
@@ -119,6 +136,9 @@ impl Attempt {
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
                 params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write,status.to_string(),(200..300).contains(&status),elapsed,first])?;
             if self.native {
+                if let Some(team) = &self.billing_team {
+                    db.execute("UPDATE usage_history SET billing_team_id=?,calculated_cost_usd=?,tokens_reasoning=? WHERE id=last_insert_rowid()",params![team,team_cost,tokens.reasoning])?;
+                }
                 db.execute(
                     "INSERT INTO native_cost VALUES(?,?)",
                     params![db.last_insert_rowid(), price],

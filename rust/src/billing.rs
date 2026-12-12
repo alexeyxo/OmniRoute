@@ -18,14 +18,13 @@ pub(crate) fn prices(db: &Connection) -> Result<Value> {
     }
     Ok(out)
 }
-pub fn charge(
+pub(crate) fn estimate(
     db: &Connection,
-    key: Option<&str>,
     provider: &str,
     model: &str,
     input: u64,
     output: u64,
-) -> Result<f64> {
+) -> Result<Option<f64>> {
     // Look up just this model on the request path, even with a large synced catalog.
     let rate:Value=db.query_row("SELECT coalesce((SELECT m.value FROM key_value k, json_each(k.value) m
         WHERE k.key=? AND m.key=? AND k.namespace IN ('pricing','models_dev_pricing','pricing_synced')
@@ -36,9 +35,23 @@ pub fn charge(
     } else {
         &rate
     };
+    if !rate.is_object() {
+        return Ok(None);
+    }
     let cost = (rate["input"].as_f64().unwrap_or_default() * input as f64
         + rate["output"].as_f64().unwrap_or_default() * output as f64)
         / 1e6;
+    Ok(Some(cost))
+}
+pub fn charge(
+    db: &Connection,
+    key: Option<&str>,
+    provider: &str,
+    model: &str,
+    input: u64,
+    output: u64,
+) -> Result<f64> {
+    let cost = estimate(db, provider, model, input, output)?.unwrap_or_default();
     if let Some(key) = key {
         db.execute("INSERT INTO domain_cost_history(api_key_id,cost,timestamp) VALUES(?,?,unixepoch('subsec')*1000)",params![key,cost])?;
     }

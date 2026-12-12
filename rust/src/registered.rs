@@ -79,6 +79,7 @@ pub fn authorize(
         }
     }
     Ok(Ok(keys::Policy {
+        billing_team: None,
         id: id.into(),
         name: row["name"].as_str().unwrap_or_default().into(),
         models: vec![],

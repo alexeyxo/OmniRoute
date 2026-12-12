@@ -106,6 +106,7 @@ export async function checkPayload({ base, api, cookie }) {
     res.end(
       JSON.stringify({
         model: "model",
+        usage: { prompt_tokens: 4, completion_tokens: 3, total_tokens: 7 },
         choices: [{ message: { role: "assistant", content: "ok" } }],
       })
     );
@@ -178,6 +179,8 @@ export async function checkPayload({ base, api, cookie }) {
       connectionId: connection.id,
       received,
     });
+    const { teamAdmission } = await import("./teams.mjs");
+    await teamAdmission({ api, base, headers, create, received });
   } finally {
     mock.closeAllConnections();
     mock.close();

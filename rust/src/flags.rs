@@ -13,6 +13,16 @@ static FLAGS: LazyLock<Vec<Value>> = LazyLock::new(|| {
 });
 type Overrides = BTreeMap<String, String>;
 
+pub(super) fn unpriced(db: &Connection) -> Result<String> {
+    let overrides=db.prepare("SELECT key,value FROM key_value WHERE namespace='feature_flags' AND key IN ('UNPRICED_USAGE_BUDGET_POLICY','USAGE_LIMIT_IGNORE_UNPRICED')")?
+        .query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?.collect::<rusqlite::Result<Overrides>>()?;
+    let policy = resolve(
+        &json!({"key":POLICY,"defaultValue":"fail_closed"}),
+        &overrides,
+        false,
+    );
+    Ok(policy["effectiveValue"].as_str().unwrap().to_owned())
+}
 pub fn require_key(db: &Connection) -> Result<bool> {
     let stored = db
         .query_row(

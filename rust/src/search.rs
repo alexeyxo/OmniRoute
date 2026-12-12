@@ -403,6 +403,7 @@ mod tests {
         Ok(())
     }).await?;
         let mut policy = keys::Policy {
+            billing_team: None,
             id: "test-key".into(),
             name: "".into(),
             no_log: false,

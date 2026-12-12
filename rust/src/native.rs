@@ -34,6 +34,7 @@ pub fn routes() -> Router<App> {
         .merge(price_sync::routes())
         .merge(reports::routes())
         .merge(providers::routes())
+        .merge(teams::routes())
         .merge(preferences::routes())
         .merge(provider_options::routes())
         .merge(tasks::routes())
@@ -255,17 +256,17 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
                 .map(String::from);
             let k = key.to_owned();
             let count = method == Method::POST;
+            let anthropic =
+                path.ends_with("/v1/messages") || headers.contains_key("anthropic-version");
             match app
                 .store
-                .run(move |db| keys::authorize(db, k, session, count))
+                .run(move |db| keys::authorize_client(db, k, session, count, anthropic))
                 .await
             {
                 Ok(Ok(policy)) => {
                     req.extensions_mut().insert(policy);
                 }
-                Ok(Err(status)) => {
-                    return error(status, "API key rejected or request limit reached");
-                }
+                Ok(Err(response)) => return response,
                 Err(e) => return internal(e),
             }
         } else if require && !logged {

@@ -147,6 +147,23 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     }
     for (table, fields) in [
         (
+            "usage_history",
+            &[
+                "billing_team_id TEXT",
+                "team_rollup_processed_at TEXT",
+                "service_tier TEXT",
+                "provider_cost_usd REAL",
+                "calculated_cost_usd REAL",
+            ][..],
+        ),
+        (
+            "daily_team_usage_summary",
+            &[
+                "token_shapes_json TEXT",
+                "successful_token_shapes_json TEXT",
+            ][..],
+        ),
+        (
             "provider_connections",
             &["last_used_at TEXT", "group TEXT"][..],
         ),
@@ -177,6 +194,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             }
         }
     }
+    tx.execute_batch("CREATE INDEX IF NOT EXISTS idx_usage_history_billing_team_time ON usage_history(billing_team_id,timestamp)")?;
     tx.execute_batch("CREATE TABLE IF NOT EXISTS native_oauth(state TEXT PRIMARY KEY,provider TEXT NOT NULL,challenge TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS native_cost(usage_id INTEGER PRIMARY KEY REFERENCES usage_history(id) ON DELETE CASCADE,cost REAL);
     CREATE TABLE IF NOT EXISTS native_requests(key_id TEXT,session TEXT,at INTEGER NOT NULL);

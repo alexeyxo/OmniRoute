@@ -45,7 +45,10 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
     const { id } = await params;
     const parsed = TeamUpdateSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
-      return NextResponse.json(buildErrorBody(400, parsed.error.message), { status: 400 });
+      return NextResponse.json(
+        buildErrorBody(400, parsed.error.issues[0]?.message ?? "Invalid request"),
+        { status: 400 }
+      );
     }
     const team = updateTeam(id, parsed.data);
     if (!team) return NextResponse.json(buildErrorBody(404, "Team not found"), { status: 404 });
