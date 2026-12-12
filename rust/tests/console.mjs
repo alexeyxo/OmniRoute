@@ -59,6 +59,8 @@ try {
   ]) {
     assert.equal((await api(route)).status, 401, route);
   }
+  const { checkConcurrency } = await import("./concurrency.mjs");
+  await checkConcurrency({ base, api, cookie });
   const csrf = await api("auth/csrf", { headers: { cookie } });
   assert.equal(csrf.headers.get("cache-control"), "no-store");
   const issued = await csrf.json();

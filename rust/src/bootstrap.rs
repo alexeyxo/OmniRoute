@@ -17,6 +17,7 @@ pub struct Server {
     pub sync_lock: tokio::sync::Mutex<()>,
     pub task_stats: crate::tasks::Stats,
     pub pace: crate::pace::Limits,
+    pub(crate) admission: crate::pace::admission::Admission,
     pub provider_reports: crate::reports::ProviderReports,
     pub cli: std::sync::Mutex<()>,
     pub managed: tokio::sync::Mutex<Option<tokio::process::Child>>,
@@ -205,7 +206,12 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         ),
         (
             "provider_connections",
-            &["last_used_at TEXT", "group TEXT"][..],
+            &[
+                "last_used_at TEXT",
+                "group TEXT",
+                "max_concurrent INTEGER",
+                "rate_limit_overrides_json TEXT",
+            ][..],
         ),
         (
             "api_keys",
@@ -265,6 +271,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         sync_lock: Default::default(),
         task_stats: Default::default(),
         pace: Default::default(),
+        admission: Default::default(),
         provider_reports: Default::default(),
         model_locks: Default::default(),
         cli: Default::default(),

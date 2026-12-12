@@ -611,6 +611,20 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         } else {
             None
         };
+        let ticket = if let Some(server) = &app.server
+            && model_endpoint
+        {
+            match server
+                .admission
+                .acquire(provider, &t.model, &snapshot.settings)
+                .await
+            {
+                Ok(ticket) => ticket,
+                Err(err) => return error(StatusCode::TOO_MANY_REQUESTS, err),
+            }
+        } else {
+            None
+        };
         let upstream = req.send().await;
         drop(permit);
         let status = match &upstream {
@@ -700,6 +714,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
                 && app.server.is_some()
                 && !policy.as_ref().is_some_and(|p| p.no_log);
             let attempt = usage::Attempt {
+                _ticket: ticket,
                 session_tag: (measure
                     && std::env::var("OMNIROUTE_DISABLE_CONVERSATION_TRACKING").as_deref()
                         != Ok("1"))

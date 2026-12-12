@@ -8,6 +8,8 @@ use uuid::Uuid;
 // public fields can be updated. OAuth credentials are owned by the refresh flow.
 const FIELDS: &[(&str, &str)] = &[
     ("name", "name"),
+    ("maxConcurrent", "max_concurrent"),
+    ("rateLimitOverrides", "rate_limit_overrides_json"),
     ("priority", "priority"),
     ("globalPriority", "global_priority"),
     ("defaultModel", "default_model"),
@@ -35,7 +37,7 @@ pub async fn write(
         return unsupported();
     };
     let id = uri.path().strip_prefix("/api/providers/").map(String::from);
-    let patch = if method == Method::DELETE {
+    let mut patch = if method == Method::DELETE {
         json!({})
     } else {
         match serde_json::from_slice::<Value>(&body) {
@@ -43,6 +45,9 @@ pub async fn write(
             _ => return bad("Invalid provider data"),
         }
     };
+    if let Err(message) = pace::admission::validate(&mut patch) {
+        return bad(message);
+    }
     let native = app.server.is_some();
     app.store
         .run(move |db| change(db, &secrets, id, method, patch, native))
@@ -117,7 +122,7 @@ fn change(
                     rusqlite::types::Value::Integer(n.as_i64().unwrap())
                 }
                 (_, Value::String(s)) => rusqlite::types::Value::Text(s.clone()),
-                ("providerSpecificData", Value::Object(_)) => {
+                ("providerSpecificData" | "rateLimitOverrides", Value::Object(_)) => {
                     rusqlite::types::Value::Text(value.to_string())
                 }
                 _ => return Ok(bad("Invalid provider field")),

@@ -25,6 +25,7 @@ impl Details {
     }
 }
 pub struct Attempt {
+    pub(crate) _ticket: Option<crate::pace::admission::Ticket>,
     pub session_tag: Option<String>,
     pub context_counts: Option<String>,
     pub billing_team: Option<String>,

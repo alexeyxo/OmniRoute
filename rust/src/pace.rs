@@ -1,5 +1,6 @@
 // Native counterpart to DEFAULT_API_LIMITS in open-sse/config/constants.ts.
 // The release interval is measured between starts, not between response bodies.
+pub(crate) mod admission;
 use super::*;
 use std::{
     collections::HashMap,

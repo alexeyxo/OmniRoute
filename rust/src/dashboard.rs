@@ -128,12 +128,17 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
     let reset =
         |kind: &str| crate::resilience::reset_ms(crate::resilience::profile(&settings, kind));
     let mut providers = vec![];
-    let mut stmt=tx.prepare("SELECT c.provider, CASE WHEN c.auth_type='oauth' THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data FROM provider_connections c
+    let concurrency = if native {
+        "c.max_concurrent,c.rate_limit_overrides_json"
+    } else {
+        "NULL,NULL"
+    };
+    let mut stmt=tx.prepare(&format!("SELECT c.provider, CASE WHEN c.auth_type='oauth' THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
         LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND c.auth_type='oauth' AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
         AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>unixepoch()*1000-CASE WHEN c.auth_type='oauth' THEN ?2 ELSE ?3 END)
         AND (c.rate_limited_until IS NULL OR c.rate_limited_until='' OR
           COALESCE(unixepoch(c.rate_limited_until)*1000,CAST(c.rate_limited_until AS INTEGER)) <= unixepoch()*1000)
-        ORDER BY c.priority,c.updated_at DESC")?;
+        ORDER BY c.priority,c.updated_at DESC"))?;
     let mut rows = stmt.query(rusqlite::params![native, reset("oauth"), reset("apikey")])?;
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
@@ -213,6 +218,11 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
                 Some(meta["profileArn"].as_str().unwrap_or_default().to_owned());
         }
         provider.connection = Some(row.get(6)?);
+        provider.max_concurrent = row.get(12)?;
+        provider.limit_overrides = row
+            .get::<_, Option<String>>(13)?
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or(Value::Null);
         provider.paced = !oauth || row.get::<_, Option<bool>>(10)?.unwrap_or(false);
         provider.chat_path = chat_path;
         provider.models_path = models_path;

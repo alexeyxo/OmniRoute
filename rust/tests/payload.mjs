@@ -82,12 +82,19 @@ export async function checkPayload({ base, api, cookie }) {
   });
   assert.deepEqual(await both(), rules);
   const received = [];
+  const streams = [];
   const mock = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
     received.push(body);
     const message = body.messages[0].content;
+    if (message === "hold-concurrency-stream") {
+      streams.push(res);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write('data: {"choices":[{"delta":{"content":"open"}}]}\n\n');
+      return;
+    }
     if (
       [
         "File file-1 not found",
@@ -185,6 +192,17 @@ export async function checkPayload({ base, api, cookie }) {
     await checkBudgetAdmission({ api, base, headers, create, received });
     const { checkMeasuredContext } = await import("./compression-analytics.mjs");
     await checkMeasuredContext({ api, base, headers, create, received });
+    const { checkQueue } = await import("./concurrency.mjs");
+    await checkQueue({
+      api,
+      base,
+      headers,
+      create,
+      received,
+      streams,
+      connection: connection.id,
+      provider: node.id,
+    });
   } finally {
     mock.closeAllConnections();
     mock.close();

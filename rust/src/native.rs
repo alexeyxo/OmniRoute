@@ -15,6 +15,10 @@ pub(super) const CORS: [(&str, &str); 2] = [
 type Map = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
+        .route(
+            "/api/admin/concurrency",
+            get(pace::admission::handle).post(pace::admission::handle),
+        )
         .route("/api/shutdown", post(lifecycle))
         .route(
             "/api/system/version",
@@ -290,7 +294,14 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         && !initial(&settings)
         && settings.get("requireLogin") != Some(&Value::Bool(false))
     {
-        return error(StatusCode::UNAUTHORIZED, "Authentication required");
+        let mut denied = error(StatusCode::UNAUTHORIZED, "Authentication required");
+        if path == "/api/admin/concurrency" {
+            denied.headers_mut().insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("private, no-store"),
+            );
+        }
+        return denied;
     }
     if matches!(path.as_str(), "/api/mcp/stream" | "/api/mcp/sse") && !logged && mcp::privileged() {
         return error(
@@ -308,6 +319,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         };
         req.extensions_mut().insert(jobs::Owner(owner));
     }
+    let admin_concurrency = path == "/api/admin/concurrency";
     let analytics_cache = path == "/api/provider-stats";
     let catalog_raw =
         method == Method::GET && path.starts_with("/api/agent-skills/") && path.ends_with("/raw");
@@ -365,7 +377,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     {
         return response;
     }
-    let cache = if response
+    let cache = if admin_concurrency {
+        "private, no-store"
+    } else if response
         .headers()
         .get(header::CONTENT_TYPE)
         .is_some_and(|v| v.as_bytes().starts_with(b"text/event-stream"))

@@ -10,7 +10,7 @@ route,original,registered,missing,excluded
 /api/a2a/tasks/history,GET,,GET,
 /api/a2a/tasks,GET POST,GET,POST,
 /api/acp/agents,DELETE GET POST,DELETE GET POST,,
-/api/admin/concurrency,GET POST,,GET POST,
+/api/admin/concurrency,GET POST,GET POST,,
 /api/admin/proxy-pool-visibility,GET,,GET,
 /api/agent-skills/[id]/raw,GET,GET,,
 /api/agent-skills/[id],GET,GET,,

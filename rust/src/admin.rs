@@ -200,6 +200,8 @@ pub fn row_value(row: &rusqlite::Row, raw: bool) -> rusqlite::Result<Value> {
         }
         let key = if raw {
             col.to_string()
+        } else if *col == "rate_limit_overrides_json" {
+            "rateLimitOverrides".to_string()
         } else {
             let mut name = String::new();
             let mut upper = false;
@@ -216,7 +218,10 @@ pub fn row_value(row: &rusqlite::Row, raw: bool) -> rusqlite::Result<Value> {
         let value = match row.get_ref(i)? {
             ValueRef::Text(text) => {
                 let s = String::from_utf8_lossy(text);
-                if matches!(*col, "provider_specific_data" | "metadata" | "events") {
+                if matches!(
+                    *col,
+                    "provider_specific_data" | "metadata" | "events" | "rate_limit_overrides_json"
+                ) {
                     serde_json::from_str(&s).unwrap_or(Value::Null)
                 } else {
                     json!(s)
