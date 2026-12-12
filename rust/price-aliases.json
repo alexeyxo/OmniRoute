@@ -1,0 +1,181 @@
+{
+  "litellm": {
+    "openai": [
+      "openai",
+      "cx"
+    ],
+    "anthropic": [
+      "anthropic",
+      "cc"
+    ],
+    "vertex_ai": [
+      "gemini",
+      "gemini-cli"
+    ],
+    "vertex_ai-anthropic_models": [
+      "anthropic"
+    ],
+    "google": [
+      "gemini",
+      "gemini-cli"
+    ],
+    "deepseek": [
+      "if"
+    ],
+    "groq": [
+      "groq"
+    ],
+    "together_ai": [
+      "openrouter"
+    ],
+    "bedrock": [
+      "kiro"
+    ],
+    "fireworks_ai": [
+      "fireworks"
+    ],
+    "cerebras": [
+      "cerebras"
+    ],
+    "nvidia_nim": [
+      "nvidia"
+    ],
+    "siliconflow": [
+      "siliconflow"
+    ]
+  },
+  "modelsDev": {
+    "openai": [
+      "openai",
+      "cx"
+    ],
+    "anthropic": [
+      "anthropic",
+      "cc"
+    ],
+    "google": [
+      "gemini",
+      "gemini-cli"
+    ],
+    "vertex_ai": [
+      "gemini",
+      "vertex"
+    ],
+    "deepseek": [
+      "deepseek",
+      "if"
+    ],
+    "groq": [
+      "groq"
+    ],
+    "xai": [
+      "xai"
+    ],
+    "mistral": [
+      "mistral"
+    ],
+    "together_ai": [
+      "together",
+      "openrouter"
+    ],
+    "fireworks": [
+      "fireworks"
+    ],
+    "cerebras": [
+      "cerebras"
+    ],
+    "cohere": [
+      "cohere"
+    ],
+    "nvidia": [
+      "nvidia"
+    ],
+    "nebius": [
+      "nebius"
+    ],
+    "siliconflow": [
+      "siliconflow"
+    ],
+    "hyperbolic": [
+      "hyperbolic"
+    ],
+    "huggingface": [
+      "hf",
+      "huggingface"
+    ],
+    "openrouter": [
+      "openrouter"
+    ],
+    "perplexity": [
+      "pplx",
+      "perplexity"
+    ],
+    "bedrock": [
+      "kiro",
+      "kr"
+    ],
+    "alibaba": [
+      "ali",
+      "alibaba",
+      "bcp",
+      "alicode",
+      "alicode-intl"
+    ],
+    "zai": [
+      "zai",
+      "glm"
+    ],
+    "moonshot": [
+      "kimi",
+      "kimi-coding",
+      "kmc",
+      "kmca"
+    ],
+    "minimax": [
+      "minimax",
+      "minimax-cn"
+    ],
+    "longcat": [
+      "lc",
+      "longcat"
+    ],
+    "pollinations": [
+      "pol",
+      "pollinations"
+    ],
+    "puter": [
+      "pu",
+      "puter"
+    ],
+    "cloudflare": [
+      "cf"
+    ],
+    "scaleway": [
+      "scw"
+    ],
+    "ollama": [
+      "ollamacloud",
+      "ollama-cloud"
+    ],
+    "blackbox": [
+      "bb",
+      "blackbox"
+    ],
+    "kilocode": [
+      "kc",
+      "kilocode"
+    ],
+    "cline": [
+      "cl",
+      "cline"
+    ],
+    "cursor": [
+      "cu",
+      "cursor"
+    ],
+    "github": [
+      "gh",
+      "github"
+    ]
+  }
+}

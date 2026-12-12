@@ -1,0 +1,1132 @@
+{
+  "catalog": [
+    {
+      "name": "omniroute_get_health",
+      "description": "Returns the current health status of OmniRoute including uptime, memory usage, circuit breaker states for all providers, rate limit status, and cache statistics. When adaptive virtual-lane admission is active, a curated `adaptiveAdmission` block reports per-lane queue pressure (top tenants by queued cost). If an underlying source (health/resilience/rate-limits) could not be reached, it is listed in `degraded` instead of being silently reported as empty/zero.",
+      "scopes": [
+        "read:health"
+      ],
+      "auditLevel": "basic",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/monitoring/health",
+        "/api/resilience",
+        "/api/rate-limits"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "description": "No parameters required"
+      }
+    },
+    {
+      "name": "omniroute_list_combos",
+      "description": "Lists all configured combos (model chains) with their strategies and optionally includes performance metrics. Combos define how requests are routed across multiple providers.",
+      "scopes": [
+        "read:combos"
+      ],
+      "auditLevel": "basic",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/combos",
+        "/api/combos/metrics"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeMetrics": {
+            "description": "Include request count, success rate, latency, and cost metrics per combo",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_get_combo_metrics",
+      "description": "Returns detailed performance metrics for a specific combo including request count, success rate, average latency, total cost, and per-provider breakdowns.",
+      "scopes": [
+        "read:combos"
+      ],
+      "auditLevel": "basic",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/combos/metrics"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comboId": {
+            "type": "string",
+            "description": "ID of the combo to get metrics for"
+          }
+        },
+        "required": [
+          "comboId"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_switch_combo",
+      "description": "Activates or deactivates a combo. When deactivated, requests will not be routed through this combo. Use to toggle between different routing strategies.",
+      "scopes": [
+        "write:combos"
+      ],
+      "auditLevel": "full",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/combos"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comboId": {
+            "type": "string",
+            "description": "ID of the combo to activate/deactivate"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Whether to enable or disable the combo"
+          }
+        },
+        "required": [
+          "comboId",
+          "active"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_check_quota",
+      "description": "Checks the remaining API quota for one or all providers. Returns quota used/total, percentage remaining (null when no quota signal is available for a connection), reset time, and token health status.",
+      "scopes": [
+        "read:quota"
+      ],
+      "auditLevel": "basic",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/usage/quota",
+        "/api/token-health",
+        "/api/rate-limits"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Filter by provider name (e.g., 'claude', 'gemini'). If omitted, returns all providers.",
+            "type": "string"
+          },
+          "connectionId": {
+            "description": "Filter by specific connection ID",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_route_request",
+      "description": "Sends a chat completion request through OmniRoute's intelligent routing pipeline. Supports combo selection, budget limits, and task role hints for optimal provider matching.",
+      "scopes": [
+        "execute:completions"
+      ],
+      "auditLevel": "full",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/v1/chat/completions",
+        "/v1/responses"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Model identifier (e.g., 'claude-sonnet-4', 'gpt-4o')"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "role",
+                "content"
+              ]
+            },
+            "description": "Chat messages in OpenAI format"
+          },
+          "combo": {
+            "description": "Optional combo name or ID; takes precedence over model during routing",
+            "type": "string",
+            "minLength": 1
+          },
+          "budget": {
+            "description": "Maximum cost in USD for this request",
+            "type": "number"
+          },
+          "role": {
+            "description": "Task role hint for intelligent routing",
+            "type": "string",
+            "enum": [
+              "coding",
+              "review",
+              "planning",
+              "analysis"
+            ]
+          },
+          "stream": {
+            "default": false,
+            "description": "Whether to stream the response",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model",
+          "messages"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_cost_report",
+      "description": "Generates a cost report for the specified period showing total cost, request count, token usage, and breakdowns by provider and model. Also shows budget status if configured.",
+      "scopes": [
+        "read:usage"
+      ],
+      "auditLevel": "basic",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/usage/analytics",
+        "/api/usage/budget"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "default": "session",
+            "description": "Time period for the cost report",
+            "type": "string",
+            "enum": [
+              "session",
+              "day",
+              "week",
+              "month"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_list_models_catalog",
+      "description": "Lists a bounded, paginated AI model catalog with stable ordering, search, provider/capability filters, status, pricing, and an optional count-only summary mode. Follow nextCursor until null to traverse all matching models.",
+      "scopes": [
+        "read:models"
+      ],
+      "auditLevel": "none",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/api/models/catalog",
+        "/v1/models"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Filter by provider name",
+            "type": "string"
+          },
+          "capability": {
+            "description": "Filter by model capability",
+            "type": "string",
+            "enum": [
+              "chat",
+              "embedding",
+              "image",
+              "audio",
+              "video",
+              "rerank",
+              "moderation"
+            ]
+          },
+          "query": {
+            "description": "Case-insensitive search across model IDs, providers, and capabilities",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "mode": {
+            "default": "models",
+            "description": "Return a bounded model page or aggregate counts only",
+            "type": "string",
+            "enum": [
+              "models",
+              "summary"
+            ]
+          },
+          "limit": {
+            "default": 50,
+            "description": "Models per page (default 50, maximum 100)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": {
+            "description": "Opaque cursor returned by the previous page",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "pattern": "^v1\\.[A-Za-z0-9_-]+$"
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_web_search",
+      "description": "Performs a web search using OmniRoute's search gateway. Supports multiple providers (Serper, Brave, Perplexity, Exa, Tavily, AnySearch, Google PSE, Linkup, SearchAPI, SearXNG, Codex Web Search) with automatic failover. Codex reuses connected ChatGPT accounts and subscription quota; time/domain filters are hints, not hard filters. Returns search results with titles, URLs, snippets, and position data. Not X/Twitter — use omniroute_x_search for that.",
+      "scopes": [
+        "execute:search"
+      ],
+      "auditLevel": "basic",
+      "phase": 1,
+      "sourceEndpoints": [
+        "/v1/search"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "The search query string"
+          },
+          "max_results": {
+            "default": 5,
+            "description": "Maximum number of search results to return",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          },
+          "search_type": {
+            "default": "web",
+            "description": "Type of search to perform",
+            "type": "string",
+            "enum": [
+              "web",
+              "news"
+            ]
+          },
+          "provider": {
+            "description": "Specific search provider to use",
+            "type": "string",
+            "enum": [
+              "serper-search",
+              "brave-search",
+              "perplexity-search",
+              "exa-search",
+              "tavily-search",
+              "nimble-search",
+              "kimi-search",
+              "firecrawl",
+              "google-pse-search",
+              "linkup-search",
+              "searchapi-search",
+              "youcom-search",
+              "searxng-search",
+              "ollama-search",
+              "zai-search",
+              "jina-search",
+              "context7",
+              "duckduckgo-free",
+              "x-search",
+              "xquik-search",
+              "anysearch-search",
+              "parallel-search",
+              "keenable-search",
+              "aimlapi-search",
+              "codex-search"
+            ]
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_simulate_route",
+      "description": "Simulates (dry-run) the routing path a request would take without actually executing it. Shows the fallback tree, provider probabilities, estimated costs, and health status.",
+      "scopes": [
+        "read:health",
+        "read:combos"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/combos",
+        "/api/monitoring/health",
+        "/api/resilience"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "description": "Target model for simulation"
+          },
+          "promptTokenEstimate": {
+            "type": "number",
+            "description": "Estimated prompt token count"
+          },
+          "combo": {
+            "description": "Specific combo to simulate (default: active combo)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "promptTokenEstimate"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_set_budget_guard",
+      "description": "Sets a budget guard that limits spending for the current session. When the budget is reached, it can degrade to cheaper models, block requests, or send alerts.",
+      "scopes": [
+        "write:budget"
+      ],
+      "auditLevel": "full",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/usage/budget"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "maxCost": {
+            "type": "number",
+            "description": "Maximum cost in USD for this session"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "degrade",
+              "block",
+              "alert"
+            ],
+            "description": "Action when budget is exceeded"
+          },
+          "degradeToTier": {
+            "description": "If action=degrade, which tier to fall back to",
+            "type": "string",
+            "enum": [
+              "cheap",
+              "free"
+            ]
+          }
+        },
+        "required": [
+          "maxCost",
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_set_routing_strategy",
+      "description": "Updates a combo routing strategy (priority/weighted/auto/etc.) at runtime. Supports selecting the sub-strategy used by auto mode (rules/cost/latency/sla-aware).",
+      "scopes": [
+        "write:combos"
+      ],
+      "auditLevel": "full",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/combos",
+        "/api/combos/{id}"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comboId": {
+            "type": "string",
+            "description": "Combo ID or name to update"
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "priority",
+              "weighted",
+              "round-robin",
+              "context-relay",
+              "fill-first",
+              "p2c",
+              "random",
+              "least-used",
+              "cost-optimized",
+              "reset-aware",
+              "reset-window",
+              "expiry-first",
+              "headroom",
+              "quota-weighted",
+              "strict-random",
+              "auto",
+              "lkgp",
+              "context-optimized",
+              "cache-optimized",
+              "fusion",
+              "pipeline",
+              "jev"
+            ],
+            "description": "Routing strategy to apply"
+          },
+          "autoRoutingStrategy": {
+            "description": "Optional strategy used by auto mode (only used when strategy='auto')",
+            "type": "string",
+            "enum": [
+              "rules",
+              "score",
+              "cost",
+              "eco",
+              "latency",
+              "fast",
+              "sla-aware",
+              "sla",
+              "lkgp",
+              "nadir",
+              "decision"
+            ]
+          }
+        },
+        "required": [
+          "comboId",
+          "strategy"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_set_resilience_profile",
+      "description": "Applies a resilience profile that adjusts circuit breaker thresholds, retry counts, timeouts, and fallback depth. 'aggressive' = fast fail, 'conservative' = max retries.",
+      "scopes": [
+        "write:resilience"
+      ],
+      "auditLevel": "full",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/resilience"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "enum": [
+              "aggressive",
+              "balanced",
+              "conservative"
+            ],
+            "description": "Resilience profile to apply"
+          }
+        },
+        "required": [
+          "profile"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_test_combo",
+      "description": "Tests a combo by sending a short test prompt to each provider in the combo and reporting individual results including latency, cost, and success status.",
+      "scopes": [
+        "execute:completions",
+        "read:combos"
+      ],
+      "auditLevel": "full",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/combos/test",
+        "/v1/chat/completions"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "comboId": {
+            "type": "string",
+            "description": "ID of the combo to test"
+          },
+          "testPrompt": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Short test prompt (max 500 chars)"
+          }
+        },
+        "required": [
+          "comboId",
+          "testPrompt"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_get_provider_metrics",
+      "description": "Returns detailed performance metrics for a specific provider including success/error rates, latency percentiles (p50/p95/p99), circuit breaker state, and quota information.",
+      "scopes": [
+        "read:health"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/provider-metrics",
+        "/api/resilience"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Provider name (e.g., 'claude', 'antigravity', 'codex')"
+          }
+        },
+        "required": [
+          "provider"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_best_combo_for_task",
+      "description": "Recommends the best combo for a given task type (coding, review, planning, etc.) considering budget and latency constraints. Also suggests alternatives and free options.",
+      "scopes": [
+        "read:combos",
+        "read:health"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/combos",
+        "/api/combos/metrics",
+        "/api/monitoring/health"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskType": {
+            "type": "string",
+            "enum": [
+              "coding",
+              "review",
+              "planning",
+              "analysis",
+              "debugging",
+              "documentation"
+            ],
+            "description": "Type of task to find the best combo for"
+          },
+          "budgetConstraint": {
+            "description": "Maximum cost in USD",
+            "type": "number"
+          },
+          "latencyConstraint": {
+            "description": "Maximum acceptable latency in ms",
+            "type": "number"
+          }
+        },
+        "required": [
+          "taskType"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_explain_route",
+      "description": "Explains why a specific request was routed to a particular provider. Shows the scoring factors, weights, fallbacks triggered, actual cost, and latency.",
+      "scopes": [
+        "read:health",
+        "read:usage"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Request ID from the X-Request-Id header"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_get_session_snapshot",
+      "description": "Returns a snapshot of the current working session including duration, request count, total cost, top models/providers used, error count, and budget guard status.",
+      "scopes": [
+        "read:usage"
+      ],
+      "auditLevel": "none",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/usage/analytics",
+        "/api/telemetry/summary"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "description": "No parameters required"
+      }
+    },
+    {
+      "name": "omniroute_sync_pricing",
+      "description": "Syncs pricing data from external sources (LiteLLM) into OmniRoute. Synced pricing fills gaps not covered by hardcoded defaults without overwriting user-set prices. Use dryRun=true to preview.",
+      "scopes": [
+        "pricing:write"
+      ],
+      "auditLevel": "full",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/pricing/sync"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "description": "External pricing sources to sync from (default: ['litellm'])",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dryRun": {
+            "description": "If true, preview sync results without saving to database",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_cache_stats",
+      "description": "Returns cache statistics including semantic cache hit rate, prompt cache metrics by provider, and idempotency layer stats.",
+      "scopes": [
+        "read:cache"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/cache"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "description": "No parameters required"
+      }
+    },
+    {
+      "name": "omniroute_cache_flush",
+      "description": "Flush cache entries. Provide signature to invalidate a single entry, model to invalidate all entries for a model, or omit both to clear all.",
+      "scopes": [
+        "write:cache"
+      ],
+      "auditLevel": "full",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/cache"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "signature": {
+            "description": "Specific cache signature to invalidate",
+            "type": "string"
+          },
+          "model": {
+            "description": "Invalidate all entries for a specific model",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_memory_search",
+      "description": "Search a key's memories within a token budget",
+      "scopes": [
+        "read:memory"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "factual",
+              "episodic",
+              "procedural",
+              "semantic"
+            ]
+          },
+          "query": {
+            "type": "string"
+          },
+          "maxTokens": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 8000
+          },
+          "limit": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "apiKeyId"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_memory_add",
+      "description": "Add a memory for a key",
+      "scopes": [
+        "write:memory"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "factual",
+              "episodic",
+              "procedural",
+              "semantic"
+            ]
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "metadata": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "apiKeyId",
+          "type",
+          "key",
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_memory_clear",
+      "description": "Clear memories for a key, optionally filtered by age and type",
+      "scopes": [
+        "write:memory"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "factual",
+              "episodic",
+              "procedural",
+              "semantic"
+            ]
+          },
+          "olderThan": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiKeyId"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_skills_list",
+      "description": "List registered skills",
+      "scopes": [
+        "read:skills"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_skills_enable",
+      "description": "Enable or disable an installed skill",
+      "scopes": [
+        "write:skills"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "skillId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "apiKeyId",
+          "skillId",
+          "enabled"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_skills_execute",
+      "description": "Run an installed skill",
+      "scopes": [
+        "execute:skills"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "skillName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiKeyId",
+          "skillName",
+          "input"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_skills_executions",
+      "description": "List execution summaries",
+      "scopes": [
+        "read:skills"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "apiKeyId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "limit": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 100
+          }
+        }
+      }
+    }
+  ],
+  "RESILIENCE_PROFILES": {
+    "aggressive": {
+      "requestQueue": {
+        "requestsPerMinute": 180,
+        "minTimeBetweenRequestsMs": 100,
+        "concurrentRequests": 16
+      },
+      "connectionCooldown": {
+        "oauth": {
+          "baseCooldownMs": 30000,
+          "useUpstreamRetryHints": false,
+          "maxBackoffSteps": 4
+        },
+        "apikey": {
+          "baseCooldownMs": 2000,
+          "useUpstreamRetryHints": true,
+          "maxBackoffSteps": 3
+        }
+      },
+      "providerBreaker": {
+        "oauth": {
+          "failureThreshold": 2,
+          "resetTimeoutMs": 30000
+        },
+        "apikey": {
+          "failureThreshold": 3,
+          "resetTimeoutMs": 15000
+        }
+      }
+    },
+    "balanced": {
+      "requestQueue": {
+        "requestsPerMinute": 100,
+        "minTimeBetweenRequestsMs": 200,
+        "concurrentRequests": 10
+      },
+      "connectionCooldown": {
+        "oauth": {
+          "baseCooldownMs": 60000,
+          "useUpstreamRetryHints": false,
+          "maxBackoffSteps": 8
+        },
+        "apikey": {
+          "baseCooldownMs": 3000,
+          "useUpstreamRetryHints": true,
+          "maxBackoffSteps": 5
+        }
+      },
+      "providerBreaker": {
+        "oauth": {
+          "failureThreshold": 3,
+          "resetTimeoutMs": 60000
+        },
+        "apikey": {
+          "failureThreshold": 5,
+          "resetTimeoutMs": 30000
+        }
+      }
+    },
+    "conservative": {
+      "requestQueue": {
+        "requestsPerMinute": 60,
+        "minTimeBetweenRequestsMs": 350,
+        "concurrentRequests": 6
+      },
+      "connectionCooldown": {
+        "oauth": {
+          "baseCooldownMs": 120000,
+          "useUpstreamRetryHints": false,
+          "maxBackoffSteps": 10
+        },
+        "apikey": {
+          "baseCooldownMs": 30000,
+          "useUpstreamRetryHints": false,
+          "maxBackoffSteps": 8
+        }
+      },
+      "providerBreaker": {
+        "oauth": {
+          "failureThreshold": 8,
+          "resetTimeoutMs": 120000
+        },
+        "apikey": {
+          "failureThreshold": 8,
+          "resetTimeoutMs": 60000
+        }
+      }
+    }
+  },
+  "TASK_FITNESS": {
+    "coding": {
+      "preferred": [
+        "claude",
+        "deepseek",
+        "codex"
+      ],
+      "traits": [
+        "fast",
+        "code-optimized"
+      ]
+    },
+    "review": {
+      "preferred": [
+        "claude",
+        "gemini",
+        "openai"
+      ],
+      "traits": [
+        "analytical",
+        "thorough"
+      ]
+    },
+    "planning": {
+      "preferred": [
+        "gemini",
+        "claude",
+        "openai"
+      ],
+      "traits": [
+        "reasoning",
+        "structured"
+      ]
+    },
+    "analysis": {
+      "preferred": [
+        "gemini",
+        "claude"
+      ],
+      "traits": [
+        "deep-reasoning",
+        "large-context"
+      ]
+    },
+    "debugging": {
+      "preferred": [
+        "claude",
+        "deepseek",
+        "codex"
+      ],
+      "traits": [
+        "code-aware",
+        "fast"
+      ]
+    },
+    "documentation": {
+      "preferred": [
+        "gemini",
+        "claude",
+        "openai"
+      ],
+      "traits": [
+        "clear",
+        "structured"
+      ]
+    }
+  }
+}

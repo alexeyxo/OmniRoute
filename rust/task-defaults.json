@@ -1,0 +1,173 @@
+{
+  "backgroundDegradation": {
+    "enabled": false,
+    "degradationMap": {
+      "claude-opus-4-6": "gemini-3-flash",
+      "claude-opus-4-6-thinking": "gemini-3-flash",
+      "claude-opus-4-5-20251101": "gemini-3-flash",
+      "claude-sonnet-4-5-20250929": "gemini-3-flash",
+      "claude-sonnet-4": "gemini-3-flash",
+      "gemini-3.1-pro": "gemini-3-flash",
+      "gemini-3.1-pro-high": "gemini-3-flash",
+      "gemini-2.5-pro": "gemini-3-flash",
+      "gpt-4o": "gpt-4o-mini",
+      "gpt-5": "gpt-5-mini",
+      "gpt-5.1": "gpt-5-mini"
+    },
+    "detectionPatterns": [
+      "generate a title",
+      "generate title",
+      "create a title",
+      "create a short",
+      "summarize this",
+      "summarize the",
+      "write a brief",
+      "write a summary",
+      "one-line summary",
+      "one line summary",
+      "short description",
+      "brief description",
+      "conversation title",
+      "chat title",
+      "name this conversation",
+      "name this chat",
+      "title for this",
+      "suggest a title",
+      "label this"
+    ],
+    "stats": {
+      "detected": 0,
+      "tokensSaved": 0
+    }
+  },
+  "taskRouting": {
+    "enabled": false,
+    "taskModelMap": {
+      "coding": "auto/coding",
+      "creative": "",
+      "analysis": "auto/reasoning",
+      "vision": "auto/vision",
+      "summarization": "auto/chat:fast",
+      "background": "auto/chat:cheap",
+      "chat": ""
+    },
+    "detectionEnabled": true,
+    "stats": {
+      "detected": 0,
+      "routed": 0
+    }
+  },
+  "patterns": {
+    "coding": {
+      "patterns": [
+        "write code",
+        "write a function",
+        "implement",
+        "debug",
+        "fix this",
+        "fix the",
+        "refactor",
+        "unit test",
+        "write test",
+        "write a script",
+        "code review",
+        "complete this function",
+        "add a feature",
+        "javascript",
+        "typescript",
+        "python",
+        "sql query",
+        "api endpoint"
+      ],
+      "userPatterns": [
+        "```",
+        "def ",
+        "function ",
+        "class ",
+        "import ",
+        "const ",
+        "let ",
+        "var ",
+        "SELECT ",
+        "INSERT ",
+        "<html",
+        "<div"
+      ]
+    },
+    "creative": {
+      "patterns": [
+        "write a story",
+        "write a poem",
+        "write a song",
+        "creative writing",
+        "write a blog",
+        "write an article",
+        "write a script",
+        "write an essay",
+        "imagine",
+        "roleplay",
+        "brainstorm",
+        "creative"
+      ]
+    },
+    "analysis": {
+      "patterns": [
+        "analyze",
+        "analyse",
+        "analysis",
+        "compare",
+        "evaluate",
+        "assess",
+        "explain",
+        "reasoning",
+        "pros and cons",
+        "advantages and disadvantages",
+        "what are the implications",
+        "in-depth",
+        "comprehensive"
+      ]
+    },
+    "vision": {
+      "patterns": [
+        "look at this image",
+        "in this image",
+        "what do you see",
+        "describe this image",
+        "analyze this image",
+        "read this screenshot"
+      ],
+      "userPatterns": [
+        "image_url",
+        "data:image"
+      ]
+    },
+    "summarization": {
+      "patterns": [
+        "summarize",
+        "summary",
+        "tldr",
+        "tl;dr",
+        "brief overview",
+        "key points",
+        "main points",
+        "what did",
+        "highlights from"
+      ]
+    },
+    "background": {
+      "patterns": [
+        "generate a title",
+        "generate title",
+        "create a title",
+        "name this",
+        "short description",
+        "brief description",
+        "one-line summary",
+        "conversation title"
+      ]
+    },
+    "chat": {
+      "patterns": []
+    }
+  }
+}

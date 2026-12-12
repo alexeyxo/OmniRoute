@@ -1,0 +1,747 @@
+use super::*;
+use crate::{config::Format, routing::Target};
+use axum::{
+    body::{Body, Bytes},
+    extract::{FromRequest, Multipart},
+    http::header,
+};
+use reqwest::multipart::{Form, Part};
+use std::time::Instant;
+
+pub const PATHS: &[&str] = &[
+    "chat/completions",
+    "completions",
+    "embeddings",
+    "responses",
+    "messages",
+    "messages/count_tokens",
+    "images/generations",
+    "audio/transcriptions",
+    "audio/speech",
+    "moderations",
+    "rerank",
+    "videos/generations",
+    "music/generations",
+    "search",
+];
+
+struct Field {
+    name: String,
+    filename: Option<String>,
+    mime: Option<String>,
+    data: Bytes,
+}
+async fn multipart(req: Request) -> Result<(Value, Vec<Field>)> {
+    let mut form = Multipart::from_request(req, &()).await?;
+    let mut fields = vec![];
+    let mut model = None;
+    while let Some(field) = form.next_field().await? {
+        let name = field.name().unwrap_or_default().to_string();
+        if name == "model" {
+            model = Some(field.text().await?);
+            continue;
+        }
+        fields.push(Field {
+            name,
+            filename: field.file_name().map(String::from),
+            mime: field.content_type().map(String::from),
+            data: field.bytes().await?,
+        });
+    }
+    ensure!(
+        fields.iter().any(|f| f.name == "file"),
+        "Missing audio file"
+    );
+    Ok((json!({"model":model}), fields))
+}
+fn form(model: &str, fields: &[Field]) -> Result<Form> {
+    let mut form = Form::new().text("model", model.to_owned());
+    for f in fields {
+        let mut part = Part::stream_with_length(f.data.clone(), f.data.len() as u64);
+        if let Some(name) = &f.filename {
+            part = part.file_name(name.clone())
+        }
+        if let Some(mime) = &f.mime {
+            part = part.mime_str(mime)?
+        }
+        form = form.part(f.name.clone(), part);
+    }
+    Ok(form)
+}
+fn normalize(endpoint: &str, body: &mut Value) -> Result<()> {
+    ensure!(body.is_object(), "Expected a JSON object");
+    validation::inference(endpoint, body)?;
+    if endpoint == "completions" && body["messages"].is_null() {
+        let prompt = body
+            .as_object_mut()
+            .unwrap()
+            .remove("prompt")
+            .unwrap_or_default();
+        let text = match prompt {
+            Value::String(s) => s,
+            Value::Array(a) => a
+                .iter()
+                .map(|s| s.as_str().unwrap_or_default())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            _ => anyhow::bail!("Missing prompt"),
+        };
+        body["messages"] = json!([{"role":"user","content":text}]);
+    }
+    if matches!(endpoint, "chat/completions" | "completions" | "messages") {
+        ensure!(
+            body["messages"]
+                .as_array()
+                .is_some_and(|a| !a.is_empty() && a.iter().all(|m| m["role"].is_string())),
+            "Expected non-empty messages"
+        );
+    }
+    if matches!(
+        endpoint,
+        "embeddings" | "responses" | "moderations" | "audio/speech"
+    ) {
+        ensure!(!body["input"].is_null(), "Missing input")
+    }
+    ensure!(
+        body["stream"].is_null() || body["stream"].is_boolean(),
+        "Invalid stream flag"
+    );
+    Ok(())
+}
+
+// The dashboard translator shows provider usage before the chat context allowance.
+#[derive(Clone, Copy)]
+pub(crate) struct TranslatorPreview;
+
+pub fn forward(
+    state: State<App>,
+    req: Request,
+) -> futures_util::future::BoxFuture<'static, Response> {
+    Box::pin(forward_inner(state, req))
+}
+async fn forward_inner(State(app): State<App>, req: Request) -> Response {
+    let preview = req.extensions().get::<TranslatorPreview>().is_some();
+    let summary = req.extensions().get::<handoff::SummaryRequest>().cloned();
+    let path = req.uri().path().to_owned();
+    let suffix = path.split_once("/responses/").map(|(_, v)| v);
+    if suffix.is_some_and(|s| {
+        !s.split('/')
+            .all(|part| config::valid_name(part) && !matches!(part, "." | ".."))
+    }) {
+        return bad("Invalid response path");
+    }
+    let endpoint = if suffix.is_some() {
+        &"responses"
+    } else {
+        let Some(endpoint) = PATHS.iter().find(|e| path.ends_with(&format!("/{e}"))) else {
+            return admin::missing();
+        };
+        endpoint
+    };
+    let pin = path
+        .split_once("/providers/")
+        .and_then(|(_, s)| s.split_once('/'))
+        .map(|(id, _)| id);
+    let policy = req.extensions().get::<keys::Policy>().cloned();
+    let cache = if app.server.is_some()
+        && matches!(
+            *endpoint,
+            "chat/completions" | "messages" | "completions" | "responses"
+        ) {
+        cache::headers(req.headers(), policy.as_ref())
+    } else {
+        cache::RequestCache::default()
+    };
+    let session = cache.relay_session(req.headers());
+    let mut tags = app
+        .server
+        .as_ref()
+        .filter(|_| {
+            matches!(*endpoint, "chat/completions" | "messages")
+                && !policy.as_ref().is_some_and(|p| p.no_log)
+        })
+        .map(|s| signatures::Context::new(s.signatures.clone(), req.headers()));
+    let background = ["x-task-type", "x-request-priority", "x-initiator"]
+        .iter()
+        .any(|k| {
+            req.headers()
+                .get(*k)
+                .is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"background"))
+        });
+    let sse = req
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|s| s.contains("text/event-stream"));
+    let (mut body, fields) = if *endpoint == "audio/transcriptions" {
+        match multipart(req).await {
+            Ok(v) => v,
+            Err(e) => return bad(e),
+        }
+    } else {
+        match Json::<Value>::from_request(req, &()).await {
+            Ok(Json(v)) => (v, vec![]),
+            Err(e) => return error(e.status(), e.body_text()),
+        }
+    };
+    if *endpoint == "messages/count_tokens" {
+        let Some(messages) = body["messages"].as_array() else {
+            return bad("Missing messages");
+        };
+        // Match JavaScript String.length (UTF-16 code units), including surrogate pairs.
+        let mut count = 0usize;
+        for message in messages {
+            match &message["content"] {
+                Value::String(s) => count += s.encode_utf16().count(),
+                Value::Array(parts) => {
+                    for part in parts.iter().filter(|p| p["type"] == "text") {
+                        count += part["text"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .encode_utf16()
+                            .count();
+                    }
+                }
+                _ => {}
+            }
+        }
+        return Json(json!({"input_tokens":count.div_ceil(4)})).into_response();
+    }
+    let validation = normalize(endpoint, &mut body);
+    if pin.is_some()
+        && (validation.is_err() || body["model"].as_str().is_none_or(|s| s.trim().is_empty()))
+    {
+        return (StatusCode::BAD_REQUEST, Json(json!({"error":{"message":"Invalid request","type":"invalid_request_error","code":"bad_request"}}))).into_response();
+    }
+    if let Err(e) = validation {
+        return bad(e);
+    }
+    if sse && body.get("stream").is_none() {
+        body["stream"] = true.into()
+    }
+    let Some(requested) = body["model"].as_str() else {
+        return bad("Missing model");
+    };
+    if requested.len() > 512 {
+        return bad("Model identifier too long");
+    }
+    if let Some(p) = &policy {
+        let full = pin.map(|id| format!("{id}/{requested}"));
+        if !p.allows(full.as_deref().unwrap_or(requested)) {
+            return error(StatusCode::FORBIDDEN, "Model not allowed");
+        }
+    }
+    let snapshot = match app.current().await {
+        Ok(s) => s,
+        Err(e) if app.shared.is_some() => {
+            eprintln!("Dashboard routing unavailable: {e}");
+            return unsupported();
+        }
+        Err(e) => return internal(e),
+    };
+    let preferred = app
+        .server
+        .as_ref()
+        .filter(|_| {
+            summary.is_none()
+                && pin.is_none()
+                && matches!(*endpoint, "chat/completions" | "messages" | "responses")
+        })
+        .and_then(|s| {
+            tasks::choose(
+                &snapshot.settings,
+                &s.task_stats,
+                &body,
+                requested,
+                background,
+            )
+        });
+    if let (Some(model), Some(policy)) = (&preferred, &policy)
+        && !policy.allows(model)
+    {
+        return error(StatusCode::FORBIDDEN, "Task model not allowed");
+    }
+    let requested = preferred.as_deref().unwrap_or(requested);
+    let requested = if pin.is_none() {
+        snapshot.mapped(requested)
+    } else {
+        requested
+    };
+    let requested = if app.server.is_some()
+        && pin.is_none()
+        && !snapshot.routes.aliases.contains_key(requested)
+        && !snapshot.combos.iter().any(|c| c.name == requested)
+    {
+        dashboard::DEPRECATIONS
+            .get(requested)
+            .map_or(requested, String::as_str)
+    } else {
+        requested
+    };
+    let mut targets = match snapshot.routes.resolve(
+        requested,
+        pin,
+        &snapshot.combos,
+        &mut *app.counters.lock().await,
+    ) {
+        Ok(v) => v,
+        Err(_) if app.shared.is_some() && app.server.is_none() => return unsupported(),
+        Err(e) => return bad(e),
+    };
+    if app.server.is_some()
+        && pin.is_none()
+        && let Err(e) = mcp::selection::order(&app, &snapshot, requested, &mut targets).await
+    {
+        return internal(e);
+    }
+    let providers = &snapshot.routes.providers;
+    if app.shared.is_some() {
+        // Try each active account in priority order before changing models.
+        targets = targets
+            .into_iter()
+            .flat_map(|t| {
+                providers
+                    .iter()
+                    .enumerate()
+                    .filter(move |(_, p)| p.id == providers[t.index].id)
+                    .map(move |(index, _)| Target {
+                        index,
+                        model: t.model.clone(),
+                    })
+            })
+            .collect();
+    }
+    if app.server.is_some()
+        && pin.is_none()
+        && let Some(chain) = snapshot.fallbacks.get(requested)
+    {
+        let model = targets
+            .first()
+            .map(|t| t.model.clone())
+            .unwrap_or_else(|| requested.into());
+        for id in chain {
+            for (index, p) in providers.iter().enumerate() {
+                if (&p.id == id || &p.alias == id)
+                    && !targets.iter().any(|t| t.index == index && t.model == model)
+                {
+                    targets.push(Target {
+                        index,
+                        model: model.clone(),
+                    })
+                }
+            }
+        }
+    }
+    if let Some(name) = policy.as_ref().and_then(|p| p.provider.as_ref()) {
+        targets.retain(|t| &providers[t.index].id == name);
+        if targets.is_empty() {
+            return error(StatusCode::FORBIDDEN, "Provider not allowed");
+        }
+    }
+    if let Some(p) = &policy
+        && !p.connections.is_empty()
+    {
+        targets.retain(|t| {
+            providers[t.index]
+                .connection
+                .as_ref()
+                .is_some_and(|c| p.connections.contains(c))
+        });
+        if targets.is_empty() {
+            return error(StatusCode::FORBIDDEN, "Connection not allowed");
+        }
+    }
+    if let Some(ref internal) = summary {
+        targets.retain(|t| providers[t.index].connection.as_ref() == Some(&internal.0));
+        if targets.is_empty() {
+            return bad("Summary account unavailable");
+        }
+    }
+    let handoff =
+        if pin.is_none() && matches!(*endpoint, "chat/completions" | "messages" | "responses") {
+            handoff::Relay::load(&app, &snapshot, requested, session)
+                .await
+                .unwrap_or_default()
+        } else {
+            None
+        };
+    let stream = body["stream"] == true;
+    let endpoint = if *endpoint == "completions" {
+        "chat/completions"
+    } else {
+        endpoint
+    };
+    let allowance = if !preview
+        && app.server.is_some()
+        && matches!(endpoint, "chat/completions" | "messages")
+    {
+        usage::allowance(&snapshot.settings)
+    } else {
+        0
+    };
+    let mut last = None;
+    let mut group_end = 0;
+    for pos in 0..targets.len() {
+        if app.server.is_some() && pos >= group_end {
+            let first = &targets[pos];
+            group_end = pos
+                + targets[pos..]
+                    .iter()
+                    .take_while(|t| {
+                        t.model == first.model && providers[t.index].id == providers[first.index].id
+                    })
+                    .count();
+            if let Err(e) =
+                accounts::order(&app, &snapshot, &mut targets[pos..group_end], pos > 0).await
+            {
+                return internal(e);
+            }
+        }
+        let t = &targets[pos];
+        let provider = &providers[t.index];
+        if app.shared.is_some()
+            && app.server.is_none()
+            && !matches!(endpoint, "messages" | "chat/completions" | "responses")
+        {
+            let custom = provider.id.starts_with("openai-compatible-");
+            if custom {
+                let host = reqwest::Url::parse(&provider.base)
+                    .ok()
+                    .and_then(|url| url.host_str().map(str::to_owned));
+                if !matches!(host.as_deref(), Some("localhost" | "127.0.0.1")) {
+                    continue;
+                }
+            } else if !provider.models.contains_key(&t.model) {
+                continue;
+            }
+        }
+        let kiro = provider.kiro_profile.as_deref();
+        let (path, conversion) = match (endpoint, provider.format) {
+            ("chat/completions" | "messages", _) if kiro.is_some() => (endpoint, None),
+            _ if kiro.is_some() => continue,
+            ("responses", Format::Openai)
+                if app.server.is_some()
+                    && !provider.responses_only
+                    && provider.id.starts_with("openai-compatible-") =>
+            {
+                ("chat/completions", None)
+            }
+            ("chat/completions", Format::Anthropic) => ("messages", Some(Format::Anthropic)),
+            ("messages", Format::Openai) => ("chat/completions", Some(Format::Openai)),
+            ("messages", Format::Anthropic) => (endpoint, None),
+            (_, Format::Anthropic) => continue,
+            _ => (endpoint, None),
+        };
+        let protocol = match endpoint {
+            "messages" => "claude",
+            "responses" => "openai-responses",
+            _ => "openai",
+        };
+        let options = provider.compat.get(&t.model).unwrap_or(&Value::Null);
+        let mut source = body.clone();
+        let responses_chat = endpoint == "responses" && path == "chat/completions";
+        if responses_chat {
+            source = match translate::responses::chat(source) {
+                Ok(v) => v,
+                Err(e) => return bad(e),
+            };
+        }
+        if endpoint == "chat/completions" || responses_chat {
+            translate::compat::normalize(&mut source, options, protocol);
+        }
+        let mut payload = match conversion {
+            Some(format) => match translate::request(&source, format) {
+                Ok(p) => p,
+                Err(e) => {
+                    return if app.shared.is_some() && last.is_none() {
+                        unsupported()
+                    } else {
+                        bad(e)
+                    };
+                }
+            },
+            None => source,
+        };
+        if path == "chat/completions" && endpoint == "messages" {
+            translate::compat::normalize(&mut payload, options, protocol);
+        }
+        payload["model"] = json!(t.model);
+        if app.server.is_some() {
+            preferences::apply(&snapshot.settings, &mut payload, path);
+            if kiro.is_none() {
+                cache::prompt(&snapshot.settings, &mut payload, path, &provider.id);
+            }
+        }
+        if let Some(model) = provider.models.get(&t.model) {
+            for field in &model.omit {
+                payload.as_object_mut().unwrap().remove(field);
+            }
+        }
+        if provider.responses_only && path != "responses" {
+            continue;
+        }
+        if let Some(relay) = &handoff {
+            relay.inject(provider, &mut payload, path)
+        }
+        if let Some(c) = tags.as_mut() {
+            c.model(&t.model);
+        }
+        let pending = match cache
+            .lookup(
+                &app,
+                &snapshot.settings,
+                provider,
+                endpoint,
+                &body,
+                &payload,
+            )
+            .await
+        {
+            Ok(p) => p,
+            Err(response) => return usage::client_response(response, allowance, tags),
+        };
+        let (client, egress) = match egress::client(&app, provider, requested).await {
+            Ok(pair) => pair,
+            Err(e) => return internal(e),
+        };
+        let url_path = if let Some(profile) = kiro {
+            payload = match kiro::request(&payload, &t.model, profile) {
+                Ok(v) => v,
+                Err(e) => return bad(e),
+            };
+            "generateAssistantResponse"
+        } else if matches!(path, "chat/completions" | "messages") {
+            provider
+                .chat_path
+                .as_deref()
+                .unwrap_or(path)
+                .trim_start_matches('/')
+        } else {
+            path
+        };
+        let mut headers = provider.headers.clone();
+        if let Some(config) = provider.compat.get(&t.model) {
+            match providers::models::extra_headers(config, protocol) {
+                Ok(extra) => headers.extend(extra),
+                Err(e) => return bad(e),
+            }
+        }
+        let req = client
+            .post(format!(
+                "{}/{url_path}{}",
+                provider.base,
+                suffix
+                    .filter(|_| path == "responses")
+                    .map(|s| format!("/{s}"))
+                    .unwrap_or_default()
+            ))
+            .headers(headers);
+        let req = if kiro.is_some() {
+            req.header("amz-sdk-invocation-id", uuid::Uuid::new_v4().to_string())
+        } else {
+            req
+        };
+        let req = if fields.is_empty() {
+            req.json(&payload)
+        } else {
+            match form(&t.model, &fields) {
+                Ok(f) => req.multipart(f),
+                Err(e) => return bad(e),
+            }
+        };
+        let start = Instant::now();
+        let permit = if let (Some(server), Some(id)) = (&app.server, &provider.connection)
+            && matches!(
+                path,
+                "chat/completions" | "messages" | "responses" | "completions"
+            ) {
+            match server
+                .pace
+                .acquire(
+                    id,
+                    provider.paced,
+                    snapshot.settings.get("rateLimitDefaults"),
+                )
+                .await
+            {
+                Ok(p) => p,
+                Err(_) => return error(StatusCode::TOO_MANY_REQUESTS, "Provider queue timeout"),
+            }
+        } else {
+            None
+        };
+        let upstream = req.send().await;
+        drop(permit);
+        let status = match &upstream {
+            Ok(r) => r.status(),
+            Err(e) if e.is_timeout() => StatusCode::GATEWAY_TIMEOUT,
+            Err(_) => StatusCode::BAD_GATEWAY,
+        };
+        let retry_after = upstream
+            .as_ref()
+            .ok()
+            .and_then(|r| r.headers().get("retry-after"))
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.parse::<u64>().ok());
+        let result = match upstream {
+            Err(_) => error(status, "Upstream connection failed"),
+            Ok(_) if status.is_redirection() => {
+                error(StatusCode::BAD_GATEWAY, "Upstream redirected request")
+            }
+            Ok(r) if status.is_success() && kiro.is_some() => {
+                kiro::response(r, &t.model, stream, endpoint == "messages").await
+            }
+            Ok(r) if status.is_success() && conversion.is_some() => {
+                translate::response(r, conversion.unwrap(), &t.model, stream).await
+            }
+            Ok(r) if r.status().is_success() && endpoint == "embeddings" && pin.is_some() => {
+                named_embedding(relay(r), pin.unwrap(), requested).await
+            }
+            Ok(r) => relay(r),
+        };
+        let status = result.status();
+        if app.server.is_some()
+            && let Some(conn) = &provider.connection
+        {
+            resilience::observe(&app, conn.clone(), status, retry_after).await;
+        }
+        if let Some(entry) = egress
+            && !policy.as_ref().is_some_and(|p| p.no_log)
+        {
+            egress::log(
+                &app,
+                entry,
+                provider,
+                status.as_u16(),
+                start.elapsed().as_millis() as u64,
+            )
+            .await;
+        }
+        if app.shared.is_none() {
+            app.store
+                .record(
+                    provider.id.clone(),
+                    t.model.clone(),
+                    status.as_u16(),
+                    start.elapsed().as_millis() as u64,
+                )
+                .await;
+        }
+        if snapshot.combos.iter().any(|c| c.name == requested) {
+            *app.counters.lock().await.used.entry(t.clone()).or_default() += 1;
+        }
+        let retry = matches!(
+            status.as_u16(),
+            401 | 403 | 408 | 409 | 425 | 429 | 500..=599
+        );
+        let call_id = uuid::Uuid::new_v4().to_string();
+        let result = if let Some(connection) = &provider.connection {
+            let attempt = usage::Attempt {
+                call_id: call_id.clone(),
+                attempt: pos,
+                details: (app.server.is_some()
+                    && snapshot.settings.get("call_log_pipeline_enabled") == Some(&json!(true))
+                    && !policy.as_ref().is_some_and(|p| p.no_log)
+                    && fields.is_empty())
+                .then(|| {
+                    usage::Details::new(
+                        &body,
+                        &payload,
+                        conversion.is_none() && !responses_chat && kiro.is_none(),
+                    )
+                }),
+                native: app.server.is_some(),
+                source: match endpoint {
+                    "messages" => "claude",
+                    "responses" => "openai-responses",
+                    _ => "openai",
+                }
+                .into(),
+                target: match path {
+                    _ if kiro.is_some() => "kiro",
+                    "messages" => "claude",
+                    "responses" => "openai-responses",
+                    _ => "openai",
+                }
+                .into(),
+                private: policy.as_ref().is_some_and(|p| p.no_log),
+                path: format!("/v1/{endpoint}"),
+                requested: requested.to_owned(),
+                alias: provider.alias.clone(),
+                key: policy.as_ref().map(|p| (p.id.clone(), p.name.clone())),
+                connection: connection.clone(),
+                provider: provider.id.clone(),
+                model: t.model.clone(),
+                start,
+            };
+            if retry && pos + 1 < targets.len() {
+                attempt.retried(app.store.clone(), status.as_u16()).await;
+                result
+            } else {
+                attempt.observe(app.store.clone(), result)
+            }
+        } else {
+            result
+        };
+        if !retry || pos + 1 == targets.len() {
+            let mut response = if let Some(entry) = pending {
+                entry.wrap(app.clone(), result)
+            } else {
+                result
+            };
+            if provider.connection.is_some() && !policy.as_ref().is_some_and(|p| p.no_log) {
+                response.extensions_mut().insert(mcp::RouteInfo {
+                    call_id,
+                    attempt: pos,
+                    provider: provider.id.clone(),
+                    model: t.model.clone(),
+                });
+            }
+            if status.is_success()
+                && let Some(relay) = handoff
+            {
+                relay.complete(&app, provider, &t.model, &body, policy.clone());
+            }
+            return usage::client_response(response, allowance, tags);
+        }
+        last = Some(result);
+    }
+    last.unwrap_or_else(unsupported)
+}
+async fn named_embedding(response: Response, provider: &str, requested: &str) -> Response {
+    if response.headers().contains_key(header::CONTENT_ENCODING) {
+        return response;
+    }
+    let (parts, body) = response.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 64 * 1024 * 1024).await else {
+        return error(StatusCode::BAD_GATEWAY, "Invalid embeddings response");
+    };
+    let Ok(mut json) = serde_json::from_slice::<Value>(&bytes) else {
+        return Response::from_parts(parts, Body::from(bytes));
+    };
+    if json["data"].is_array() {
+        let prefix = format!("{provider}/");
+        let model = requested.strip_prefix(&prefix).unwrap_or(requested);
+        json["model"] = json!(format!("{prefix}{model}"));
+        return Response::from_parts(parts, Body::from(json.to_string()));
+    }
+    Response::from_parts(parts, Body::from(bytes))
+}
+fn relay(r: reqwest::Response) -> Response {
+    let mut builder = Response::builder().status(r.status());
+    for (name, v) in r.headers() {
+        if matches!(
+            name.as_str(),
+            "content-type"
+                | "content-encoding"
+                | "cache-control"
+                | "x-request-id"
+                | "retry-after"
+                | "content-disposition"
+        ) || name.as_str().starts_with("x-ratelimit-")
+        {
+            builder = builder.header(name, v);
+        }
+    }
+    builder.body(Body::from_stream(r.bytes_stream())).unwrap()
+}

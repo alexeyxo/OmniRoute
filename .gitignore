@@ -305,3 +305,12 @@ docker-compose.yml.bak
 
 # Scoped tsc incremental state written by the typecheck gates (typecheck:core / open-sse / api)
 .tsbuildinfo-*
+
+# Rust server and local runtime data
+/target/
+/omniroute.local.json
+/.data-rust.sqlite*
+/.data/
+
+# Native backup module contains Rust sources
+!/rust/src/backup/

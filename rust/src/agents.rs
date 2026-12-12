@@ -1,0 +1,758 @@
+mod execution;
+use super::*;
+use crate::native::rows;
+use axum::{body::to_bytes, extract::Query, http::Method};
+use rusqlite::{Connection, params};
+use std::collections::BTreeMap;
+use uuid::Uuid;
+
+fn card(port: u16) -> Value {
+    json!({"name":"OmniRoute AI Gateway","description":"Route messages to configured models","url":format!("http://127.0.0.1:{port}/a2a"),"version":env!("CARGO_PKG_VERSION"),"capabilities":{"streaming":true,"pushNotifications":false},"defaultInputModes":["text"],"defaultOutputModes":["text"],"skills":[{"id":"smart-routing","name":"Smart Request Routing","description":"Chat via a model or combo selected in metadata","tags":["chat"]},{"id":"quota-management","name":"Quota Management","description":"View quotas, rank availability and find free combos","tags":["quota"]}]})
+}
+pub fn routes() -> Router<App> {
+    let mut app = Router::new()
+        .route("/a2a", post(a2a))
+        .route(
+            "/api/tunnels/cloudflared",
+            get(tunnel::handle).post(tunnel::handle),
+        )
+        .route("/api/a2a/tasks/{id}/cancel", post(read))
+        .route("/api/mcp/stream", post(mcp).get(session).delete(session))
+        .route("/api/acp/agents", get(read).post(read).delete(read))
+        .route("/api/mcp/sse", get(open_stream).post(send_stream))
+        .route("/api/skills/executions", get(read).post(skills::execute))
+        .route("/api/skills/{id}", axum::routing::put(read).delete(read));
+    for path in [
+        "/.well-known/agent.json",
+        "/api/a2a/status",
+        "/api/a2a/tasks",
+        "/api/a2a/tasks/{id}",
+        "/api/mcp/tools",
+        "/api/mcp/audit",
+        "/api/mcp/audit/stats",
+        "/api/mcp/status",
+        "/api/skills",
+        "/api/cli-tools/status",
+        "/api/cli-tools/runtime/{toolId}",
+    ] {
+        app = app.route(path, get(read))
+    }
+    app
+}
+fn installed(binary: &str) -> Option<std::path::PathBuf> {
+    env::split_paths(&env::var_os("PATH")?)
+        .map(|dir| dir.join(binary))
+        .find(|path| path.is_file())
+}
+pub fn runtime(id: &str, binary: &str) -> Value {
+    let path = installed(binary);
+    #[cfg(unix)]
+    let runnable = path
+        .as_ref()
+        .and_then(|p| p.metadata().ok())
+        .is_some_and(|m| {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode() & 0o111 != 0
+        });
+    #[cfg(not(unix))]
+    let runnable = path.is_some();
+    json!({"id":id,"name":id,"toolId":id,"binary":binary,"installed":path.is_some(),"runnable":runnable,"commandPath":path,"command":binary,"protocol":"stdio","spawnArgs":[],"isCustom":false})
+}
+pub fn expire_tasks(db: &Connection) -> Result<()> {
+    let tx = db.unchecked_transaction()?;
+    tx.execute("UPDATE a2a_tasks SET state='failed',updated_at=datetime('now'),completed_at=datetime('now') WHERE state IN ('submitted','working') AND julianday(expires_at)<=julianday('now')",[])?;
+    tx.execute("DELETE FROM a2a_tasks WHERE julianday(expires_at)<=julianday('now') AND state IN ('completed','failed','canceled','cancelled') AND julianday(updated_at)<julianday('now','-10 minutes')",[])?;
+    tx.commit()?;
+    Ok(())
+}
+fn task(db: &Connection, id: &str, cancel: bool) -> Result<Option<Value>> {
+    db.execute("UPDATE a2a_tasks SET state='failed',updated_at=datetime('now'),completed_at=datetime('now') WHERE id=? AND state IN ('submitted','working') AND julianday(expires_at)<=julianday('now')",[id])?;
+    if cancel {
+        db.execute("UPDATE a2a_tasks SET state='cancelled',updated_at=datetime('now'),completed_at=datetime('now') WHERE id=? AND state IN ('submitted','working')",[id])?;
+    }
+    Ok(rows(db, "SELECT * FROM a2a_tasks WHERE id=?", [id])?
+        .pop()
+        .map(task_view))
+}
+fn task_stats(db: &Connection, active_streams: usize) -> Result<Value> {
+    let mut stats = rows(
+        db,
+        "SELECT count(*) total,
+        count(*) FILTER(WHERE state='submitted') submitted,
+        count(*) FILTER(WHERE state='working') working,
+        count(*) FILTER(WHERE state='completed') completed,
+        count(*) FILTER(WHERE state='failed') failed,
+        count(*) FILTER(WHERE state IN ('canceled','cancelled')) cancelled,
+        strftime('%Y-%m-%dT%H:%M:%fZ',max(julianday(updated_at))) last_task_at
+        FROM a2a_tasks",
+        [],
+    )?
+    .pop()
+    .unwrap();
+    // Keep the old flat counters for existing native clients.
+    stats["counts"] = json!({"submitted":stats["submitted"],"working":stats["working"],
+       "completed":stats["completed"],"failed":stats["failed"],"cancelled":stats["cancelled"]});
+    stats["activeStreams"] = json!(active_streams);
+    Ok(stats)
+}
+fn task_view(mut v: Value) -> Value {
+    if v["state"] == "canceled" {
+        v["state"] = json!("cancelled");
+    }
+    v["skill"] = v["skillId"].clone();
+    for (a, b) in [("inputJson", "input"), ("outputJson", "artifacts")] {
+        if let Some(s) = v[a].as_str() {
+            v[b] = serde_json::from_str(s).unwrap_or_default();
+        }
+    }
+    v
+}
+async fn transport(app: &App, expected: &str) -> std::result::Result<Arc<Snapshot>, Response> {
+    let snapshot = app.current().await.map_err(internal)?;
+    if snapshot.settings.get("mcpEnabled") != Some(&json!(true)) {
+        return Err(error(StatusCode::SERVICE_UNAVAILABLE, "MCP is disabled"));
+    }
+    if snapshot
+        .settings
+        .get("mcpTransport")
+        .and_then(Value::as_str)
+        != Some(expected)
+    {
+        return Err(bad(format!("MCP transport must be {expected}")));
+    }
+    Ok(snapshot)
+}
+fn mcp_stats(db: &Connection) -> Result<Value> {
+    let mut stats=rows(db,"SELECT count(*) total_calls,coalesce(avg(CASE WHEN success=1 THEN 1.0 ELSE 0.0 END),0) success_rate,coalesce(avg(duration_ms),0) avg_duration_ms FROM mcp_tool_audit WHERE unixepoch(created_at)>unixepoch()-86400",[])?.pop().unwrap();
+    stats["topTools"] = json!(rows(
+        db,
+        "SELECT tool_name tool,count(*) count FROM mcp_tool_audit WHERE unixepoch(created_at)>unixepoch()-86400 GROUP BY tool_name ORDER BY count DESC,tool_name LIMIT 10",
+        []
+    )?);
+    Ok(stats)
+}
+async fn read(
+    State(app): State<App>,
+    uri: axum::http::Uri,
+    method: Method,
+    Query(q): Query<BTreeMap<String, String>>,
+    body: axum::body::Bytes,
+) -> Response {
+    let port = app.server.as_ref().unwrap().port;
+    let data = app.server.as_ref().unwrap().data.clone();
+    let heartbeat = if uri.path() == "/api/mcp/status" {
+        stdio::read(&data).await
+    } else {
+        Value::Null
+    };
+    let active_streams = app
+        .server
+        .as_ref()
+        .unwrap()
+        .a2a_streams
+        .load(std::sync::atomic::Ordering::Relaxed);
+    let transport = if uri.path() != "/api/mcp/status" {
+        None
+    } else if let Some(mode) = sessions(&app).await.values().next().map(|entry| entry.2) {
+        Some(mode)
+    } else if app
+        .server
+        .as_ref()
+        .unwrap()
+        .streams
+        .lock()
+        .await
+        .values()
+        .any(|s| !s.is_closed())
+    {
+        Some("sse")
+    } else {
+        None
+    };
+    let handle = move |db: &rusqlite::Connection| -> Result<Response> {
+        let path = uri.path();
+        let limit = q
+            .get("limit")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(50)
+            .clamp(1, 200);
+        let offset = q
+            .get("offset")
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(0);
+        let data = match path {
+            "/.well-known/agent.json" => card(port),
+            "/api/a2a/status" => {
+                let agent = card(port);
+                let tasks = task_stats(db, active_streams)?;
+                json!({"status":"ok","agent":agent,"tasks":tasks,"skills":agent["skills"],"capabilities":agent["capabilities"]})
+            }
+            "/api/a2a/tasks" => {
+                let state = q.get("state").map(|s| {
+                    if s == "canceled" {
+                        "cancelled"
+                    } else {
+                        s.as_str()
+                    }
+                });
+                let skill = q.get("skill");
+                let filter = "FROM a2a_tasks WHERE (?1 IS NULL OR state=?1 OR (?1='cancelled' AND state='canceled')) AND (?2 IS NULL OR skill_id=?2)";
+                let total: u64 = db.query_row(
+                    &format!("SELECT count(*) {filter}"),
+                    params![state, skill],
+                    |r| r.get(0),
+                )?;
+                let tasks = rows(
+                    db,
+                    &format!("SELECT * {filter} ORDER BY created_at DESC LIMIT ?3 OFFSET ?4"),
+                    params![state, skill, limit, offset],
+                )?
+                .into_iter()
+                .map(task_view)
+                .collect::<Vec<_>>();
+                json!({"tasks":tasks,"total":total,"limit":limit,"offset":offset})
+            }
+            p if p.starts_with("/api/a2a/tasks/") => {
+                let id = path.split('/').nth(4).unwrap();
+                if method == Method::POST {
+                    let Some(current) = task(db, id, false)? else {
+                        return Ok(admin::missing());
+                    };
+                    if !matches!(current["state"].as_str(), Some("submitted" | "working")) {
+                        return Ok(bad("Cannot cancel a finished task"));
+                    }
+                }
+                let Some(t) = task(db, id, method == Method::POST)? else {
+                    return Ok(admin::missing());
+                };
+                if method == Method::POST {
+                    json!({"task":{"id":t["id"],"state":t["state"]}})
+                } else {
+                    json!({"task":t})
+                }
+            }
+            "/api/mcp/status" => {
+                let s = dashboard::values(db, "settings")?;
+                let selected = s
+                    .get("mcpTransport")
+                    .and_then(Value::as_str)
+                    .unwrap_or("stdio");
+                let enabled = s.get("mcpEnabled") == Some(&json!(true));
+                let online = enabled
+                    && if selected == "stdio" {
+                        stdio::online(&heartbeat)
+                    } else {
+                        transport == Some(selected)
+                    };
+                let mut activity = mcp_stats(db)?;
+                activity["totalCalls24h"] = activity
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("totalCalls")
+                    .unwrap();
+                let last = rows(
+                    db,
+                    "SELECT created_at,tool_name FROM mcp_tool_audit ORDER BY id DESC LIMIT 1",
+                    [],
+                )?
+                .pop()
+                .unwrap_or_default();
+                activity["lastCallAt"] = last["createdAt"].clone();
+                activity["lastCallTool"] = last["toolName"].clone();
+                json!({"status":if online{"online"}else{"offline"},"online":online,"enabled":enabled,"transport":selected,"heartbeatPath":stdio::path(&data),"heartbeat":heartbeat,"activity":activity,"httpTransport":{"online":transport.is_some(),"transport":transport}})
+            }
+            "/api/mcp/tools" => mcp::dashboard(),
+            "/api/mcp/audit" => {
+                let tool = q.get("tool");
+                let key = q.get("apiKeyId");
+                let ok = q.get("success").map(|s| s == "true" || s == "1");
+                let from = "FROM mcp_tool_audit WHERE (?1 IS NULL OR tool_name=?1) AND (?2 IS NULL OR api_key_id=?2) AND (?3 IS NULL OR success=?3)";
+                let total: u64 = db.query_row(
+                    &format!("SELECT count(*) {from}"),
+                    params![tool, key, ok],
+                    |r| r.get(0),
+                )?;
+                let entries = rows(
+                    db,
+                    &format!("SELECT * {from} ORDER BY id DESC LIMIT ?4 OFFSET ?5"),
+                    params![tool, key, ok, limit, offset],
+                )?;
+                json!({"total":total,"entries":entries,"limit":limit,"offset":offset})
+            }
+            "/api/mcp/audit/stats" => mcp_stats(db)?,
+            "/api/skills" => {
+                json!({"skills":rows(db,"SELECT id,name,description,version,schema,enabled,created_at,updated_at FROM skills",[])?})
+            }
+            "/api/skills/executions" => {
+                json!({"executions":rows(db,"SELECT * FROM skill_executions ORDER BY created_at DESC LIMIT ?",[limit])?})
+            }
+            p if p.starts_with("/api/skills/") => {
+                let id = path.rsplit('/').next().unwrap();
+                let mut result = json!({"success":true});
+                let n = if method == Method::PUT {
+                    let v: Value = serde_json::from_slice(&body).unwrap_or_default();
+                    let Some(enabled) = v["enabled"].as_bool() else {
+                        return Ok(bad("Expected enabled flag"));
+                    };
+                    result["enabled"] = json!(enabled);
+                    db.execute(
+                        "UPDATE skills SET enabled=? WHERE id=?",
+                        params![enabled, id],
+                    )?
+                } else {
+                    db.execute("DELETE FROM skills WHERE id=?", [id])?
+                };
+                if n == 0 {
+                    return Ok(admin::missing());
+                }
+                result
+            }
+            _ => {
+                let mut statuses = json!({});
+                for binary in [
+                    "codex", "claude", "goose", "gemini", "openclaw", "aider", "opencode", "cline",
+                    "qwen", "forge", "kilo", "droid",
+                ] {
+                    let id = match binary {
+                        "gemini" => "gemini-cli",
+                        "qwen" => "qwen-code",
+                        _ => binary,
+                    };
+                    statuses[id] = runtime(id, binary)
+                }
+                if path == "/api/acp/agents" {
+                    return acp(db, method, &q, &body, statuses);
+                } else if path.ends_with("/status") {
+                    statuses
+                } else {
+                    let id = path.rsplit('/').next().unwrap();
+                    if statuses[id].is_null() {
+                        return Ok(admin::missing());
+                    }
+                    statuses[id].clone()
+                }
+            }
+        };
+        Ok(Json(data).into_response())
+    };
+    app.store.run(handle).await.unwrap_or_else(internal)
+}
+pub(crate) fn rpc_error(id: &Value, code: i32, message: &str) -> Response {
+    Json(json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})).into_response()
+}
+pub(crate) fn rpc(id: &Value, result: Value) -> Response {
+    Json(json!({"jsonrpc":"2.0","id":id,"result":result})).into_response()
+}
+type SessionMap = BTreeMap<
+    Uuid,
+    (
+        std::time::Instant,
+        tokio::sync::watch::Sender<()>,
+        &'static str,
+    ),
+>;
+pub type Sessions = Mutex<SessionMap>;
+fn session_id(h: &axum::http::HeaderMap) -> Option<Uuid> {
+    h.get("mcp-session-id")?.to_str().ok()?.parse().ok()
+}
+async fn sessions(app: &App) -> tokio::sync::MutexGuard<'_, SessionMap> {
+    let mut map = app.server.as_ref().unwrap().sessions.lock().await;
+    map.retain(|_, (last, _, _)| last.elapsed() < Duration::from_secs(900));
+    map
+}
+async fn mcp(
+    State(app): State<App>,
+    headers: axum::http::HeaderMap,
+    Json(request): Json<Value>,
+) -> Response {
+    rpc_session(app, headers, request, "streamable-http").await
+}
+async fn rpc_session(
+    app: App,
+    headers: axum::http::HeaderMap,
+    request: Value,
+    mode: &'static str,
+) -> Response {
+    let snapshot = match transport(&app, mode).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let init = request["method"] == "initialize"
+        && request["jsonrpc"] == "2.0"
+        && !request["id"].is_null();
+    if headers.contains_key("mcp-session-id") {
+        let Some(id) = session_id(&headers) else {
+            return bad("Invalid MCP session");
+        };
+        let mut map = sessions(&app).await;
+        let Some((last, _, _)) = map.get_mut(&id).filter(|x| x.2 == mode) else {
+            return admin::missing();
+        };
+        *last = std::time::Instant::now();
+    }
+    let mut response = dispatch(app.clone(), request, snapshot).await;
+    if response.status() == StatusCode::OK
+        && headers
+            .get("accept")
+            .and_then(|h| h.to_str().ok())
+            .is_some_and(|a| a.split(',').any(|v| v.trim() == "text/event-stream"))
+    {
+        use axum::response::{Sse, sse::Event};
+        let Ok(bytes) = to_bytes(response.into_body(), 4 * 1024 * 1024).await else {
+            return error(StatusCode::PAYLOAD_TOO_LARGE, "MCP response too large");
+        };
+        let event = Event::default()
+            .event("message")
+            .data(String::from_utf8_lossy(&bytes));
+        response = Sse::new(futures_util::stream::once(async move {
+            Ok::<_, std::convert::Infallible>(event)
+        }))
+        .into_response();
+    }
+    if init && response.status() == StatusCode::OK {
+        let mut map = sessions(&app).await;
+        map.retain(|_, entry| entry.2 == mode);
+        if map.len() >= 128 {
+            return error(StatusCode::TOO_MANY_REQUESTS, "Too many MCP sessions");
+        }
+        let id = Uuid::new_v4();
+        map.insert(
+            id,
+            (
+                std::time::Instant::now(),
+                tokio::sync::watch::channel(()).0,
+                mode,
+            ),
+        );
+        response
+            .headers_mut()
+            .insert("mcp-session-id", id.to_string().parse().unwrap());
+    }
+    response
+}
+async fn session(
+    State(app): State<App>,
+    method: Method,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if let Err(r) = transport(&app, "streamable-http").await {
+        return r;
+    }
+    let Some(id) = session_id(&headers) else {
+        return bad("Missing MCP session");
+    };
+    if method == Method::DELETE {
+        let mut map = sessions(&app).await;
+        return if map.get(&id).is_some_and(|x| x.2 == "streamable-http") {
+            map.remove(&id);
+            (StatusCode::OK, [("mcp-session-id", id.to_string())]).into_response()
+        } else {
+            admin::missing()
+        };
+    }
+    session_stream(&app, &headers, "streamable-http").await
+}
+async fn session_stream(app: &App, headers: &axum::http::HeaderMap, mode: &str) -> Response {
+    use axum::response::{
+        Sse,
+        sse::{Event, KeepAlive},
+    };
+    let Some(id) = session_id(headers) else {
+        return bad("Invalid session");
+    };
+    let mut closed = {
+        let mut map = sessions(app).await;
+        let Some((last, tx, _)) = map.get_mut(&id).filter(|x| x.2 == mode) else {
+            return admin::missing();
+        };
+        if tx.receiver_count() > 0 {
+            return error(StatusCode::CONFLICT, "Stream already open");
+        }
+        *last = std::time::Instant::now();
+        tx.subscribe()
+    };
+    let mut stop = app.server.as_ref().unwrap().shutdown.subscribe();
+    let events = async_stream::stream! {
+        yield Ok::<_,std::convert::Infallible>(Event::default().comment("connected"));
+        tokio::select!{_=stop.changed()=>(),_=closed.changed()=>(),_=tokio::time::sleep(Duration::from_secs(900))=>()}
+    };
+    Sse::new(events)
+        .keep_alive(KeepAlive::default())
+        .into_response()
+}
+async fn dispatch(app: App, request: Value, snapshot: Arc<Snapshot>) -> Response {
+    let id = &request["id"];
+    if request["jsonrpc"] != "2.0" {
+        return rpc_error(id, -32600, "Invalid JSON-RPC version");
+    }
+    execute(app, request, snapshot).await
+}
+pub(super) async fn execute(app: App, request: Value, snapshot: Arc<Snapshot>) -> Response {
+    let id = &request["id"];
+    match request["method"].as_str() {
+        Some("initialize") => rpc(
+            id,
+            json!({"protocolVersion":"2025-03-26","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"omniroute","version":env!("CARGO_PKG_VERSION")}}),
+        ),
+        Some("notifications/initialized") => StatusCode::ACCEPTED.into_response(),
+        Some("ping") => rpc(id, json!({})),
+        Some("tools/list") => rpc(id, json!({"tools":mcp::tools()})),
+        Some("tools/call") => mcp::call(app, snapshot, id, &request["params"]).await,
+        _ => rpc_error(id, -32601, "Method not found"),
+    }
+}
+async fn a2a(
+    State(app): State<App>,
+    policy: Option<axum::Extension<keys::Policy>>,
+    Json(req): Json<Value>,
+) -> Response {
+    let id = &req["id"];
+    let args = &req["params"];
+    if req["jsonrpc"] != "2.0" {
+        return rpc_error(id, -32600, "Invalid JSON-RPC version");
+    }
+    let owner = policy.as_ref().map(|p| p.id.clone());
+    match req["method"].as_str() {
+        Some("tasks/get" | "tasks/cancel") => {
+            let Some(task_id) = args["taskId"]
+                .as_str()
+                .or_else(|| args["id"].as_str())
+                .map(String::from)
+            else {
+                return rpc_error(id, -32602, "Missing task id");
+            };
+            let cancel = req["method"] == "tasks/cancel";
+            match app
+                .store
+                .run(move |db| {
+                    if !db.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM a2a_tasks WHERE id=? AND api_key_id IS ?)",
+                        params![task_id, owner],
+                        |r| r.get::<_, bool>(0),
+                    )? {
+                        return Ok(None);
+                    }
+                    task(db, &task_id, cancel)
+                })
+                .await
+            {
+                Ok(Some(mut t)) => {
+                    t["task"] = t.clone();
+                    rpc(id, t)
+                }
+                Ok(None) => rpc_error(id, -32001, "Unknown task"),
+                Err(e) => internal(e),
+            }
+        }
+        Some("message/send" | "message/stream") => {
+            execution::start(
+                app,
+                id,
+                args,
+                policy.map(|p| p.0),
+                req["method"] == "message/stream",
+            )
+            .await
+        }
+        _ => rpc_error(id, -32601, "Method not found"),
+    }
+}
+
+pub type Streams = Mutex<BTreeMap<Uuid, tokio::sync::mpsc::Sender<String>>>;
+async fn open_stream(State(app): State<App>, headers: axum::http::HeaderMap) -> Response {
+    use axum::response::{
+        Sse,
+        sse::{Event, KeepAlive},
+    };
+    if let Err(r) = transport(&app, "sse").await {
+        return r;
+    }
+    if headers.contains_key("mcp-session-id") {
+        return session_stream(&app, &headers, "sse").await;
+    }
+    let id = Uuid::new_v4();
+    let (send, mut receive) = tokio::sync::mpsc::channel::<String>(16);
+    {
+        let mut clients = app.server.as_ref().unwrap().streams.lock().await;
+        clients.retain(|_, c| !c.is_closed());
+        if clients.len() >= 64 {
+            return error(StatusCode::TOO_MANY_REQUESTS, "Too many MCP streams");
+        }
+        clients.insert(id, send);
+    }
+    let mut stop = app.server.as_ref().unwrap().shutdown.subscribe();
+    let events = async_stream::stream! {
+        yield Ok::<Event,std::convert::Infallible>(Event::default().event("endpoint").data(format!("/api/mcp/sse?sessionId={id}")));
+        while let Ok(Some(data))=tokio::select!{
+                data=tokio::time::timeout(Duration::from_secs(900),receive.recv())=>data,
+                _=stop.changed()=>Ok(None)
+            }{
+            yield Ok(Event::default().event("message").data(data));
+        }
+    };
+    Sse::new(events)
+        .keep_alive(KeepAlive::default())
+        .into_response()
+}
+
+async fn send_stream(
+    State(app): State<App>,
+    headers: axum::http::HeaderMap,
+    Query(q): Query<BTreeMap<String, String>>,
+    Json(request): Json<Value>,
+) -> Response {
+    if !q.contains_key("sessionId")
+        && (request["method"] == "initialize" || headers.contains_key("mcp-session-id"))
+    {
+        return rpc_session(app, headers, request, "sse").await;
+    }
+    let snapshot = match transport(&app, "sse").await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let Some(id) = q.get("sessionId").and_then(|s| Uuid::parse_str(s).ok()) else {
+        return bad("Missing MCP sessionId");
+    };
+    let sender = app
+        .server
+        .as_ref()
+        .unwrap()
+        .streams
+        .lock()
+        .await
+        .get(&id)
+        .cloned();
+    let Some(sender) = sender.filter(|s| !s.is_closed()) else {
+        return admin::missing();
+    };
+    let response = dispatch(app, request, snapshot).await;
+    if response.status() != StatusCode::OK {
+        return response;
+    }
+    let Ok(bytes) = to_bytes(response.into_body(), 4 * 1024 * 1024).await else {
+        return error(StatusCode::PAYLOAD_TOO_LARGE, "MCP response too large");
+    };
+    if sender
+        .try_send(String::from_utf8_lossy(&bytes).into_owned())
+        .is_err()
+    {
+        return error(StatusCode::TOO_MANY_REQUESTS, "MCP channel unavailable");
+    }
+    StatusCode::ACCEPTED.into_response()
+}
+
+// Agent registration records metadata only. Never invoke user-supplied version commands.
+fn acp(
+    db: &Connection,
+    method: Method,
+    q: &BTreeMap<String, String>,
+    body: &[u8],
+    statuses: Value,
+) -> Result<Response> {
+    let mut agents = statuses
+        .as_object()
+        .unwrap()
+        .values()
+        .cloned()
+        .collect::<Vec<_>>();
+    let built = agents.len();
+    let mut custom = dashboard::values(db, "settings")?
+        .remove("customAgents")
+        .and_then(|v| v.as_array().cloned())
+        .unwrap_or_default();
+    let mut result = json!({});
+    if method == Method::DELETE {
+        let Some(id) = q.get("id") else {
+            return Ok(bad("Missing agent id"));
+        };
+        let n = custom.len();
+        custom.retain(|m| m["id"] != *id);
+        if custom.len() == n {
+            return Ok(admin::missing());
+        }
+        result["removed"] = json!(id);
+    } else if method == Method::POST {
+        let v: Value = serde_json::from_slice(body).unwrap_or_default();
+        if v["action"] == "refresh" {
+            result["refreshed"] = true.into();
+        } else {
+            if ["id", "name", "binary", "versionCommand"].iter().any(|k| {
+                !v[k]
+                    .as_str()
+                    .is_some_and(|s| !s.trim().is_empty() && s.len() <= 512)
+            }) {
+                return Ok(bad("Expected id, name, binary and versionCommand"));
+            }
+            let id: String = v["id"]
+                .as_str()
+                .unwrap()
+                .to_ascii_lowercase()
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+                .collect();
+            if statuses.get(&id).is_some() || custom.iter().any(|a| a["id"] == id) {
+                return Ok(error(StatusCode::CONFLICT, "Duplicate agent"));
+            }
+            let binary = v["binary"].as_str().unwrap();
+            if !config::valid_name(binary) {
+                return Ok(bad("Expected executable name"));
+            }
+            let item = json!({"id":id,"binary":binary,"versionCommand":v["versionCommand"],"name":v["name"],"providerAlias":v["providerAlias"].as_str().unwrap_or(&id),"protocol":if v["protocol"]=="http"{"http"}else{"stdio"},"spawnArgs":v["spawnArgs"].as_array().cloned().unwrap_or_default()});
+            result["added"] = item.clone();
+            custom.push(item);
+        }
+    }
+    if result.get("added").is_some() || result.get("removed").is_some() {
+        native::put(db, "settings", "customAgents", &json!(custom))?;
+    }
+    for item in &custom {
+        if let (Some(id), Some(bin)) = (item["id"].as_str(), item["binary"].as_str())
+            && config::valid_name(bin)
+        {
+            let mut agent = runtime(id, bin);
+            agent
+                .as_object_mut()
+                .unwrap()
+                .extend(item.as_object().unwrap().clone());
+            agent["isCustom"] = true.into();
+            agents.push(agent);
+        }
+    }
+    let total = agents.len();
+    let installed = agents.iter().filter(|a| a["installed"] == true).count();
+    result["summary"] = json!({"total":total,"installed":installed,"notFound":total-installed,"builtIn":built,"custom":total-built});
+    result["agents"] = json!(agents);
+    Ok(Json(result).into_response())
+}
+
+#[test]
+fn task_ttl() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    db.execute_batch("CREATE TABLE a2a_tasks(id TEXT,state TEXT,expires_at TEXT,updated_at TEXT,completed_at TEXT);
+    INSERT INTO a2a_tasks VALUES('a','working',datetime('now','-2 minutes'),datetime('now','-20 minutes'),NULL),
+    ('b','completed',datetime('now','-12 minutes'),datetime('now','-11 minutes'),NULL),
+    ('c','working',datetime('now','+4 minutes'),datetime('now'),NULL),
+    ('legacy','completed',NULL,datetime('now','-1 hour'),NULL);")?;
+    expire_tasks(&db)?;
+    for (id, want) in [("a", "failed"), ("c", "working"), ("legacy", "completed")] {
+        assert_eq!(
+            db.query_row("SELECT state FROM a2a_tasks WHERE id=?", [id], |r| r
+                .get::<_, String>(0))?,
+            want
+        )
+    }
+    assert!(task(&db, "b", false)?.is_none());
+    db.execute(
+        "INSERT INTO a2a_tasks VALUES('old','canceled',NULL,datetime('now'),NULL)",
+        [],
+    )?;
+    assert_eq!(task(&db, "old", false)?.unwrap()["state"], "cancelled");
+    assert_eq!(task(&db, "c", true)?.unwrap()["state"], "cancelled");
+    let stats = task_stats(&db, 0)?;
+    assert_eq!(
+        stats["counts"],
+        json!({"submitted":0,"working":0,"completed":1,"failed":1,"cancelled":2})
+    );
+    assert!(stats["lastTaskAt"].is_string());
+    Ok(())
+}

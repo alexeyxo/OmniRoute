@@ -1,0 +1,18 @@
+{
+  "providers": {
+    "local": {
+      "base_url": "http://127.0.0.1:11434/v1",
+      "models": ["llama3.2", "qwen2.5"]
+    }
+  },
+  "aliases": { "quick": "local/llama3.2" },
+  "combos": [
+    {
+      "name": "auto",
+      "strategy": "priority",
+      "models": ["local/llama3.2", "local/qwen2.5"]
+    }
+  ],
+  "database": ".data-rust.sqlite",
+  "timeout_seconds": 120
+}

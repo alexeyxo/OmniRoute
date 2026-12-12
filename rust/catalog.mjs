@@ -1,0 +1,42 @@
+// Snapshot the static part of the dashboard's grouped catalog for offline builds.
+import { readFileSync, writeFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import * as constants from "../src/shared/constants/models.ts";
+import * as providers from "../src/shared/constants/providers.ts";
+import * as embeddings from "../open-sse/config/embeddingRegistry.ts";
+import * as images from "../open-sse/config/imageRegistry.ts";
+const { PROVIDER_MODELS, PROVIDER_ID_TO_ALIAS } = constants.default ?? constants;
+const { AI_PROVIDERS, ALIAS_TO_ID } = providers.default ?? providers;
+const catalog = {};
+for (const [alias, items] of Object.entries(PROVIDER_MODELS)) {
+  const id = ALIAS_TO_ID[alias] || alias;
+  catalog[alias] = {
+    id,
+    provider: AI_PROVIDERS[id]?.name || alias,
+    models: items.map((m) => ({
+      id: alias + "/" + m.id,
+      name: m.name,
+      type: "chat",
+      custom: false,
+    })),
+  };
+}
+for (const [type, items] of [
+  ["embedding", (embeddings.default ?? embeddings).getAllEmbeddingModels()],
+  ["image", (images.default ?? images).getAllImageModels()],
+]) {
+  for (const item of items) {
+    const alias = type === "embedding" ? item.id.split("/")[0] : item.provider;
+    const entry = (catalog[alias] ??= { id: null, provider: alias, models: [] });
+    entry.models.push({ id: item.id, name: item.name || item.id, type, custom: false });
+  }
+}
+const path = new URL("./catalog.json", import.meta.url);
+const output =
+  JSON.stringify({
+    catalog,
+    aliases: PROVIDER_ID_TO_ALIAS,
+    names: Object.fromEntries(Object.entries(AI_PROVIDERS).map(([k, v]) => [k, v.name])),
+  }) + "\n";
+if (process.argv.includes("--check")) assert.equal(readFileSync(path, "utf8"), output);
+else writeFileSync(path, output);

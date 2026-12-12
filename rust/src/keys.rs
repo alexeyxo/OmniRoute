@@ -1,0 +1,295 @@
+use super::*;
+use axum::{extract::Query, http::Method};
+use chrono::{Datelike, Timelike};
+use rusqlite::{Connection, OptionalExtension, params};
+use std::collections::HashMap;
+
+#[derive(Clone)]
+pub struct Policy {
+    pub provider: Option<String>,
+    pub id: String,
+    pub name: String,
+    pub connections: Vec<String>,
+    pub models: Vec<String>,
+    pub no_log: bool,
+}
+impl Policy {
+    pub fn allows(&self, model: &str) -> bool {
+        self.models.is_empty()
+            || self
+                .models
+                .iter()
+                .any(|pattern| dashboard::matches(pattern, model))
+    }
+}
+fn within(value: &Value) -> bool {
+    if value["enabled"] != true {
+        return true;
+    }
+    let Some(tz) = value["tz"]
+        .as_str()
+        .and_then(|s| s.parse::<chrono_tz::Tz>().ok())
+    else {
+        return false;
+    };
+    let now = chrono::Utc::now().with_timezone(&tz);
+    if !value["days"]
+        .as_array()
+        .is_some_and(|a| a.contains(&json!(now.weekday().num_days_from_sunday())))
+    {
+        return false;
+    }
+    let minutes = |key: &str| {
+        chrono::NaiveTime::parse_from_str(value[key].as_str()?, "%H:%M")
+            .ok()
+            .map(|t| t.hour() * 60 + t.minute())
+    };
+    let (Some(start), Some(end)) = (minutes("from"), minutes("until")) else {
+        return false;
+    };
+    let n = now.hour() * 60 + now.minute();
+    if start > end {
+        n >= start || n < end
+    } else {
+        n >= start && n < end
+    }
+}
+fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
+    let mut v = admin::row_value(r, false)?;
+    for f in ["allowedModels", "allowedConnections", "accessSchedule"] {
+        v[f] = match v[f].as_str() {
+            Some(s) if !s.is_empty() => serde_json::from_str(s).map_err(|e| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    0,
+                    rusqlite::types::Type::Text,
+                    Box::new(e),
+                )
+            })?,
+            _ if f == "accessSchedule" => Value::Null,
+            _ => json!([]),
+        }
+    }
+    for f in ["noLog", "autoResolve"] {
+        v[f] = json!(v[f] == 1 || v[f] == true)
+    }
+    let key = v["key"].as_str().unwrap_or("");
+    v["key"] = if key.len() > 12 {
+        json!(format!(
+            "{}****{}",
+            key.chars().take(8).collect::<String>(),
+            key.chars()
+                .skip(key.chars().count().saturating_sub(4))
+                .collect::<String>()
+        ))
+    } else {
+        json!("****")
+    };
+    Ok(v)
+}
+pub fn authorize(
+    db: &Connection,
+    key: String,
+    session: Option<String>,
+    count: bool,
+) -> Result<std::result::Result<Policy, StatusCode>> {
+    let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
+    if key.starts_with("ork_") {
+        let result = registered::authorize(&tx, &key, count)?;
+        tx.commit()?;
+        return Ok(result);
+    }
+    let Some(v) = tx
+        .query_row(
+            "SELECT * FROM api_keys WHERE key=? AND is_active=1",
+            [key],
+            row,
+        )
+        .optional()?
+    else {
+        return Ok(Err(StatusCode::UNAUTHORIZED));
+    };
+    if !within(&v["accessSchedule"]) {
+        return Ok(Err(StatusCode::FORBIDDEN));
+    }
+    let id = v["id"].as_str().unwrap().to_owned();
+    if count && billing::summary(&tx, &id)?["budgetCheck"]["allowed"] == false {
+        return Ok(Err(StatusCode::PAYMENT_REQUIRED));
+    }
+    if count {
+        tx.execute(
+            "DELETE FROM native_requests WHERE at<=unixepoch()-86400",
+            [],
+        )?;
+        let (minute,day,sessions,known):(u64,u64,u64,bool)=tx.query_row("SELECT count(*) FILTER(WHERE at>unixepoch()-60),count(*),count(DISTINCT session),count(*) FILTER(WHERE session=?2)>0 FROM native_requests WHERE key_id=?1",params![id,session],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
+        let exceeded = |field: &str, n: u64| {
+            v[field]
+                .as_u64()
+                .is_some_and(|limit| limit > 0 && n >= limit)
+        };
+        if exceeded("maxRequestsPerMinute", minute)
+            || exceeded("maxRequestsPerDay", day)
+            || (!known && session.is_some() && exceeded("maxSessions", sessions))
+        {
+            return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
+        }
+        tx.execute(
+            "INSERT INTO native_requests VALUES(?,?,unixepoch())",
+            params![id, session],
+        )?;
+    }
+    tx.commit()?;
+    Ok(Ok(Policy {
+        provider: None,
+        id,
+        name: v["name"].as_str().unwrap_or_default().into(),
+        no_log: v["noLog"] == true,
+        connections: serde_json::from_value(v["allowedConnections"].clone())?,
+        models: serde_json::from_value(v["allowedModels"].clone())?,
+    }))
+}
+pub async fn manage(
+    State(app): State<App>,
+    Query(q): Query<HashMap<String, String>>,
+    method: Method,
+    uri: axum::http::Uri,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let machine = app.server.as_ref().unwrap().machine.clone();
+    let path = uri
+        .path()
+        .trim_start_matches("/api/keys")
+        .trim_start_matches('/')
+        .to_owned();
+    let data = if bytes.is_empty() {
+        json!({})
+    } else {
+        match serde_json::from_slice::<Value>(&bytes) {
+            Ok(v) if v.is_object() => v,
+            _ => return bad("Invalid key options"),
+        }
+    };
+    let reveal = env::var("ALLOW_API_KEY_REVEAL").as_deref() == Ok("true");
+    app.store
+        .run(move |db| {
+            let tx = db.unchecked_transaction()?;
+            let id = path.split('/').next().unwrap_or_default();
+            if path.ends_with("/reveal") {
+                if !reveal {
+                    return Ok(error(StatusCode::FORBIDDEN, "API key reveal disabled"));
+                }
+                return Ok(
+                    match tx
+                        .query_row("SELECT key FROM api_keys WHERE id=?", [id], |r| {
+                            r.get::<_, String>(0)
+                        })
+                        .optional()?
+                    {
+                        Some(key) => Json(json!({"key":key})).into_response(),
+                        None => admin::missing(),
+                    },
+                );
+            }
+            if method == Method::GET && id.is_empty() {
+                let number = |name: &str, d: u32| {
+                    q.get(name).and_then(|s| s.parse::<u32>().ok()).unwrap_or(d)
+                };
+                let total: u64 = tx.query_row("SELECT count(*) FROM api_keys", [], |r| r.get(0))?;
+                let keys = tx
+                    .prepare("SELECT * FROM api_keys ORDER BY created_at DESC LIMIT ? OFFSET ?")?
+                    .query_map([number("limit", u32::MAX), number("offset", 0)], row)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                return Ok(
+                    Json(json!({"keys":keys,"total":total,"allowKeyReveal":reveal}))
+                        .into_response(),
+                );
+            }
+            let create = method == Method::POST;
+            let id = if create {
+                uuid::Uuid::new_v4().to_string()
+            } else {
+                id.to_owned()
+            };
+            let token = format!("sk-{}", hex::encode(rand::random::<[u8; 32]>()));
+            if create {
+                let Some(name) = data["name"]
+                    .as_str()
+                    .filter(|n| !n.trim().is_empty() && n.len() <= 200)
+                else {
+                    return Ok(bad("Name required"));
+                };
+                tx.execute(
+                    "INSERT INTO api_keys(id,name,key,machine_id,created_at) VALUES(?,?,?,?,?)",
+                    params![id, name, token, machine, chrono::Utc::now().to_rfc3339()],
+                )?;
+            }
+            if method == Method::DELETE {
+                if tx.execute("DELETE FROM api_keys WHERE id=?", [&id])? == 0 {
+                    return Ok(admin::missing());
+                }
+                tx.execute("DELETE FROM native_requests WHERE key_id=?", [&id])?;
+                tx.commit()?;
+                return Ok(Json(json!({"success":true})).into_response());
+            }
+            if create || method == Method::PATCH {
+                for (field, col) in [
+                    ("name", "name"),
+                    ("allowedModels", "allowed_models"),
+                    ("allowedConnections", "allowed_connections"),
+                    ("accessSchedule", "access_schedule"),
+                    ("isActive", "is_active"),
+                    ("autoResolve", "auto_resolve"),
+                    ("noLog", "no_log"),
+                    ("maxSessions", "max_sessions"),
+                    ("maxRequestsPerMinute", "max_requests_per_minute"),
+                    ("maxRequestsPerDay", "max_requests_per_day"),
+                ] {
+                    let Some(value) = data.get(field) else {
+                        continue;
+                    };
+                    use rusqlite::types::Value as Sql;
+                    let sql = match field {
+                        "name" if value.as_str().is_some_and(|s| !s.trim().is_empty()) => {
+                            Sql::Text(value.as_str().unwrap().into())
+                        }
+                        "allowedModels" | "allowedConnections"
+                            if value
+                                .as_array()
+                                .is_some_and(|a| a.iter().all(Value::is_string)) =>
+                        {
+                            Sql::Text(value.to_string())
+                        }
+                        "accessSchedule" if value.is_null() || value.is_object() => {
+                            Sql::Text(value.to_string())
+                        }
+                        "isActive" | "autoResolve" | "noLog" if value.is_boolean() => {
+                            Sql::Integer((value == true) as i64)
+                        }
+                        "maxSessions" | "maxRequestsPerMinute" | "maxRequestsPerDay"
+                            if value.as_i64().is_some_and(|n| n >= 0) =>
+                        {
+                            Sql::Integer(value.as_i64().unwrap())
+                        }
+                        _ => return Ok(bad(format!("Invalid {field}"))),
+                    };
+                    tx.execute(
+                        &format!("UPDATE api_keys SET {col}=? WHERE id=?"),
+                        params![sql, id],
+                    )?;
+                }
+            }
+            let Some(mut view) = tx
+                .query_row("SELECT * FROM api_keys WHERE id=?", [id], row)
+                .optional()?
+            else {
+                return Ok(admin::missing());
+            };
+            tx.commit()?;
+            if create {
+                view["key"] = token.into();
+                return Ok((StatusCode::CREATED, Json(view)).into_response());
+            }
+            Ok(Json(view).into_response())
+        })
+        .await
+        .unwrap_or_else(internal)
+}

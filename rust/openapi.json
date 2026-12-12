@@ -1,0 +1,2727 @@
+{
+  "info": {
+    "title": "OmniRoute API",
+    "version": "3.6.1",
+    "description": "OmniRoute is a local-first AI API proxy router. It provides an OpenAI-compatible\nendpoint that routes requests to multiple AI providers with load balancing,\nfailover, and usage tracking.\n\n## Base URLs\n- **Local**: `http://localhost:20128`\n\n## Authentication\nAll proxy endpoints require a Bearer token (API key managed via the dashboard).\nManagement endpoints are protected when `requireLogin` is enabled.\n",
+    "contact": {
+      "name": "OmniRoute"
+    },
+    "license": {
+      "name": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "http://localhost:20128",
+      "description": "Local development"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Chat",
+      "description": "OpenAI-compatible chat completions"
+    },
+    {
+      "name": "Messages",
+      "description": "Anthropic-compatible messages"
+    },
+    {
+      "name": "Responses",
+      "description": "OpenAI Responses API"
+    },
+    {
+      "name": "Embeddings",
+      "description": "Text embedding generation"
+    },
+    {
+      "name": "Images",
+      "description": "Image generation"
+    },
+    {
+      "name": "Audio",
+      "description": "Audio speech and transcription"
+    },
+    {
+      "name": "Moderations",
+      "description": "Content moderation"
+    },
+    {
+      "name": "Rerank",
+      "description": "Document reranking"
+    },
+    {
+      "name": "Models",
+      "description": "Available model listing"
+    },
+    {
+      "name": "Providers",
+      "description": "Provider connection management"
+    },
+    {
+      "name": "Provider Nodes",
+      "description": "Provider node configuration"
+    },
+    {
+      "name": "API Keys",
+      "description": "API key management"
+    },
+    {
+      "name": "Combos",
+      "description": "Routing combo management"
+    },
+    {
+      "name": "Settings",
+      "description": "Application settings"
+    },
+    {
+      "name": "Usage",
+      "description": "Usage analytics and logs"
+    },
+    {
+      "name": "Translator",
+      "description": "Format translation debug & testing"
+    },
+    {
+      "name": "CLI Tools",
+      "description": "CLI tool configuration management"
+    },
+    {
+      "name": "OAuth",
+      "description": "OAuth flows for provider authentication"
+    },
+    {
+      "name": "System",
+      "description": "System management (restart, shutdown, backup)"
+    },
+    {
+      "name": "Pricing",
+      "description": "Model pricing configuration"
+    },
+    {
+      "name": "Cloud",
+      "description": "Cloud worker authentication and sync"
+    },
+    {
+      "name": "Fallback",
+      "description": "Fallback chain management"
+    },
+    {
+      "name": "Telemetry",
+      "description": "Telemetry and token health monitoring"
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/v1/chat/completions",
+      "tags": [
+        "Chat"
+      ],
+      "summary": "Create chat completion",
+      "description": "OpenAI-compatible chat completions endpoint. Routes to configured providers.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200",
+        "401",
+        "502"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/providers/{provider}/chat/completions",
+      "tags": [
+        "Chat"
+      ],
+      "summary": "Create chat completion (provider-specific)",
+      "description": "Routes to a specific provider by name.",
+      "security": true,
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": true,
+      "responses": [
+        "200",
+        "401"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/api/chat",
+      "tags": [
+        "Chat"
+      ],
+      "summary": "Ollama-compatible chat endpoint",
+      "description": "Provides compatibility with Ollama's /api/chat format.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/messages",
+      "tags": [
+        "Messages"
+      ],
+      "summary": "Create message (Anthropic-compatible)",
+      "description": "Anthropic Messages API endpoint. Routes to Claude providers.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200",
+        "401"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/messages/count_tokens",
+      "tags": [
+        "Messages"
+      ],
+      "summary": "Count tokens for a message",
+      "description": "",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/responses",
+      "tags": [
+        "Responses"
+      ],
+      "summary": "Create response (OpenAI Responses API)",
+      "description": "OpenAI Responses API endpoint.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200",
+        "401"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/embeddings",
+      "tags": [
+        "Embeddings"
+      ],
+      "summary": "Create embeddings",
+      "description": "",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/providers/{provider}/embeddings",
+      "tags": [
+        "Embeddings"
+      ],
+      "summary": "Create embeddings (provider-specific)",
+      "description": "",
+      "security": true,
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/images/generations",
+      "tags": [
+        "Images"
+      ],
+      "summary": "Generate images",
+      "description": "",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/providers/{provider}/images/generations",
+      "tags": [
+        "Images"
+      ],
+      "summary": "Generate images (provider-specific)",
+      "description": "",
+      "security": true,
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/audio/speech",
+      "tags": [
+        "Audio"
+      ],
+      "summary": "Generate speech audio",
+      "description": "Text-to-speech endpoint. Routes to configured TTS providers.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/audio/transcriptions",
+      "tags": [
+        "Audio"
+      ],
+      "summary": "Transcribe audio",
+      "description": "Audio-to-text transcription endpoint.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/moderations",
+      "tags": [
+        "Moderations"
+      ],
+      "summary": "Create moderation",
+      "description": "Content moderation endpoint. Routes to configured moderation providers.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/rerank",
+      "tags": [
+        "Rerank"
+      ],
+      "summary": "Rerank documents",
+      "description": "Document reranking endpoint.",
+      "security": true,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1",
+      "tags": [
+        "System"
+      ],
+      "summary": "API v1 root endpoint",
+      "description": "Returns basic API info and status.",
+      "security": true,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/models",
+      "tags": [
+        "Models"
+      ],
+      "summary": "List available models",
+      "description": "Returns all models available across configured providers.",
+      "security": true,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/models",
+      "tags": [
+        "Models"
+      ],
+      "summary": "List models (management)",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/models/alias",
+      "tags": [
+        "Models"
+      ],
+      "summary": "Create or update a model alias",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/models/catalog",
+      "tags": [
+        "Models"
+      ],
+      "summary": "Get full model catalog",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/models/availability",
+      "tags": [
+        "Models"
+      ],
+      "summary": "Get model availability status",
+      "description": "Returns availability data for all configured models across providers.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/models/availability",
+      "tags": [
+        "Models"
+      ],
+      "summary": "Refresh model availability",
+      "description": "Triggers a re-check of model availability across all providers.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "List provider connections",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Create provider connection",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "201"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers/{id}",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Get provider connection",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200",
+        "404"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/providers/{id}",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Update provider connection",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/providers/{id}",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Delete provider connection",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/{id}/test",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Test provider connection",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers/{id}/models",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "List models for a provider",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/test-batch",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Test multiple providers at once",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/validate",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Validate provider credentials",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers/client",
+      "tags": [
+        "Providers"
+      ],
+      "summary": "Get client-side provider info",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/provider-nodes",
+      "tags": [
+        "Provider Nodes"
+      ],
+      "summary": "List provider nodes",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/provider-nodes",
+      "tags": [
+        "Provider Nodes"
+      ],
+      "summary": "Create provider node",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "201"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/provider-nodes/{id}",
+      "tags": [
+        "Provider Nodes"
+      ],
+      "summary": "Update provider node",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/provider-nodes/{id}",
+      "tags": [
+        "Provider Nodes"
+      ],
+      "summary": "Delete provider node",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/provider-nodes/validate",
+      "tags": [
+        "Provider Nodes"
+      ],
+      "summary": "Validate a provider node",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/provider-models",
+      "tags": [
+        "Provider Nodes"
+      ],
+      "summary": "List provider models",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/keys",
+      "tags": [
+        "API Keys"
+      ],
+      "summary": "List API keys",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/keys",
+      "tags": [
+        "API Keys"
+      ],
+      "summary": "Create API key",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "201"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/keys/{id}",
+      "tags": [
+        "API Keys"
+      ],
+      "summary": "Delete API key",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/combos",
+      "tags": [
+        "Combos"
+      ],
+      "summary": "List routing combos",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/combos",
+      "tags": [
+        "Combos"
+      ],
+      "summary": "Create routing combo",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "201"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/combos/{id}",
+      "tags": [
+        "Combos"
+      ],
+      "summary": "Update combo",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/combos/{id}",
+      "tags": [
+        "Combos"
+      ],
+      "summary": "Delete combo",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/combos/metrics",
+      "tags": [
+        "Combos"
+      ],
+      "summary": "Get combo metrics",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/combos/test",
+      "tags": [
+        "Combos"
+      ],
+      "summary": "Test a combo configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get application settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/settings",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Update settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/combo-defaults",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get combo default settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/proxy",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get proxy settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/settings/proxy",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Update proxy settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings/proxy/test",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Test proxy connection",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings/require-login",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Toggle login requirement",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/ip-filter",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get IP filter configuration",
+      "description": "Returns the current IP filter settings including blacklist, whitelist, and temp bans.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings/ip-filter",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Update IP filter configuration",
+      "description": "Configure IP filtering with blacklist/whitelist modes, add/remove individual IPs, and manage temp bans.\n",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/system-prompt",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get system prompt configuration",
+      "description": "Returns the current system prompt injection settings.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings/system-prompt",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Update system prompt configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings/thinking-budget",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get thinking budget configuration",
+      "description": "Returns the current thinking/reasoning budget settings for AI models.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/settings/thinking-budget",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Update thinking budget configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/rate-limit",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Get rate limit configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/rate-limit",
+      "tags": [
+        "Settings"
+      ],
+      "summary": "Update rate limit configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags",
+      "tags": [
+        "System"
+      ],
+      "summary": "List Ollama-compatible model tags",
+      "description": "Returns models in Ollama /api/tags format for Ollama client compatibility",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/analytics",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get usage analytics",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "period",
+          "in": "query",
+          "schema": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ],
+            "default": "day"
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/call-logs",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get call logs",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "default": 50
+          }
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "default": 0
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/call-logs/{id}",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get a specific call log",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/ResourceId"
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/{connectionId}",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get usage for a specific connection",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "connectionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/history",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get usage history",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/logs",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get usage logs",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/proxy-logs",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get proxy logs",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/request-logs",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get request logs",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/usage/budget",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Get usage budget status",
+      "description": "Returns current budget limits and consumption.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/usage/budget",
+      "tags": [
+        "Usage"
+      ],
+      "summary": "Configure usage budget",
+      "description": "Set or update budget limits for usage tracking.",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/pricing",
+      "tags": [
+        "Pricing"
+      ],
+      "summary": "Get model pricing",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/pricing",
+      "tags": [
+        "Pricing"
+      ],
+      "summary": "Set model pricing",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/pricing/defaults",
+      "tags": [
+        "Pricing"
+      ],
+      "summary": "Get default pricing",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/pricing/models",
+      "tags": [
+        "Pricing"
+      ],
+      "summary": "Get pricing per model",
+      "description": "Returns pricing information organized by model.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/translator/detect",
+      "tags": [
+        "Translator"
+      ],
+      "summary": "Detect request format",
+      "description": "Detects the API format of a request body (OpenAI, Claude, Gemini, etc.)",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/translator/translate",
+      "tags": [
+        "Translator"
+      ],
+      "summary": "Translate between formats",
+      "description": "Converts a request between API formats (e.g. Claude → OpenAI)",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/translator/send",
+      "tags": [
+        "Translator"
+      ],
+      "summary": "Send translated request to provider",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/translator/history",
+      "tags": [
+        "Translator"
+      ],
+      "summary": "Get translation history",
+      "description": "Returns recent translation events for the Live Monitor",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/translator/load",
+      "tags": [
+        "Translator"
+      ],
+      "summary": "Load saved translation template",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/translator/save",
+      "tags": [
+        "Translator"
+      ],
+      "summary": "Save translation template",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/backups",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "List CLI tool backups",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/backups",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Create CLI tool backup",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/runtime/{toolId}",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get runtime status for a CLI tool",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "toolId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/guide-settings/{toolId}",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get guide settings for a tool",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "toolId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/antigravity-mitm",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Antigravity MITM proxy settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/antigravity-mitm",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Update Antigravity MITM proxy settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/antigravity-mitm",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset Antigravity MITM proxy settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/antigravity-mitm/alias",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Antigravity MITM alias configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cli-tools/antigravity-mitm/alias",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Update Antigravity MITM alias configuration",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/claude-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Claude CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/claude-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Apply Claude CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/claude-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset Claude CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/cline-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Cline CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/cline-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Apply Cline CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/cline-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset Cline CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/codex-profiles",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Codex profiles",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/codex-profiles",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Create Codex profile",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cli-tools/codex-profiles",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Update Codex profile",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/codex-profiles",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Delete Codex profile",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/codex-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Codex CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/codex-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Apply Codex CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/codex-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset Codex CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/droid-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Droid CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/droid-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Apply Droid CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/droid-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset Droid CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/kilo-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get Kilo CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/kilo-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Apply Kilo CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/kilo-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset Kilo CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cli-tools/openclaw-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Get OpenClaw CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cli-tools/openclaw-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Apply OpenClaw CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cli-tools/openclaw-settings",
+      "tags": [
+        "CLI Tools"
+      ],
+      "summary": "Reset OpenClaw CLI settings",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/{provider}/{action}",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "OAuth flow handler",
+      "description": "Handles OAuth authorization and callback for providers",
+      "security": false,
+      "parameters": [
+        {
+          "name": "provider",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "action",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "authorize",
+              "callback",
+              "refresh",
+              "status"
+            ]
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200",
+        "302"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/cursor/auto-import",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Auto-import Cursor OAuth credentials",
+      "description": "Automatically detects and imports Cursor credentials from local config.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/cursor/import",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Get Cursor import status",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/cursor/import",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Import Cursor OAuth credentials",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/kiro/auto-import",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Auto-import Kiro OAuth credentials",
+      "description": "Automatically detects and imports Kiro credentials from local config.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/kiro/import",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Get Kiro import status",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/kiro/import",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Import Kiro OAuth credentials",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/oauth/kiro/social-authorize",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Initiate Kiro social OAuth authorization",
+      "description": "Starts the social OAuth flow for Kiro.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "302"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/oauth/kiro/social-exchange",
+      "tags": [
+        "OAuth"
+      ],
+      "summary": "Exchange Kiro social OAuth token",
+      "description": "Exchanges the authorization code for access tokens.",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cloud/auth",
+      "tags": [
+        "Cloud"
+      ],
+      "summary": "Authenticate with cloud worker",
+      "description": "Authenticates with the OmniRoute cloud worker for remote access.",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cloud/credentials/update",
+      "tags": [
+        "Cloud"
+      ],
+      "summary": "Update cloud worker credentials",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/cloud/model/resolve",
+      "tags": [
+        "Cloud"
+      ],
+      "summary": "Resolve model via cloud",
+      "description": "Resolves a model request through the cloud worker.",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cloud/models/alias",
+      "tags": [
+        "Cloud"
+      ],
+      "summary": "Get cloud model aliases",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/cloud/models/alias",
+      "tags": [
+        "Cloud"
+      ],
+      "summary": "Update cloud model alias",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/fallback/chains",
+      "tags": [
+        "Fallback"
+      ],
+      "summary": "List fallback chains",
+      "description": "Returns all registered fallback chains for model routing.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/fallback/chains",
+      "tags": [
+        "Fallback"
+      ],
+      "summary": "Create fallback chain",
+      "description": "Registers a fallback routing chain for a model.",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/fallback/chains",
+      "tags": [
+        "Fallback"
+      ],
+      "summary": "Delete fallback chain",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "tags": [
+        "System"
+      ],
+      "summary": "Authenticate user",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200",
+        "401"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "tags": [
+        "System"
+      ],
+      "summary": "Log out",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/init",
+      "tags": [
+        "System"
+      ],
+      "summary": "Initialize application",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/restart",
+      "tags": [
+        "System"
+      ],
+      "summary": "Restart the application",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/shutdown",
+      "tags": [
+        "System"
+      ],
+      "summary": "Shutdown the application",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/db-backups",
+      "tags": [
+        "System"
+      ],
+      "summary": "List database backups",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/db-backups",
+      "tags": [
+        "System"
+      ],
+      "summary": "Create database backup",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/storage/health",
+      "tags": [
+        "System"
+      ],
+      "summary": "Check storage health",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/cloud",
+      "tags": [
+        "System"
+      ],
+      "summary": "Sync with cloud",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/initialize",
+      "tags": [
+        "System"
+      ],
+      "summary": "Initialize cloud sync",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/resilience",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get resilience profiles and circuit breaker states",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "PUT",
+      "path": "/api/resilience",
+      "tags": [
+        "System"
+      ],
+      "summary": "Update resilience profiles",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/resilience/reset",
+      "tags": [
+        "System"
+      ],
+      "summary": "Reset circuit breakers",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/monitoring/health",
+      "tags": [
+        "System"
+      ],
+      "summary": "System health check",
+      "description": "Returns system health including uptime, memory, circuit breakers, rate limits",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/rate-limits",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get per-account rate limit status",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/sessions",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get active sessions",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cache",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get cache statistics",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cache",
+      "tags": [
+        "System"
+      ],
+      "summary": "Clear all caches",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/cache/stats",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get detailed cache statistics",
+      "description": "Returns detailed statistics for all cache layers.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/cache/stats",
+      "tags": [
+        "System"
+      ],
+      "summary": "Clear cache statistics",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/telemetry/summary",
+      "tags": [
+        "Telemetry"
+      ],
+      "summary": "Get telemetry summary",
+      "description": "Returns aggregated telemetry data including request metrics and performance stats.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/token-health",
+      "tags": [
+        "Telemetry"
+      ],
+      "summary": "Get token health status",
+      "description": "Returns health status of OAuth tokens across all providers.",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/evals",
+      "tags": [
+        "System"
+      ],
+      "summary": "List eval suites",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/evals",
+      "tags": [
+        "System"
+      ],
+      "summary": "Run evaluation",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/evals/{suiteId}",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get eval suite details",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "suiteId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/policies",
+      "tags": [
+        "System"
+      ],
+      "summary": "List routing policies",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/policies",
+      "tags": [
+        "System"
+      ],
+      "summary": "Create routing policy",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": true,
+      "responses": [
+        "201"
+      ]
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/policies",
+      "tags": [
+        "System"
+      ],
+      "summary": "Delete routing policy",
+      "description": "",
+      "security": false,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/compliance/audit-log",
+      "tags": [
+        "System"
+      ],
+      "summary": "Get compliance audit log",
+      "description": "",
+      "security": false,
+      "parameters": [
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "default": 100
+          }
+        }
+      ],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1beta/models",
+      "tags": [
+        "Models"
+      ],
+      "summary": "List models (Gemini format)",
+      "description": "Returns models in Gemini v1beta format for native SDK compatibility",
+      "security": true,
+      "parameters": [],
+      "requestBody": false,
+      "responses": [
+        "200"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1beta/models/{path}",
+      "tags": [
+        "Models"
+      ],
+      "summary": "Gemini generateContent",
+      "description": "Gemini-compatible generateContent endpoint",
+      "security": true,
+      "parameters": [
+        {
+          "name": "path",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": true,
+      "responses": [
+        "200"
+      ]
+    }
+  ],
+  "schemas": [
+    "ChatCompletionRequest",
+    "ChatCompletionResponse",
+    "MessagesRequest",
+    "Model",
+    "ProviderConnection",
+    "ProviderConnectionCreate",
+    "ApiKey",
+    "ComboCreate"
+  ]
+}

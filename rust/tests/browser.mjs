@@ -1,0 +1,120 @@
+// UI smoke test. Build target/dashboard and the debug executable first.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { chromium } from "@playwright/test";
+import { randomBytes } from "node:crypto";
+
+const dir = await mkdtemp(join(tmpdir(), "omni-ui-"));
+const child = spawn(process.env.RUST_BINARY || "target/debug/omniroute", ["--server"], {
+  stdio: ["ignore", "pipe", "inherit"],
+  env: { DATA_DIR: dir, API_PORT: "0", PATH: process.env.PATH },
+});
+const finished = once(child, "exit");
+let browser;
+try {
+  const output = await Promise.race([
+    once(child.stdout, "data"),
+    finished.then(() => {
+      throw Error("Server exited");
+    }),
+  ]);
+  const baseURL = new URL(output[0].toString().trim().split(" ")[1]).origin;
+  browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+    headless: true,
+  });
+  const page = await browser.newPage({ baseURL });
+  const failures = [];
+  await page.route(/^https?:\/\//, (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === baseURL) return route.continue();
+    if (url.pathname.includes("monaco-editor"))
+      failures.push("External editor dependency " + url.hostname);
+    return route.abort();
+  });
+  page.on("pageerror", (e) => failures.push(page.url() + " " + e.message));
+  page.on("response", (r) => {
+    if (r.url().startsWith(baseURL) && r.status() >= 400) failures.push(r.status() + " " + r.url());
+  });
+  await page.goto("/");
+  await page.waitForURL("**/dashboard/onboarding");
+  await page
+    .locator("#root")
+    .filter({ hasText: /OmniRoute/i })
+    .waitFor({ timeout: 8000 });
+  const password = randomBytes(16).toString("hex");
+  const post = await page.request.post("/api/settings/require-login", {
+    data: { password, requireLogin: true },
+  });
+  assert.equal(post.status(), 200);
+  assert.equal(
+    (await page.request.patch("/api/settings", { data: { setupComplete: true } })).status(),
+    200
+  );
+  await page.request.post("/api/auth/logout", { data: {} });
+  await page.goto("/login");
+  await page.locator("input[type=password]").fill(password);
+  await page.locator("button[type=submit]").click();
+  await page.waitForURL("**/dashboard**");
+  const db = new DatabaseSync(join(dir, "storage.sqlite"));
+  try {
+    db.exec(
+      "INSERT INTO a2a_tasks(id,state,skill_id) VALUES('ui-cancel','working','smart-routing'), ('ui-legacy','canceled','smart-routing')"
+    );
+  } finally {
+    db.close();
+  }
+  await page.goto("/dashboard/endpoint");
+  await page.getByRole("tab", { name: "A2A", exact: true }).click({ timeout: 6000 });
+  const taskRow = page.locator("tbody tr").filter({ hasText: "ui-cancel" });
+  const cancel = taskRow.locator("button").last();
+  await cancel.waitFor({ timeout: 5000 });
+  assert(await cancel.isEnabled());
+  await cancel.click();
+  await page.getByRole("alertdialog").getByRole("button").last().click({ timeout: 5000 });
+  const filter = page.locator('select:has(option[value="cancelled"])');
+  await filter.selectOption("cancelled");
+  const caption = await filter.locator("option:checked").innerText();
+  for (const id of ["ui-cancel", "ui-legacy"]) {
+    const row = page.locator("tbody tr").filter({ hasText: id });
+    await row.locator("td").nth(2).getByText(caption, { exact: true }).waitFor({ timeout: 5000 });
+    assert(await row.locator("button").last().isDisabled());
+  }
+  await page
+    .locator("p")
+    .filter({ hasText: new RegExp("^" + caption + "$", "i") })
+    .locator("..")
+    .getByText("2", { exact: true })
+    .waitFor({ timeout: 5000 });
+  console.log("A2A dashboard cancellation, legacy state, filter and counts passed");
+  const root = "src/app/(dashboard)/dashboard";
+  const paths = (await readdir(root, { recursive: true }))
+    .filter((p) => p === "page.tsx" || p.endsWith("/page.tsx"))
+    .map((p) => p.slice(0, -8).replace(/\/$/, "").replace("[id]", "openai"));
+  for (const path of paths) {
+    const url = "/dashboard" + (path ? "/" + path : "");
+    await page.goto(path === "translator" ? url + "?advanced=rawjson" : url, {
+      waitUntil: "domcontentloaded",
+    });
+    await page.locator("#root > *").first().waitFor({ timeout: 10000 });
+    if (["translator", "playground"].includes(path)) {
+      await page.locator(".monaco-editor .view-lines").first().waitFor({ timeout: 10000 });
+    }
+    await page.waitForTimeout(450);
+    let text = await page.locator("body").innerText();
+    if (!text || text.includes("Invalid Date") || text.includes("Page not found"))
+      failures.push(url + " invalid body");
+  }
+  assert.deepEqual(failures, []);
+  console.log("Onboarding, login and " + paths.length + " dashboard paths passed");
+} finally {
+  await browser?.close();
+  child.kill("SIGTERM");
+  await finished;
+  await rm(dir, { recursive: true, force: true });
+}

@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+export PATH="$PWD/.data/node22/bin:$HOME/.cargo/bin:$PATH"
+case "${1:-dev}" in
+  build)
+    node rust/ui/build.mjs
+    exec cargo build --release --locked
+    ;;
+  package)
+    sh scripts/native.sh build
+    stage=$(mktemp -d)
+    trap 'rm -rf "$stage"' EXIT
+    platform=$(uname -s | tr '[:upper:]' '[:lower:]')
+    if [ "$platform" = darwin ]; then platform=macos; fi
+    archive="$PWD/target/omniroute-$platform-$(uname -m).tar.gz"
+    cp target/release/omniroute LICENSE rust/README.md rust/routes.csv rust/methods.csv rust/example.json "$stage/"
+    cp -R target/dashboard "$stage/"
+    COPYFILE_DISABLE=1 tar -C "$stage" -czf "$archive" omniroute dashboard LICENSE README.md routes.csv methods.csv example.json
+    node rust/tests/portable.mjs "$archive"
+    node --input-type=module -e '
+      import {createHash} from "node:crypto";
+      import {readFileSync,writeFileSync} from "node:fs";
+      import {basename} from "node:path";
+      const path = process.argv[1];
+      const sum = createHash("sha256").update(readFileSync(path)).digest("hex");
+      writeFileSync(path + ".sha256", sum + "  " + basename(path) + "\n");
+    ' "$archive"
+    echo "$archive"
+    ;;
+  test)
+    cargo test --locked
+    cargo build --locked
+    node --import tsx/esm rust/model-lists.mjs --check
+    node --import tsx/esm rust/mcp-catalog.mjs --check
+    node --import tsx/esm rust/dashboard-schemas.mjs --check
+    node --import tsx/esm rust/catalog.mjs --check
+    cargo build --locked --example routes
+    node rust/inventory.mjs --check
+    node rust/tests/methods.mjs --check
+    exec node rust/tests/dashboard.mjs --native
+    ;;
+  dev)
+    node rust/ui/build.mjs
+    cargo build --locked
+    exec target/debug/omniroute --server
+    ;;
+  *) echo 'Usage: native.sh [build|package|test|dev]' >&2; exit 2 ;;
+esac

@@ -1,0 +1,151 @@
+// Compare each explicit Next.js export with Axum's Allow response without running mutations.
+import "tsx/esm";
+import { spawn } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import assert from "node:assert/strict";
+
+const dir = await mkdtemp(join(tmpdir(), "omni-methods-"));
+const password = randomBytes(20).toString("hex");
+const child = spawn("target/debug/examples/routes", [], {
+  env: {
+    PATH: process.env.PATH,
+    HOME: dir,
+    DATA_DIR: dir,
+    API_PORT: "0",
+    INITIAL_PASSWORD: password,
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+const done = once(child, "exit");
+try {
+  const line = await Promise.race([
+    once(child.stdout, "data").then(([b]) => String(b)),
+    done.then(() => {
+      throw Error("Startup failed");
+    }),
+  ]);
+  const origin = new URL(line.split(" ")[1]).origin;
+  const ping = await fetch(origin + "/api/health/ping");
+  assert.equal(ping.status, 200);
+  assert.equal(ping.headers.get("cache-control"), "no-store, no-cache, must-revalidate");
+  const live = await ping.json();
+  assert.equal(live.status, "ok");
+  assert.equal(new Date(live.timestamp).toISOString(), live.timestamp);
+  assert(Number.isInteger(live.latencyMs) && live.latencyMs >= 0);
+  const login = await fetch(origin + "/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const { markServerReady } = await import("../../src/lib/serverLifecycle.ts");
+  markServerReady();
+  for (const path of ["/healthz", "/livez", "/readyz"]) {
+    const upstream = await import("../../src/app" + path + "/route.ts");
+    for (const method of ["GET", "HEAD"]) {
+      const r = await fetch(origin + path, { method });
+      const reference = upstream[method]();
+      assert.equal(r.status, reference.status);
+      for (const name of ["cache-control", "content-type", "content-length"])
+        assert.equal(r.headers.get(name), reference.headers.get(name));
+      assert.equal(await r.clone().text(), await reference.text());
+      assert.equal(r.headers.get("x-test-route"), path);
+      assert.equal(r.headers.get("cache-control"), "no-store");
+      assert.equal(r.headers.get("content-type"), "text/plain; charset=utf-8");
+      assert.equal(r.headers.get("content-length"), "3");
+      assert.equal(await r.text(), method === "GET" ? "ok\n" : "");
+    }
+  }
+  const rows = readFileSync("rust/routes.csv", "utf8").trim().split("\n").slice(1);
+  const table = ["route,original,registered,missing,excluded"];
+  const excluded = new Set([
+    "DELETE /api/cli-tools/antigravity-mitm",
+    "GET /api/cli-tools/antigravity-mitm",
+    "POST /api/cli-tools/antigravity-mitm",
+    "GET /api/oauth/cursor/auto-import",
+    "GET /api/oauth/cursor/import",
+    "POST /api/oauth/cursor/import",
+    "GET /api/oauth/kiro/auto-import",
+    "POST /api/providers/[id]/codex-auth/apply-local",
+    "POST /api/providers/[id]/codex-auth/export",
+    "POST /api/providers/zed/import",
+  ]);
+  let total = 0,
+    absent = 0,
+    skipped = 0;
+  for (const row of rows) {
+    const [route, , exports] = row.split(",");
+    const verbs = exports.split(" ");
+    const skip = verbs.filter((v) => excluded.delete(v + " " + route));
+    skipped += skip.length;
+    let allow = [];
+    if (skip.length !== verbs.length) {
+      const url =
+        origin +
+        route
+          .split("/")
+          .map((s) => (s.startsWith("[") ? "sample" : s))
+          .join("/");
+      const r = await fetch(url, { method: "PROPFIND", headers: { cookie }, redirect: "manual" });
+      const template = r.headers
+        .get("x-test-route")
+        ?.replace(/\{\*[^}]+\}/g, "[...]")
+        .replace(/\{[^}]+\}/g, "[]");
+      const expected = route
+        .replace(/\[\.\.\.[^\]]+\]/g, "[...]")
+        .replace(/\[(?!\.\.\.)[^\]]+\]/g, "[]");
+      if (template === expected)
+        allow = (r.headers.get("allow") || "").split(/,\s*/).filter(Boolean);
+      if (allow.length && verbs.includes("OPTIONS")) {
+        const pre = await fetch(url, {
+          method: "OPTIONS",
+          headers: {
+            origin,
+            "access-control-request-method": verbs.includes("POST") ? "POST" : "GET",
+          },
+        });
+        if (
+          pre.status === (route === "/a2a" ? 204 : 200) &&
+          pre.headers.get("access-control-allow-origin") === (route === "/a2a" ? null : origin) &&
+          pre.headers.has("access-control-allow-methods")
+        )
+          allow.push("OPTIONS");
+        await pre.arrayBuffer();
+      }
+      await r.arrayBuffer();
+    }
+    const missing = verbs.filter((m) => !allow.includes(m) && !skip.includes(m));
+    table.push(
+      [
+        route,
+        verbs.join(" "),
+        allow
+          .filter((x) => verbs.includes(x))
+          .sort()
+          .join(" "),
+        missing.join(" "),
+        skip.join(" "),
+      ].join(",")
+    );
+
+    total += verbs.length;
+    absent += missing.length;
+  }
+  assert.equal(excluded.size, 0, "Check exclusions against upstream");
+  console.log({ total, absent, skipped, registered: total - absent - skipped });
+  if (process.argv.includes("--require-complete")) assert.equal(absent, 0);
+  const result = table.join("\n") + "\n";
+  if (process.argv.includes("--check"))
+    assert.equal(result, readFileSync("rust/methods.csv", "utf8"));
+  else writeFileSync(process.env.METHOD_OUT || "rust/methods.csv", result);
+} finally {
+  child.kill("SIGTERM");
+  await done;
+  await rm(dir, { recursive: true, force: true });
+}

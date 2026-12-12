@@ -1,0 +1,6 @@
+[workspace]
+members = ["rust"]
+resolver = "3"
+
+[profile.release]
+strip = true

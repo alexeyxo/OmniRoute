@@ -1,0 +1,852 @@
+route,source,methods
+/dashboard/providers/services/[name]/embed/[[...path]],src/app/(dashboard)/dashboard/providers/services/[name]/embed/[[...path]]/route.ts,DELETE GET HEAD OPTIONS PATCH POST PUT
+/.well-known/agent-card.json,src/app/.well-known/agent-card.json/route.ts,GET
+/.well-known/agent.json,src/app/.well-known/agent.json/route.ts,GET
+/a2a,src/app/a2a/route.ts,OPTIONS POST
+/api/[...omnirouteApiCatchAll],src/app/api/[...omnirouteApiCatchAll]/route.ts,DELETE GET HEAD OPTIONS PATCH POST PUT
+/api/a2a/status,src/app/api/a2a/status/route.ts,GET
+/api/a2a/tasks/[id]/cancel,src/app/api/a2a/tasks/[id]/cancel/route.ts,POST
+/api/a2a/tasks/[id],src/app/api/a2a/tasks/[id]/route.ts,GET
+/api/a2a/tasks/history,src/app/api/a2a/tasks/history/route.ts,GET
+/api/a2a/tasks,src/app/api/a2a/tasks/route.ts,GET POST
+/api/acp/agents,src/app/api/acp/agents/route.ts,DELETE GET POST
+/api/admin/concurrency,src/app/api/admin/concurrency/route.ts,GET POST
+/api/admin/proxy-pool-visibility,src/app/api/admin/proxy-pool-visibility/route.ts,GET
+/api/agent-skills/[id]/raw,src/app/api/agent-skills/[id]/raw/route.ts,GET
+/api/agent-skills/[id],src/app/api/agent-skills/[id]/route.ts,GET
+/api/agent-skills/coverage,src/app/api/agent-skills/coverage/route.ts,GET
+/api/agent-skills/generate,src/app/api/agent-skills/generate/route.ts,POST
+/api/agent-skills,src/app/api/agent-skills/route.ts,GET
+/api/analytics/auto-routing,src/app/api/analytics/auto-routing/route.ts,GET
+/api/analytics/compression,src/app/api/analytics/compression/route.ts,GET
+/api/analytics/diversity,src/app/api/analytics/diversity/route.ts,GET
+/api/assess,src/app/api/assess/route.ts,GET POST
+/api/auth/csrf,src/app/api/auth/csrf/route.ts,GET
+/api/auth/login,src/app/api/auth/login/route.ts,POST
+/api/auth/logout,src/app/api/auth/logout/route.ts,POST
+/api/auth/mfa/disable,src/app/api/auth/mfa/disable/route.ts,POST
+/api/auth/mfa/enable,src/app/api/auth/mfa/enable/route.ts,POST
+/api/auth/mfa/setup,src/app/api/auth/mfa/setup/route.ts,POST
+/api/auth/mfa/status,src/app/api/auth/mfa/status/route.ts,GET
+/api/auth/mfa/verify,src/app/api/auth/mfa/verify/route.ts,POST
+/api/auth/oidc/callback,src/app/api/auth/oidc/callback/route.ts,GET
+/api/auth/oidc/login,src/app/api/auth/oidc/login/route.ts,GET
+/api/auth/passkey/credentials/[id],src/app/api/auth/passkey/credentials/[id]/route.ts,DELETE PATCH
+/api/auth/passkey/credentials,src/app/api/auth/passkey/credentials/route.ts,GET
+/api/auth/passkey/login/options,src/app/api/auth/passkey/login/options/route.ts,POST
+/api/auth/passkey/login/verify,src/app/api/auth/passkey/login/verify/route.ts,POST
+/api/auth/passkey/register/options,src/app/api/auth/passkey/register/options/route.ts,POST
+/api/auth/passkey/register/verify,src/app/api/auth/passkey/register/verify/route.ts,POST
+/api/auth/sso/config,src/app/api/auth/sso/config/route.ts,GET
+/api/auth/status,src/app/api/auth/status/route.ts,GET
+/api/batches/[id],src/app/api/batches/[id]/route.ts,GET
+/api/batches,src/app/api/batches/route.ts,GET
+/api/cache/entries,src/app/api/cache/entries/route.ts,DELETE GET
+/api/cache/reasoning,src/app/api/cache/reasoning/route.ts,DELETE GET
+/api/cache,src/app/api/cache/route.ts,DELETE GET
+/api/cache/stats,src/app/api/cache/stats/route.ts,DELETE GET
+/api/chaos/config,src/app/api/chaos/config/route.ts,DELETE GET PUT
+/api/chaos/run,src/app/api/chaos/run/route.ts,POST
+/api/cli-tools/all-statuses,src/app/api/cli-tools/all-statuses/route.ts,GET
+/api/cli-tools/antigravity-mitm/alias,src/app/api/cli-tools/antigravity-mitm/alias/route.ts,GET PUT
+/api/cli-tools/antigravity-mitm,src/app/api/cli-tools/antigravity-mitm/route.ts,DELETE GET POST
+/api/cli-tools/apply,src/app/api/cli-tools/apply/route.ts,POST
+/api/cli-tools/backups,src/app/api/cli-tools/backups/route.ts,DELETE GET POST
+/api/cli-tools/claude-settings,src/app/api/cli-tools/claude-settings/route.ts,DELETE GET POST
+/api/cli-tools/cline-settings,src/app/api/cli-tools/cline-settings/route.ts,DELETE GET POST
+/api/cli-tools/codewhale-settings,src/app/api/cli-tools/codewhale-settings/route.ts,DELETE GET POST
+/api/cli-tools/codex-profiles,src/app/api/cli-tools/codex-profiles/route.ts,DELETE GET PATCH POST PUT
+/api/cli-tools/codex-settings,src/app/api/cli-tools/codex-settings/route.ts,DELETE GET POST
+/api/cli-tools/config,src/app/api/cli-tools/config/route.ts,GET POST
+/api/cli-tools/crush-settings,src/app/api/cli-tools/crush-settings/route.ts,DELETE GET POST
+/api/cli-tools/deepseek-tui-settings,src/app/api/cli-tools/deepseek-tui-settings/route.ts,DELETE GET POST
+/api/cli-tools/detect,src/app/api/cli-tools/detect/route.ts,GET
+/api/cli-tools/droid-settings,src/app/api/cli-tools/droid-settings/route.ts,DELETE GET POST
+/api/cli-tools/forge-settings,src/app/api/cli-tools/forge-settings/route.ts,DELETE GET POST
+/api/cli-tools/grok-build-settings,src/app/api/cli-tools/grok-build-settings/route.ts,DELETE GET POST
+/api/cli-tools/guide-settings/[toolId],src/app/api/cli-tools/guide-settings/[toolId]/route.ts,GET POST
+/api/cli-tools/hermes-agent-settings,src/app/api/cli-tools/hermes-agent-settings/route.ts,GET POST
+/api/cli-tools/jcode-settings,src/app/api/cli-tools/jcode-settings/route.ts,DELETE GET POST
+/api/cli-tools/keys,src/app/api/cli-tools/keys/route.ts,GET
+/api/cli-tools/kilo-settings,src/app/api/cli-tools/kilo-settings/route.ts,DELETE GET POST
+/api/cli-tools/letta-settings,src/app/api/cli-tools/letta-settings/route.ts,DELETE GET POST
+/api/cli-tools/logs,src/app/api/cli-tools/logs/route.ts,GET
+/api/cli-tools/omp-settings,src/app/api/cli-tools/omp-settings/route.ts,DELETE GET POST
+/api/cli-tools/openclaw-settings,src/app/api/cli-tools/openclaw-settings/route.ts,DELETE GET POST
+/api/cli-tools/openclaw/auto-order,src/app/api/cli-tools/openclaw/auto-order/route.ts,GET
+/api/cli-tools/pi-settings,src/app/api/cli-tools/pi-settings/route.ts,DELETE GET POST
+/api/cli-tools/qwen-settings,src/app/api/cli-tools/qwen-settings/route.ts,DELETE GET POST
+/api/cli-tools/runtime/[toolId],src/app/api/cli-tools/runtime/[toolId]/route.ts,GET
+/api/cli-tools/smelt-settings,src/app/api/cli-tools/smelt-settings/route.ts,DELETE GET POST
+/api/cli-tools/status,src/app/api/cli-tools/status/route.ts,GET
+/api/cli-tools/whycodes-settings,src/app/api/cli-tools/whycodes-settings/route.ts,GET POST
+/api/cli/connect,src/app/api/cli/connect/route.ts,POST
+/api/cli/tokens/[id],src/app/api/cli/tokens/[id]/route.ts,DELETE
+/api/cli/tokens,src/app/api/cli/tokens/route.ts,GET POST
+/api/cli/whoami,src/app/api/cli/whoami/route.ts,GET
+/api/cloud/auth,src/app/api/cloud/auth/route.ts,POST
+/api/cloud/credentials/update,src/app/api/cloud/credentials/update/route.ts,PUT
+/api/cloud/model/resolve,src/app/api/cloud/model/resolve/route.ts,POST
+/api/cloud/models/alias,src/app/api/cloud/models/alias/route.ts,GET PUT
+/api/codex/connect/[token],src/app/api/codex/connect/[token]/route.ts,GET POST
+/api/combos/[id],src/app/api/combos/[id]/route.ts,DELETE GET PATCH PUT
+/api/combos/auto,src/app/api/combos/auto/route.ts,GET
+/api/combos/builder/options,src/app/api/combos/builder/options/route.ts,GET
+/api/combos/decision-preview,src/app/api/combos/decision-preview/route.ts,POST
+/api/combos/duplicate,src/app/api/combos/duplicate/route.ts,POST
+/api/combos/export,src/app/api/combos/export/route.ts,GET
+/api/combos/import,src/app/api/combos/import/route.ts,POST
+/api/combos/metrics,src/app/api/combos/metrics/route.ts,DELETE GET
+/api/combos/presets,src/app/api/combos/presets/route.ts,POST
+/api/combos/reorder,src/app/api/combos/reorder/route.ts,POST
+/api/combos,src/app/api/combos/route.ts,GET POST
+/api/combos/test,src/app/api/combos/test/route.ts,POST
+/api/compliance/audit-log,src/app/api/compliance/audit-log/route.ts,GET
+/api/compression/compare,src/app/api/compression/compare/route.ts,POST
+/api/compression/compare/verify,src/app/api/compression/compare/verify/route.ts,POST
+/api/compression/engines,src/app/api/compression/engines/route.ts,GET
+/api/compression/language-packs,src/app/api/compression/language-packs/route.ts,GET
+/api/compression/preview,src/app/api/compression/preview/route.ts,POST
+/api/compression/retrieve,src/app/api/compression/retrieve/route.ts,POST
+/api/compression/rules,src/app/api/compression/rules/route.ts,GET
+/api/conductor/ask,src/app/api/conductor/ask/route.ts,POST
+/api/conductor/fleet,src/app/api/conductor/fleet/route.ts,GET
+/api/conductor/tasks/[id]/cancel,src/app/api/conductor/tasks/[id]/cancel/route.ts,POST
+/api/conductor/tasks/[id],src/app/api/conductor/tasks/[id]/route.ts,GET
+/api/conductor/tasks,src/app/api/conductor/tasks/route.ts,POST
+/api/context/analytics/engine,src/app/api/context/analytics/engine/route.ts,GET
+/api/context/analytics,src/app/api/context/analytics/route.ts,GET
+/api/context/caveman/config,src/app/api/context/caveman/config/route.ts,GET PUT
+/api/context/combos/[id]/assignments,src/app/api/context/combos/[id]/assignments/route.ts,GET PUT
+/api/context/combos/[id],src/app/api/context/combos/[id]/route.ts,DELETE GET PUT
+/api/context/combos/default,src/app/api/context/combos/default/route.ts,GET POST PUT
+/api/context/combos,src/app/api/context/combos/route.ts,GET POST
+/api/context/rtk/config,src/app/api/context/rtk/config/route.ts,GET PUT
+/api/context/rtk/discover,src/app/api/context/rtk/discover/route.ts,GET
+/api/context/rtk/filters,src/app/api/context/rtk/filters/route.ts,GET
+/api/context/rtk/import,src/app/api/context/rtk/import/route.ts,POST
+/api/context/rtk/learn,src/app/api/context/rtk/learn/route.ts,GET
+/api/context/rtk/raw-output/[id],src/app/api/context/rtk/raw-output/[id]/route.ts,GET
+/api/context/rtk/test,src/app/api/context/rtk/test/route.ts,POST
+/api/conversations/[id],src/app/api/conversations/[id]/route.ts,GET
+/api/conversations/[id]/tree,src/app/api/conversations/[id]/tree/route.ts,GET
+/api/conversations,src/app/api/conversations/route.ts,GET
+/api/copilot/chat,src/app/api/copilot/chat/route.ts,POST
+/api/cursor-cli/[...path],src/app/api/cursor-cli/[...path]/route.ts,GET POST
+/api/dahl/tokens,src/app/api/dahl/tokens/route.ts,POST
+/api/db-backups/export,src/app/api/db-backups/export/route.ts,GET
+/api/db-backups/exportAll,src/app/api/db-backups/exportAll/route.ts,GET
+/api/db-backups/import,src/app/api/db-backups/import/route.ts,POST
+/api/db-backups,src/app/api/db-backups/route.ts,DELETE GET PATCH POST PUT
+/api/db/health,src/app/api/db/health/route.ts,GET POST
+/api/discovery/results/[id],src/app/api/discovery/results/[id]/route.ts,DELETE GET
+/api/discovery/results,src/app/api/discovery/results/route.ts,GET
+/api/discovery/scan,src/app/api/discovery/scan/route.ts,POST
+/api/discovery/verify/[id],src/app/api/discovery/verify/[id]/route.ts,POST
+/api/docs/codex-cli,src/app/api/docs/codex-cli/route.ts,GET
+/api/docs,src/app/api/docs/route.ts,GET
+/api/evals/[suiteId],src/app/api/evals/[suiteId]/route.ts,GET
+/api/evals,src/app/api/evals/route.ts,GET POST
+/api/evals/suites/[suiteId],src/app/api/evals/suites/[suiteId]/route.ts,DELETE GET PUT
+/api/evals/suites,src/app/api/evals/suites/route.ts,POST
+/api/fallback/chains,src/app/api/fallback/chains/route.ts,DELETE GET POST
+/api/files/[id]/content,src/app/api/files/[id]/content/route.ts,GET
+/api/files,src/app/api/files/route.ts,GET
+/api/free-models,src/app/api/free-models/route.ts,GET
+/api/free-provider-rankings,src/app/api/free-provider-rankings/route.ts,GET OPTIONS
+/api/free-tier/summary,src/app/api/free-tier/summary/route.ts,GET OPTIONS
+/api/gamification/anomalies,src/app/api/gamification/anomalies/route.ts,GET OPTIONS
+/api/gamification/badges/earned,src/app/api/gamification/badges/earned/route.ts,GET OPTIONS
+/api/gamification/badges,src/app/api/gamification/badges/route.ts,GET OPTIONS
+/api/gamification/federation/leaderboard,src/app/api/gamification/federation/leaderboard/route.ts,GET OPTIONS
+/api/gamification/federation/score,src/app/api/gamification/federation/score/route.ts,OPTIONS POST
+/api/gamification/invite/redeem,src/app/api/gamification/invite/redeem/route.ts,OPTIONS POST
+/api/gamification/invite,src/app/api/gamification/invite/route.ts,DELETE GET OPTIONS POST
+/api/gamification/leaderboard,src/app/api/gamification/leaderboard/route.ts,GET OPTIONS
+/api/gamification/level,src/app/api/gamification/level/route.ts,GET OPTIONS
+/api/gamification/notifications,src/app/api/gamification/notifications/route.ts,GET
+/api/gamification/rotate,src/app/api/gamification/rotate/route.ts,OPTIONS POST
+/api/gamification/servers,src/app/api/gamification/servers/route.ts,DELETE GET OPTIONS POST
+/api/gamification/stream,src/app/api/gamification/stream/route.ts,GET
+/api/gamification/transfer,src/app/api/gamification/transfer/route.ts,GET OPTIONS POST
+/api/github-skills,src/app/api/github-skills/route.ts,GET POST
+/api/guardrails,src/app/api/guardrails/route.ts,GET OPTIONS
+/api/guardrails/test,src/app/api/guardrails/test/route.ts,OPTIONS POST
+/api/headroom/start,src/app/api/headroom/start/route.ts,POST
+/api/headroom/status,src/app/api/headroom/status/route.ts,GET
+/api/headroom/stop,src/app/api/headroom/stop/route.ts,POST
+/api/health/degradation,src/app/api/health/degradation/route.ts,GET
+/api/health/ping,src/app/api/health/ping/route.ts,GET
+/api/health,src/app/api/health/route.ts,GET
+/api/init,src/app/api/init/route.ts,GET
+/api/intelligence/overrides,src/app/api/intelligence/overrides/route.ts,DELETE POST
+/api/intelligence/sync,src/app/api/intelligence/sync/route.ts,DELETE GET POST
+/api/internal/codex-responses-ws,src/app/api/internal/codex-responses-ws/route.ts,POST
+/api/issue-agent/runs,src/app/api/issue-agent/runs/route.ts,GET POST
+/api/jobs/[id]/disable,src/app/api/jobs/[id]/disable/route.ts,POST
+/api/jobs/[id]/enable,src/app/api/jobs/[id]/enable/route.ts,POST
+/api/jobs/[id]/run-now,src/app/api/jobs/[id]/run-now/route.ts,POST
+/api/jobs/[id]/runs,src/app/api/jobs/[id]/runs/route.ts,GET
+/api/jobs,src/app/api/jobs/route.ts,GET
+/api/key-templates/[id],src/app/api/key-templates/[id]/route.ts,DELETE GET PATCH
+/api/key-templates,src/app/api/key-templates/route.ts,GET POST
+/api/keys/[id]/access,src/app/api/keys/[id]/access/route.ts,POST
+/api/keys/[id]/devices,src/app/api/keys/[id]/devices/route.ts,GET
+/api/keys/[id]/regenerate,src/app/api/keys/[id]/regenerate/route.ts,POST
+/api/keys/[id]/reveal,src/app/api/keys/[id]/reveal/route.ts,GET
+/api/keys/[id],src/app/api/keys/[id]/route.ts,DELETE GET PATCH
+/api/keys/[id]/self-service,src/app/api/keys/[id]/self-service/route.ts,GET PUT
+/api/keys/[id]/template-policy,src/app/api/keys/[id]/template-policy/route.ts,GET
+/api/keys/[id]/usage-limits,src/app/api/keys/[id]/usage-limits/route.ts,GET
+/api/keys/groups/[id]/keys,src/app/api/keys/groups/[id]/keys/route.ts,DELETE GET POST
+/api/keys/groups/[id]/permissions,src/app/api/keys/groups/[id]/permissions/route.ts,DELETE GET POST
+/api/keys/groups/[id],src/app/api/keys/groups/[id]/route.ts,DELETE GET PUT
+/api/keys/groups,src/app/api/keys/groups/route.ts,GET POST
+/api/keys/import,src/app/api/keys/import/route.ts,POST
+/api/keys,src/app/api/keys/route.ts,GET POST
+/api/launch/capabilities,src/app/api/launch/capabilities/route.ts,GET
+/api/launch/providers,src/app/api/launch/providers/route.ts,GET
+/api/launch/sessions/[id],src/app/api/launch/sessions/[id]/route.ts,DELETE PATCH
+/api/launch/sessions/[id]/usage,src/app/api/launch/sessions/[id]/usage/route.ts,GET
+/api/launch/sessions,src/app/api/launch/sessions/route.ts,POST
+/api/local/redis/start,src/app/api/local/redis/start/route.ts,POST
+/api/local/redis/status,src/app/api/local/redis/status/route.ts,GET
+/api/local/redis/stop,src/app/api/local/redis/stop/route.ts,POST
+/api/log-export/destinations/[id],src/app/api/log-export/destinations/[id]/route.ts,DELETE GET PUT
+/api/log-export/destinations/[id]/run,src/app/api/log-export/destinations/[id]/run/route.ts,POST
+/api/log-export/destinations/[id]/test,src/app/api/log-export/destinations/[id]/test/route.ts,POST
+/api/log-export/destinations,src/app/api/log-export/destinations/route.ts,GET POST
+/api/log-export/status,src/app/api/log-export/status/route.ts,GET
+/api/log-export/types,src/app/api/log-export/types/route.ts,GET
+/api/logs/[id],src/app/api/logs/[id]/route.ts,GET
+/api/logs/console,src/app/api/logs/console/route.ts,GET
+/api/logs/detail,src/app/api/logs/detail/route.ts,GET POST
+/api/logs/export,src/app/api/logs/export/route.ts,GET
+/api/mcp/audit,src/app/api/mcp/audit/route.ts,GET
+/api/mcp/audit/stats,src/app/api/mcp/audit/stats/route.ts,GET
+/api/mcp/restart,src/app/api/mcp/restart/route.ts,POST
+/api/mcp/sse,src/app/api/mcp/sse/route.ts,GET POST
+/api/mcp/status,src/app/api/mcp/status/route.ts,GET
+/api/mcp/stream,src/app/api/mcp/stream/route.ts,DELETE GET POST
+/api/mcp/tools,src/app/api/mcp/tools/route.ts,GET
+/api/memory/[id],src/app/api/memory/[id]/route.ts,DELETE GET PUT
+/api/memory/embedding-providers,src/app/api/memory/embedding-providers/route.ts,GET
+/api/memory/engine-status,src/app/api/memory/engine-status/route.ts,GET
+/api/memory/health,src/app/api/memory/health/route.ts,GET
+/api/memory/reindex,src/app/api/memory/reindex/route.ts,POST
+/api/memory/rerank-providers,src/app/api/memory/rerank-providers/route.ts,GET
+/api/memory/retrieve-preview,src/app/api/memory/retrieve-preview/route.ts,POST
+/api/memory,src/app/api/memory/route.ts,GET POST
+/api/memory/summarize,src/app/api/memory/summarize/route.ts,POST
+/api/middleware/hooks/[name],src/app/api/middleware/hooks/[name]/route.ts,DELETE GET PUT
+/api/middleware/hooks,src/app/api/middleware/hooks/route.ts,GET POST
+/api/modality-bridge/stats,src/app/api/modality-bridge/stats/route.ts,GET
+/api/modality-bridge/video/drilldown,src/app/api/modality-bridge/video/drilldown/route.ts,DELETE GET POST
+/api/modality-bridge/video/extract,src/app/api/modality-bridge/video/extract/route.ts,POST
+/api/modality-bridge/video/runtime,src/app/api/modality-bridge/video/runtime/route.ts,GET
+/api/model-capability-overrides,src/app/api/model-capability-overrides/route.ts,DELETE GET PATCH
+/api/model-combo-mappings/[id],src/app/api/model-combo-mappings/[id]/route.ts,DELETE GET PUT
+/api/model-combo-mappings,src/app/api/model-combo-mappings/route.ts,GET POST
+/api/models/alias,src/app/api/models/alias/route.ts,DELETE GET PUT
+/api/models/catalog,src/app/api/models/catalog/route.ts,GET
+/api/models/new/acknowledge,src/app/api/models/new/acknowledge/route.ts,POST
+/api/models/new,src/app/api/models/new/route.ts,GET
+/api/models/openrouter-catalog,src/app/api/models/openrouter-catalog/route.ts,GET
+/api/models/probe,src/app/api/models/probe/route.ts,DELETE GET POST
+/api/models,src/app/api/models/route.ts,GET PUT
+/api/models/test-all,src/app/api/models/test-all/route.ts,POST
+/api/models/test,src/app/api/models/test/route.ts,POST
+/api/monitoring/compression,src/app/api/monitoring/compression/route.ts,GET
+/api/monitoring/health,src/app/api/monitoring/health/route.ts,DELETE GET
+/api/monitoring/model-health,src/app/api/monitoring/model-health/route.ts,GET
+/api/network/info,src/app/api/network/info/route.ts,GET
+/api/oauth/[provider]/[action],src/app/api/oauth/[provider]/[action]/route.ts,GET POST
+/api/oauth/[provider]/import-export,src/app/api/oauth/[provider]/import-export/route.ts,POST
+/api/oauth/[provider]/paste-credentials,src/app/api/oauth/[provider]/paste-credentials/route.ts,POST
+/api/oauth/chatgpt/session,src/app/api/oauth/chatgpt/session/route.ts,POST
+/api/oauth/cliproxy-import,src/app/api/oauth/cliproxy-import/route.ts,GET POST
+/api/oauth/codex/import-token,src/app/api/oauth/codex/import-token/route.ts,POST
+/api/oauth/codex/import,src/app/api/oauth/codex/import/route.ts,POST
+/api/oauth/cursor/auto-import,src/app/api/oauth/cursor/auto-import/route.ts,GET
+/api/oauth/cursor/import,src/app/api/oauth/cursor/import/route.ts,GET POST
+/api/oauth/cursor/login/cancel,src/app/api/oauth/cursor/login/cancel/route.ts,POST
+/api/oauth/cursor/login/poll,src/app/api/oauth/cursor/login/poll/route.ts,POST
+/api/oauth/cursor/login/start,src/app/api/oauth/cursor/login/start/route.ts,POST
+/api/oauth/kiro/api-key,src/app/api/oauth/kiro/api-key/route.ts,POST
+/api/oauth/kiro/auto-import,src/app/api/oauth/kiro/auto-import/route.ts,GET
+/api/oauth/kiro/import,src/app/api/oauth/kiro/import/route.ts,POST
+/api/oauth/kiro/social-authorize,src/app/api/oauth/kiro/social-authorize/route.ts,GET
+/api/oauth/kiro/social-exchange,src/app/api/oauth/kiro/social-exchange/route.ts,POST
+/api/oauth/trae/authorize-state,src/app/api/oauth/trae/authorize-state/route.ts,POST
+/api/oauth/trae/import,src/app/api/oauth/trae/import/route.ts,GET POST
+/api/omniroute/route/preview,src/app/api/omniroute/route/preview/route.ts,POST
+/api/omniroute/status,src/app/api/omniroute/status/route.ts,GET
+/api/openapi/spec,src/app/api/openapi/spec/route.ts,GET
+/api/openapi/try,src/app/api/openapi/try/route.ts,POST
+/api/playground/improve-prompt,src/app/api/playground/improve-prompt/route.ts,OPTIONS POST
+/api/playground/presets/[id],src/app/api/playground/presets/[id]/route.ts,DELETE GET OPTIONS PUT
+/api/playground/presets,src/app/api/playground/presets/route.ts,GET OPTIONS POST
+/api/playground/simulate-route,src/app/api/playground/simulate-route/route.ts,POST
+/api/plugins/[name]/activate,src/app/api/plugins/[name]/activate/route.ts,OPTIONS POST
+/api/plugins/[name]/config,src/app/api/plugins/[name]/config/route.ts,GET OPTIONS PUT
+/api/plugins/[name]/deactivate,src/app/api/plugins/[name]/deactivate/route.ts,OPTIONS POST
+/api/plugins/[name],src/app/api/plugins/[name]/route.ts,DELETE GET OPTIONS
+/api/plugins/marketplace/install,src/app/api/plugins/marketplace/install/route.ts,OPTIONS POST
+/api/plugins/marketplace,src/app/api/plugins/marketplace/route.ts,GET OPTIONS
+/api/plugins,src/app/api/plugins/route.ts,GET OPTIONS POST
+/api/plugins/scan,src/app/api/plugins/scan/route.ts,OPTIONS POST
+/api/policies,src/app/api/policies/route.ts,GET POST
+/api/pricing/defaults,src/app/api/pricing/defaults/route.ts,GET
+/api/pricing/models,src/app/api/pricing/models/route.ts,GET
+/api/pricing,src/app/api/pricing/route.ts,DELETE GET PATCH
+/api/pricing/sync,src/app/api/pricing/sync/route.ts,DELETE GET POST
+/api/pricing/unpriced-usage,src/app/api/pricing/unpriced-usage/route.ts,GET
+/api/provider-metrics,src/app/api/provider-metrics/route.ts,GET
+/api/provider-models,src/app/api/provider-models/route.ts,DELETE GET PATCH POST PUT
+/api/provider-models/validate-and-add,src/app/api/provider-models/validate-and-add/route.ts,POST
+/api/provider-nodes/[id],src/app/api/provider-nodes/[id]/route.ts,DELETE PUT
+/api/provider-nodes,src/app/api/provider-nodes/route.ts,GET POST
+/api/provider-nodes/validate,src/app/api/provider-nodes/validate/route.ts,POST
+/api/provider-stats,src/app/api/provider-stats/route.ts,GET
+/api/providers/[id]/cc-alias,src/app/api/providers/[id]/cc-alias/route.ts,GET PUT
+/api/providers/[id]/chatgpt-web-codex-doctor,src/app/api/providers/[id]/chatgpt-web-codex-doctor/route.ts,GET
+/api/providers/[id]/claude-auth/apply-local,src/app/api/providers/[id]/claude-auth/apply-local/route.ts,POST
+/api/providers/[id]/claude-auth/export,src/app/api/providers/[id]/claude-auth/export/route.ts,POST
+/api/providers/[id]/codex-auth/apply-local,src/app/api/providers/[id]/codex-auth/apply-local/route.ts,POST
+/api/providers/[id]/codex-auth/export,src/app/api/providers/[id]/codex-auth/export/route.ts,POST
+/api/providers/[id]/fal,src/app/api/providers/[id]/fal/route.ts,DELETE GET PUT
+/api/providers/[id]/interception-rules,src/app/api/providers/[id]/interception-rules/route.ts,DELETE GET PUT
+/api/providers/[id]/login,src/app/api/providers/[id]/login/route.ts,POST
+/api/providers/[id]/models,src/app/api/providers/[id]/models/route.ts,GET
+/api/providers/[id]/param-filters,src/app/api/providers/[id]/param-filters/route.ts,DELETE GET PUT
+/api/providers/[id]/ping,src/app/api/providers/[id]/ping/route.ts,POST
+/api/providers/[id]/refresh-cursor,src/app/api/providers/[id]/refresh-cursor/route.ts,POST
+/api/providers/[id]/refresh-token,src/app/api/providers/[id]/refresh-token/route.ts,POST
+/api/providers/[id]/refresh,src/app/api/providers/[id]/refresh/route.ts,POST
+/api/providers/[id],src/app/api/providers/[id]/route.ts,DELETE GET PATCH PUT
+/api/providers/[id]/sync-models,src/app/api/providers/[id]/sync-models/route.ts,POST
+/api/providers/[id]/test-message,src/app/api/providers/[id]/test-message/route.ts,GET POST PUT
+/api/providers/[id]/test,src/app/api/providers/[id]/test/route.ts,POST
+/api/providers/agy-auth/apply-local,src/app/api/providers/agy-auth/apply-local/route.ts,POST
+/api/providers/agy-auth/import-bulk,src/app/api/providers/agy-auth/import-bulk/route.ts,POST
+/api/providers/agy-auth/import,src/app/api/providers/agy-auth/import/route.ts,POST
+/api/providers/agy-auth/zip-extract,src/app/api/providers/agy-auth/zip-extract/route.ts,POST
+/api/providers/bulk-web-session,src/app/api/providers/bulk-web-session/route.ts,POST
+/api/providers/bulk,src/app/api/providers/bulk/route.ts,POST
+/api/providers/claude-auth/import-bulk,src/app/api/providers/claude-auth/import-bulk/route.ts,POST
+/api/providers/claude-auth/import,src/app/api/providers/claude-auth/import/route.ts,POST
+/api/providers/claude-auth/zip-extract,src/app/api/providers/claude-auth/zip-extract/route.ts,POST
+/api/providers/client,src/app/api/providers/client/route.ts,GET
+/api/providers/codex-auth/import-bulk,src/app/api/providers/codex-auth/import-bulk/route.ts,POST
+/api/providers/codex-auth/import,src/app/api/providers/codex-auth/import/route.ts,POST
+/api/providers/codex-auth/zip-extract,src/app/api/providers/codex-auth/zip-extract/route.ts,POST
+/api/providers/codex-cooldown,src/app/api/providers/codex-cooldown/route.ts,POST
+/api/providers/command-code/auth/apply,src/app/api/providers/command-code/auth/apply/route.ts,POST
+/api/providers/command-code/auth/callback,src/app/api/providers/command-code/auth/callback/route.ts,OPTIONS POST
+/api/providers/command-code/auth/start,src/app/api/providers/command-code/auth/start/route.ts,POST
+/api/providers/command-code/auth/status,src/app/api/providers/command-code/auth/status/route.ts,GET POST
+/api/providers/cursor/agent-availability,src/app/api/providers/cursor/agent-availability/route.ts,GET
+/api/providers/deprecated,src/app/api/providers/deprecated/route.ts,GET POST
+/api/providers/devin-cli-agentic/auth-status,src/app/api/providers/devin-cli-agentic/auth-status/route.ts,GET
+/api/providers/expiration,src/app/api/providers/expiration/route.ts,GET
+/api/providers/free-onboarding,src/app/api/providers/free-onboarding/route.ts,GET POST
+/api/providers/health-autopilot/actions,src/app/api/providers/health-autopilot/actions/route.ts,POST
+/api/providers/health-autopilot,src/app/api/providers/health-autopilot/route.ts,GET
+/api/providers/health-matrix,src/app/api/providers/health-matrix/route.ts,GET
+/api/providers/import,src/app/api/providers/import/route.ts,POST
+/api/providers/openrouter-stats,src/app/api/providers/openrouter-stats/route.ts,GET
+/api/providers/quota-windows,src/app/api/providers/quota-windows/route.ts,GET
+/api/providers,src/app/api/providers/route.ts,DELETE GET PATCH POST
+/api/providers/sync-models,src/app/api/providers/sync-models/route.ts,POST
+/api/providers/test-batch,src/app/api/providers/test-batch/route.ts,POST
+/api/providers/validate,src/app/api/providers/validate/route.ts,POST
+/api/providers/volcengine-plan/connect/[sessionId]/cancel,src/app/api/providers/volcengine-plan/connect/[sessionId]/cancel/route.ts,POST
+/api/providers/volcengine-plan/connect/[sessionId]/code,src/app/api/providers/volcengine-plan/connect/[sessionId]/code/route.ts,POST
+/api/providers/volcengine-plan/connect/[sessionId]/identity,src/app/api/providers/volcengine-plan/connect/[sessionId]/identity/route.ts,POST
+/api/providers/volcengine-plan/connect/[sessionId]/resend,src/app/api/providers/volcengine-plan/connect/[sessionId]/resend/route.ts,POST
+/api/providers/volcengine-plan/connect/[sessionId]/status,src/app/api/providers/volcengine-plan/connect/[sessionId]/status/route.ts,GET
+/api/providers/volcengine-plan/connect,src/app/api/providers/volcengine-plan/connect/route.ts,POST
+/api/providers/web-session-contract,src/app/api/providers/web-session-contract/route.ts,GET
+/api/providers/zed/discover,src/app/api/providers/zed/discover/route.ts,POST
+/api/providers/zed/import,src/app/api/providers/zed/import/route.ts,POST
+/api/providers/zed/manual-import,src/app/api/providers/zed/manual-import/route.ts,POST
+/api/proxy-fallback/test,src/app/api/proxy-fallback/test/route.ts,POST
+/api/quota/groups/[id],src/app/api/quota/groups/[id]/route.ts,DELETE PATCH
+/api/quota/groups,src/app/api/quota/groups/route.ts,GET POST
+/api/quota/keys/[id]/models,src/app/api/quota/keys/[id]/models/route.ts,GET
+/api/quota/plans/[connectionId],src/app/api/quota/plans/[connectionId]/route.ts,DELETE GET PUT
+/api/quota/plans,src/app/api/quota/plans/route.ts,GET
+/api/quota/pools/[id]/log,src/app/api/quota/pools/[id]/log/route.ts,GET
+/api/quota/pools/[id],src/app/api/quota/pools/[id]/route.ts,DELETE GET PATCH
+/api/quota/pools/[id]/schedules,src/app/api/quota/pools/[id]/schedules/route.ts,GET PUT
+/api/quota/pools/[id]/usage,src/app/api/quota/pools/[id]/usage/route.ts,GET
+/api/quota/pools,src/app/api/quota/pools/route.ts,GET POST
+/api/quota/preview,src/app/api/quota/preview/route.ts,GET
+/api/radar/catalog,src/app/api/radar/catalog/route.ts,GET OPTIONS
+/api/radar/intel,src/app/api/radar/intel/route.ts,GET OPTIONS
+/api/radar/intel/sync,src/app/api/radar/intel/sync/route.ts,OPTIONS POST
+/api/radar/local-model-state,src/app/api/radar/local-model-state/route.ts,DELETE GET OPTIONS PATCH PUT
+/api/radar/offers,src/app/api/radar/offers/route.ts,GET OPTIONS
+/api/radar/offers/sync,src/app/api/radar/offers/sync/route.ts,OPTIONS POST
+/api/radar/promotions/[id]/feedback,src/app/api/radar/promotions/[id]/feedback/route.ts,OPTIONS POST
+/api/radar/promotions,src/app/api/radar/promotions/route.ts,GET OPTIONS
+/api/radar/promotions/sync,src/app/api/radar/promotions/sync/route.ts,OPTIONS POST
+/api/radar/referrals,src/app/api/radar/referrals/route.ts,GET OPTIONS
+/api/radar/settings,src/app/api/radar/settings/route.ts,GET OPTIONS POST
+/api/radar/star/poll,src/app/api/radar/star/poll/route.ts,OPTIONS POST
+/api/radar/star/recheck,src/app/api/radar/star/recheck/route.ts,OPTIONS POST
+/api/radar/star,src/app/api/radar/star/route.ts,DELETE OPTIONS
+/api/radar/star/start,src/app/api/radar/star/start/route.ts,OPTIONS POST
+/api/radar/status,src/app/api/radar/status/route.ts,GET OPTIONS
+/api/radar/sync-all,src/app/api/radar/sync-all/route.ts,OPTIONS POST
+/api/radar/sync,src/app/api/radar/sync/route.ts,OPTIONS POST
+/api/rate-limit,src/app/api/rate-limit/route.ts,GET POST
+/api/rate-limits,src/app/api/rate-limits/route.ts,GET POST
+/api/relay/tokens/[id],src/app/api/relay/tokens/[id]/route.ts,DELETE GET PATCH
+/api/relay/tokens,src/app/api/relay/tokens/route.ts,GET POST
+/api/resilience/connections,src/app/api/resilience/connections/route.ts,GET
+/api/resilience/cooldowns,src/app/api/resilience/cooldowns/route.ts,GET POST
+/api/resilience/model-cooldowns,src/app/api/resilience/model-cooldowns/route.ts,DELETE GET
+/api/resilience/reset,src/app/api/resilience/reset/route.ts,POST
+/api/resilience,src/app/api/resilience/route.ts,GET PATCH
+/api/restart,src/app/api/restart/route.ts,POST
+/api/routing/decisions/[requestId],src/app/api/routing/decisions/[requestId]/route.ts,GET
+/api/search/providers,src/app/api/search/providers/route.ts,GET
+/api/search/stats,src/app/api/search/stats/route.ts,GET
+/api/services/9router/auto-restart-adopted,src/app/api/services/9router/auto-restart-adopted/route.ts,POST
+/api/services/9router/auto-start,src/app/api/services/9router/auto-start/route.ts,POST
+/api/services/9router/install,src/app/api/services/9router/install/route.ts,POST
+/api/services/9router/models,src/app/api/services/9router/models/route.ts,GET
+/api/services/9router/provider-expose,src/app/api/services/9router/provider-expose/route.ts,POST
+/api/services/9router/restart,src/app/api/services/9router/restart/route.ts,POST
+/api/services/9router/rotate-key,src/app/api/services/9router/rotate-key/route.ts,POST
+/api/services/9router/start,src/app/api/services/9router/start/route.ts,POST
+/api/services/9router/status,src/app/api/services/9router/status/route.ts,GET
+/api/services/9router/stop,src/app/api/services/9router/stop/route.ts,POST
+/api/services/9router/update,src/app/api/services/9router/update/route.ts,POST
+/api/services/[name]/logs,src/app/api/services/[name]/logs/route.ts,GET
+/api/services/bifrost/auto-restart-adopted,src/app/api/services/bifrost/auto-restart-adopted/route.ts,POST
+/api/services/bifrost/auto-start,src/app/api/services/bifrost/auto-start/route.ts,POST
+/api/services/bifrost/install,src/app/api/services/bifrost/install/route.ts,POST
+/api/services/bifrost/restart,src/app/api/services/bifrost/restart/route.ts,POST
+/api/services/bifrost/start,src/app/api/services/bifrost/start/route.ts,POST
+/api/services/bifrost/status,src/app/api/services/bifrost/status/route.ts,GET
+/api/services/bifrost/stop,src/app/api/services/bifrost/stop/route.ts,POST
+/api/services/bifrost/update,src/app/api/services/bifrost/update/route.ts,POST
+/api/services/cliproxy/accounts,src/app/api/services/cliproxy/accounts/route.ts,GET
+/api/services/cliproxy/auto-restart-adopted,src/app/api/services/cliproxy/auto-restart-adopted/route.ts,POST
+/api/services/cliproxy/auto-start,src/app/api/services/cliproxy/auto-start/route.ts,POST
+/api/services/cliproxy/install,src/app/api/services/cliproxy/install/route.ts,POST
+/api/services/cliproxy/provider-expose,src/app/api/services/cliproxy/provider-expose/route.ts,POST
+/api/services/cliproxy/restart,src/app/api/services/cliproxy/restart/route.ts,POST
+/api/services/cliproxy/start,src/app/api/services/cliproxy/start/route.ts,POST
+/api/services/cliproxy/status,src/app/api/services/cliproxy/status/route.ts,GET
+/api/services/cliproxy/stop,src/app/api/services/cliproxy/stop/route.ts,POST
+/api/services/cliproxy/update,src/app/api/services/cliproxy/update/route.ts,POST
+/api/services/dario/admin/accounts,src/app/api/services/dario/admin/accounts/route.ts,DELETE GET
+/api/services/dario/admin/import-from-omniroute,src/app/api/services/dario/admin/import-from-omniroute/route.ts,GET POST
+/api/services/dario/admin/login-complete,src/app/api/services/dario/admin/login-complete/route.ts,POST
+/api/services/dario/admin/login-start,src/app/api/services/dario/admin/login-start/route.ts,POST
+/api/services/dario/auto-restart-adopted,src/app/api/services/dario/auto-restart-adopted/route.ts,POST
+/api/services/dario/auto-start,src/app/api/services/dario/auto-start/route.ts,POST
+/api/services/dario/install,src/app/api/services/dario/install/route.ts,POST
+/api/services/dario/restart,src/app/api/services/dario/restart/route.ts,POST
+/api/services/dario/start,src/app/api/services/dario/start/route.ts,POST
+/api/services/dario/status,src/app/api/services/dario/status/route.ts,GET
+/api/services/dario/stop,src/app/api/services/dario/stop/route.ts,POST
+/api/services/dario/update,src/app/api/services/dario/update/route.ts,POST
+/api/services/llmlingua/auto-restart-adopted,src/app/api/services/llmlingua/auto-restart-adopted/route.ts,POST
+/api/services/llmlingua/auto-start,src/app/api/services/llmlingua/auto-start/route.ts,POST
+/api/services/llmlingua/install,src/app/api/services/llmlingua/install/route.ts,POST
+/api/services/llmlingua/restart,src/app/api/services/llmlingua/restart/route.ts,POST
+/api/services/llmlingua/start,src/app/api/services/llmlingua/start/route.ts,POST
+/api/services/llmlingua/status,src/app/api/services/llmlingua/status/route.ts,GET
+/api/services/llmlingua/stop,src/app/api/services/llmlingua/stop/route.ts,POST
+/api/services/llmlingua/update,src/app/api/services/llmlingua/update/route.ts,POST
+/api/services/mux/auto-restart-adopted,src/app/api/services/mux/auto-restart-adopted/route.ts,POST
+/api/services/mux/auto-start,src/app/api/services/mux/auto-start/route.ts,POST
+/api/services/mux/install,src/app/api/services/mux/install/route.ts,POST
+/api/services/mux/restart,src/app/api/services/mux/restart/route.ts,POST
+/api/services/mux/start,src/app/api/services/mux/start/route.ts,POST
+/api/services/mux/status,src/app/api/services/mux/status/route.ts,GET
+/api/services/mux/stop,src/app/api/services/mux/stop/route.ts,POST
+/api/services/mux/update,src/app/api/services/mux/update/route.ts,POST
+/api/services/opencode-server/start,src/app/api/services/opencode-server/start/route.ts,POST
+/api/services/opencode-server/status,src/app/api/services/opencode-server/status/route.ts,GET
+/api/services/opencode-server/stop,src/app/api/services/opencode-server/stop/route.ts,POST
+/api/services/openwa/auto-restart-adopted,src/app/api/services/openwa/auto-restart-adopted/route.ts,POST
+/api/services/openwa/auto-start,src/app/api/services/openwa/auto-start/route.ts,POST
+/api/services/openwa/install,src/app/api/services/openwa/install/route.ts,POST
+/api/services/openwa/restart,src/app/api/services/openwa/restart/route.ts,POST
+/api/services/openwa/start,src/app/api/services/openwa/start/route.ts,POST
+/api/services/openwa/status,src/app/api/services/openwa/status/route.ts,GET
+/api/services/openwa/stop,src/app/api/services/openwa/stop/route.ts,POST
+/api/services/openwa/update,src/app/api/services/openwa/update/route.ts,POST
+/api/services/singbox/auto-restart-adopted,src/app/api/services/singbox/auto-restart-adopted/route.ts,POST
+/api/services/singbox/auto-start,src/app/api/services/singbox/auto-start/route.ts,POST
+/api/services/singbox/install,src/app/api/services/singbox/install/route.ts,POST
+/api/services/singbox/restart,src/app/api/services/singbox/restart/route.ts,POST
+/api/services/singbox/start,src/app/api/services/singbox/start/route.ts,POST
+/api/services/singbox/status,src/app/api/services/singbox/status/route.ts,GET
+/api/services/singbox/stop,src/app/api/services/singbox/stop/route.ts,POST
+/api/services/singbox/update,src/app/api/services/singbox/update/route.ts,POST
+/api/session-pools/[provider],src/app/api/session-pools/[provider]/route.ts,GET
+/api/session-pools,src/app/api/session-pools/route.ts,GET
+/api/sessions,src/app/api/sessions/route.ts,GET
+/api/settings/authz-inventory,src/app/api/settings/authz-inventory/route.ts,GET
+/api/settings/auto-disable-accounts,src/app/api/settings/auto-disable-accounts/route.ts,GET PUT
+/api/settings/background-degradation,src/app/api/settings/background-degradation/route.ts,GET POST PUT
+/api/settings/banked-reset-auto/history,src/app/api/settings/banked-reset-auto/history/route.ts,GET
+/api/settings/cache-config/embedding-options,src/app/api/settings/cache-config/embedding-options/route.ts,GET
+/api/settings/cache-config,src/app/api/settings/cache-config/route.ts,GET PUT
+/api/settings/cache-config/test-embedding,src/app/api/settings/cache-config/test-embedding/route.ts,POST
+/api/settings/cache-metrics,src/app/api/settings/cache-metrics/route.ts,DELETE GET
+/api/settings/cc-discovery-metrics,src/app/api/settings/cc-discovery-metrics/route.ts,GET
+/api/settings/checkin,src/app/api/settings/checkin/route.ts,GET PATCH
+/api/settings/cli-versions,src/app/api/settings/cli-versions/route.ts,GET PUT
+/api/settings/codex-wakeups,src/app/api/settings/codex-wakeups/route.ts,GET POST
+/api/settings/combo-defaults,src/app/api/settings/combo-defaults/route.ts,GET PATCH
+/api/settings/compression/mcp-accessibility,src/app/api/settings/compression/mcp-accessibility/route.ts,GET PUT
+/api/settings/compression,src/app/api/settings/compression/route.ts,GET PUT
+/api/settings/compression/rules,src/app/api/settings/compression/rules/route.ts,GET
+/api/settings/compression/run-telemetry,src/app/api/settings/compression/run-telemetry/route.ts,GET
+/api/settings/database/integrity-check,src/app/api/settings/database/integrity-check/route.ts,POST
+/api/settings/database/refresh-stats,src/app/api/settings/database/refresh-stats/route.ts,POST
+/api/settings/database,src/app/api/settings/database/route.ts,GET PATCH PUT
+/api/settings/database/vacuum,src/app/api/settings/database/vacuum/route.ts,GET POST
+/api/settings/export-json,src/app/api/settings/export-json/route.ts,GET
+/api/settings/favicon,src/app/api/settings/favicon/route.ts,GET
+/api/settings/feature-flags,src/app/api/settings/feature-flags/route.ts,DELETE GET PUT
+/api/settings/free-proxies/[id]/add-to-pool,src/app/api/settings/free-proxies/[id]/add-to-pool/route.ts,POST
+/api/settings/free-proxies/bulk-add-to-pool,src/app/api/settings/free-proxies/bulk-add-to-pool/route.ts,POST
+/api/settings/free-proxies,src/app/api/settings/free-proxies/route.ts,DELETE GET
+/api/settings/free-proxies/stats,src/app/api/settings/free-proxies/stats/route.ts,GET
+/api/settings/free-proxies/sync,src/app/api/settings/free-proxies/sync/route.ts,POST
+/api/settings/import-json,src/app/api/settings/import-json/route.ts,POST
+/api/settings/ip-filter,src/app/api/settings/ip-filter/route.ts,GET PUT
+/api/settings/lkgp-cache,src/app/api/settings/lkgp-cache/route.ts,DELETE
+/api/settings/local-corpus,src/app/api/settings/local-corpus/route.ts,DELETE GET POST
+/api/settings/memory,src/app/api/settings/memory/route.ts,GET PUT
+/api/settings/mitm,src/app/api/settings/mitm/route.ts,GET POST PUT
+/api/settings/model-aliases,src/app/api/settings/model-aliases/route.ts,DELETE GET POST PUT
+/api/settings/models-dev,src/app/api/settings/models-dev/route.ts,GET POST
+/api/settings/notion,src/app/api/settings/notion/route.ts,DELETE GET POST
+/api/settings/obsidian,src/app/api/settings/obsidian/route.ts,DELETE GET POST
+/api/settings/obsidian/webdav,src/app/api/settings/obsidian/webdav/route.ts,DELETE GET POST
+/api/settings/oneproxy/rotate,src/app/api/settings/oneproxy/rotate/route.ts,POST
+/api/settings/oneproxy,src/app/api/settings/oneproxy/route.ts,DELETE GET POST
+/api/settings/openrouter-routing,src/app/api/settings/openrouter-routing/route.ts,GET PUT
+/api/settings/payload-rules,src/app/api/settings/payload-rules/route.ts,GET PUT
+/api/settings/pii,src/app/api/settings/pii/route.ts,GET PUT
+/api/settings/pii/test,src/app/api/settings/pii/test/route.ts,POST
+/api/settings/proxies/[id]/repair-relay,src/app/api/settings/proxies/[id]/repair-relay/route.ts,POST
+/api/settings/proxies/assignments,src/app/api/settings/proxies/assignments/route.ts,GET PUT
+/api/settings/proxies/auto-test,src/app/api/settings/proxies/auto-test/route.ts,POST
+/api/settings/proxies/batch-activate,src/app/api/settings/proxies/batch-activate/route.ts,POST
+/api/settings/proxies/batch-delete,src/app/api/settings/proxies/batch-delete/route.ts,POST
+/api/settings/proxies/bulk-assign,src/app/api/settings/proxies/bulk-assign/route.ts,PUT
+/api/settings/proxies/bulk-import,src/app/api/settings/proxies/bulk-import/route.ts,POST
+/api/settings/proxies/egress,src/app/api/settings/proxies/egress/route.ts,GET POST
+/api/settings/proxies/health,src/app/api/settings/proxies/health/route.ts,GET
+/api/settings/proxies/migrate,src/app/api/settings/proxies/migrate/route.ts,POST
+/api/settings/proxies/operator-egress,src/app/api/settings/proxies/operator-egress/route.ts,POST
+/api/settings/proxies/pool/egress-observation,src/app/api/settings/proxies/pool/egress-observation/route.ts,GET
+/api/settings/proxies/pool/member-egress,src/app/api/settings/proxies/pool/member-egress/route.ts,GET
+/api/settings/proxies/pool,src/app/api/settings/proxies/pool/route.ts,DELETE GET PATCH PUT
+/api/settings/proxies/pool/uniform-egress,src/app/api/settings/proxies/pool/uniform-egress/route.ts,GET
+/api/settings/proxies,src/app/api/settings/proxies/route.ts,DELETE GET PATCH POST
+/api/settings/proxies/traffic,src/app/api/settings/proxies/traffic/route.ts,GET
+/api/settings/proxy/cloudflare-deploy,src/app/api/settings/proxy/cloudflare-deploy/route.ts,POST
+/api/settings/proxy/deno-deploy,src/app/api/settings/proxy/deno-deploy/route.ts,POST
+/api/settings/proxy,src/app/api/settings/proxy/route.ts,DELETE GET PUT
+/api/settings/proxy/test,src/app/api/settings/proxy/test/route.ts,POST
+/api/settings/proxy/vercel-deploy,src/app/api/settings/proxy/vercel-deploy/route.ts,POST
+/api/settings/purge-call-logs,src/app/api/settings/purge-call-logs/route.ts,POST
+/api/settings/purge-detailed-logs,src/app/api/settings/purge-detailed-logs/route.ts,POST
+/api/settings/purge-logs,src/app/api/settings/purge-logs/route.ts,POST
+/api/settings/purge-quota-snapshots,src/app/api/settings/purge-quota-snapshots/route.ts,POST
+/api/settings/purge-request-history,src/app/api/settings/purge-request-history/route.ts,POST
+/api/settings/purge-usage-history,src/app/api/settings/purge-usage-history/route.ts,POST
+/api/settings/qdrant/cleanup,src/app/api/settings/qdrant/cleanup/route.ts,POST
+/api/settings/qdrant/embedding-models,src/app/api/settings/qdrant/embedding-models/route.ts,GET
+/api/settings/qdrant/health,src/app/api/settings/qdrant/health/route.ts,GET
+/api/settings/qdrant,src/app/api/settings/qdrant/route.ts,GET PUT
+/api/settings/qdrant/search,src/app/api/settings/qdrant/search/route.ts,POST
+/api/settings/quota-store,src/app/api/settings/quota-store/route.ts,GET PUT
+/api/settings/quota/state,src/app/api/settings/quota/state/route.ts,GET OPTIONS POST
+/api/settings/reasoning-routing-rules/[id],src/app/api/settings/reasoning-routing-rules/[id]/route.ts,DELETE GET PATCH
+/api/settings/reasoning-routing-rules,src/app/api/settings/reasoning-routing-rules/route.ts,GET POST
+/api/settings/reasoning-routing-rules/simulate,src/app/api/settings/reasoning-routing-rules/simulate/route.ts,POST
+/api/settings/require-login,src/app/api/settings/require-login/route.ts,GET POST
+/api/settings,src/app/api/settings/route.ts,GET PATCH PUT
+/api/settings/system-prompt,src/app/api/settings/system-prompt/route.ts,GET PUT
+/api/settings/task-routing,src/app/api/settings/task-routing/route.ts,GET POST PUT
+/api/settings/thinking-budget,src/app/api/settings/thinking-budget/route.ts,GET PUT
+/api/settings/tier-config,src/app/api/settings/tier-config/route.ts,GET PUT
+/api/settings/transfer/catalog,src/app/api/settings/transfer/catalog/route.ts,GET
+/api/settings/transfer/export,src/app/api/settings/transfer/export/route.ts,POST
+/api/settings/transfer/import,src/app/api/settings/transfer/import/route.ts,POST
+/api/settings/transfer/preview,src/app/api/settings/transfer/preview/route.ts,POST
+/api/shutdown,src/app/api/shutdown/route.ts,POST
+/api/skills/[id],src/app/api/skills/[id]/route.ts,DELETE PUT
+/api/skills/collect/chaos,src/app/api/skills/collect/chaos/route.ts,POST
+/api/skills/collect/detect,src/app/api/skills/collect/detect/route.ts,GET
+/api/skills/collect/install,src/app/api/skills/collect/install/route.ts,POST
+/api/skills/executions,src/app/api/skills/executions/route.ts,GET POST
+/api/skills/install,src/app/api/skills/install/route.ts,POST
+/api/skills/marketplace/install,src/app/api/skills/marketplace/install/route.ts,POST
+/api/skills/marketplace,src/app/api/skills/marketplace/route.ts,GET
+/api/skills,src/app/api/skills/route.ts,GET
+/api/skills/skillssh/install,src/app/api/skills/skillssh/install/route.ts,POST
+/api/skills/skillssh,src/app/api/skills/skillssh/route.ts,GET
+/api/storage/health,src/app/api/storage/health/route.ts,GET
+/api/sync/bundle,src/app/api/sync/bundle/route.ts,GET
+/api/sync/cloud,src/app/api/sync/cloud/route.ts,GET POST
+/api/sync/initialize,src/app/api/sync/initialize/route.ts,GET POST
+/api/sync/tokens/[id],src/app/api/sync/tokens/[id]/route.ts,DELETE
+/api/sync/tokens,src/app/api/sync/tokens/route.ts,GET POST
+/api/synced-available-models,src/app/api/synced-available-models/route.ts,GET
+/api/system/env/repair,src/app/api/system/env/repair/route.ts,GET POST
+/api/system/metrics,src/app/api/system/metrics/route.ts,GET
+/api/system/version,src/app/api/system/version/route.ts,GET POST
+/api/tags,src/app/api/tags/route.ts,GET OPTIONS
+/api/teams/[id]/members,src/app/api/teams/[id]/members/route.ts,DELETE GET PUT
+/api/teams/[id],src/app/api/teams/[id]/route.ts,DELETE GET PATCH
+/api/teams/[id]/usage,src/app/api/teams/[id]/usage/route.ts,GET
+/api/teams,src/app/api/teams/route.ts,GET POST
+/api/telegram/update,src/app/api/telegram/update/route.ts,POST
+/api/telemetry/summary,src/app/api/telemetry/summary/route.ts,GET
+/api/token-health,src/app/api/token-health/route.ts,GET POST
+/api/tools/agent-bridge/agents/[id]/detect,src/app/api/tools/agent-bridge/agents/[id]/detect/route.ts,GET
+/api/tools/agent-bridge/agents/[id]/detected-models,src/app/api/tools/agent-bridge/agents/[id]/detected-models/route.ts,GET
+/api/tools/agent-bridge/agents/[id]/dns,src/app/api/tools/agent-bridge/agents/[id]/dns/route.ts,POST
+/api/tools/agent-bridge/agents/[id]/mappings,src/app/api/tools/agent-bridge/agents/[id]/mappings/route.ts,GET PUT
+/api/tools/agent-bridge/agents/[id]/reset,src/app/api/tools/agent-bridge/agents/[id]/reset/route.ts,POST
+/api/tools/agent-bridge/agents/[id],src/app/api/tools/agent-bridge/agents/[id]/route.ts,GET PATCH
+/api/tools/agent-bridge/agents,src/app/api/tools/agent-bridge/agents/route.ts,GET
+/api/tools/agent-bridge/bypass,src/app/api/tools/agent-bridge/bypass/route.ts,DELETE GET POST
+/api/tools/agent-bridge/cert/download,src/app/api/tools/agent-bridge/cert/download/route.ts,GET
+/api/tools/agent-bridge/cert/regenerate,src/app/api/tools/agent-bridge/cert/regenerate/route.ts,POST
+/api/tools/agent-bridge/cert,src/app/api/tools/agent-bridge/cert/route.ts,DELETE GET POST
+/api/tools/agent-bridge/config,src/app/api/tools/agent-bridge/config/route.ts,GET POST
+/api/tools/agent-bridge/diagnose,src/app/api/tools/agent-bridge/diagnose/route.ts,GET
+/api/tools/agent-bridge/repair,src/app/api/tools/agent-bridge/repair/route.ts,POST
+/api/tools/agent-bridge/server,src/app/api/tools/agent-bridge/server/route.ts,POST
+/api/tools/agent-bridge/state,src/app/api/tools/agent-bridge/state/route.ts,GET
+/api/tools/agent-bridge/tproxy,src/app/api/tools/agent-bridge/tproxy/route.ts,DELETE GET POST
+/api/tools/agent-bridge/upstream-ca,src/app/api/tools/agent-bridge/upstream-ca/route.ts,GET POST
+/api/tools/agent-bridge/upstream-ca/test,src/app/api/tools/agent-bridge/upstream-ca/test/route.ts,POST
+/api/tools/traffic-inspector/capture-modes/http-proxy,src/app/api/tools/traffic-inspector/capture-modes/http-proxy/route.ts,POST
+/api/tools/traffic-inspector/capture-modes,src/app/api/tools/traffic-inspector/capture-modes/route.ts,GET
+/api/tools/traffic-inspector/capture-modes/system-proxy,src/app/api/tools/traffic-inspector/capture-modes/system-proxy/route.ts,POST
+/api/tools/traffic-inspector/export.har,src/app/api/tools/traffic-inspector/export.har/route.ts,GET
+/api/tools/traffic-inspector/hosts/[host],src/app/api/tools/traffic-inspector/hosts/[host]/route.ts,DELETE PATCH
+/api/tools/traffic-inspector/hosts,src/app/api/tools/traffic-inspector/hosts/route.ts,GET POST
+/api/tools/traffic-inspector/internal/ingest,src/app/api/tools/traffic-inspector/internal/ingest/route.ts,POST
+/api/tools/traffic-inspector/requests/[id]/annotation,src/app/api/tools/traffic-inspector/requests/[id]/annotation/route.ts,PUT
+/api/tools/traffic-inspector/requests/[id]/replay,src/app/api/tools/traffic-inspector/requests/[id]/replay/route.ts,POST
+/api/tools/traffic-inspector/requests/[id],src/app/api/tools/traffic-inspector/requests/[id]/route.ts,GET
+/api/tools/traffic-inspector/requests,src/app/api/tools/traffic-inspector/requests/route.ts,DELETE GET
+/api/tools/traffic-inspector/sessions/[id]/export.har,src/app/api/tools/traffic-inspector/sessions/[id]/export.har/route.ts,GET
+/api/tools/traffic-inspector/sessions/[id]/requests,src/app/api/tools/traffic-inspector/sessions/[id]/requests/route.ts,POST
+/api/tools/traffic-inspector/sessions/[id],src/app/api/tools/traffic-inspector/sessions/[id]/route.ts,DELETE GET PATCH
+/api/tools/traffic-inspector/sessions,src/app/api/tools/traffic-inspector/sessions/route.ts,GET POST
+/api/tools/traffic-inspector/ws,src/app/api/tools/traffic-inspector/ws/route.ts,GET
+/api/translator/detect,src/app/api/translator/detect/route.ts,POST
+/api/translator/history,src/app/api/translator/history/route.ts,GET
+/api/translator/send,src/app/api/translator/send/route.ts,POST
+/api/translator/transform-stream,src/app/api/translator/transform-stream/route.ts,POST
+/api/translator/translate,src/app/api/translator/translate/route.ts,POST
+/api/tunnels/cloudflared,src/app/api/tunnels/cloudflared/route.ts,GET POST
+/api/tunnels/ngrok,src/app/api/tunnels/ngrok/route.ts,GET POST
+/api/tunnels/tailscale/check,src/app/api/tunnels/tailscale/check/route.ts,GET
+/api/tunnels/tailscale/disable,src/app/api/tunnels/tailscale/disable/route.ts,POST
+/api/tunnels/tailscale/enable,src/app/api/tunnels/tailscale/enable/route.ts,POST
+/api/tunnels/tailscale/install,src/app/api/tunnels/tailscale/install/route.ts,POST
+/api/tunnels/tailscale/login,src/app/api/tunnels/tailscale/login/route.ts,POST
+/api/tunnels/tailscale,src/app/api/tunnels/tailscale/route.ts,GET
+/api/tunnels/tailscale/start-daemon,src/app/api/tunnels/tailscale/start-daemon/route.ts,POST
+/api/upstream-proxy/[providerId],src/app/api/upstream-proxy/[providerId]/route.ts,DELETE GET PUT
+/api/usage/[connectionId],src/app/api/usage/[connectionId]/route.ts,GET
+/api/usage/analytics,src/app/api/usage/analytics/route.ts,GET
+/api/usage/availability,src/app/api/usage/availability/route.ts,GET
+/api/usage/budget/bulk,src/app/api/usage/budget/bulk/route.ts,GET
+/api/usage/budget,src/app/api/usage/budget/route.ts,GET POST
+/api/usage/by-run,src/app/api/usage/by-run/route.ts,GET
+/api/usage/cache-health,src/app/api/usage/cache-health/route.ts,GET
+/api/usage/call-logs/[id],src/app/api/usage/call-logs/[id]/route.ts,GET
+/api/usage/call-logs/filters,src/app/api/usage/call-logs/filters/route.ts,GET
+/api/usage/call-logs,src/app/api/usage/call-logs/route.ts,GET
+/api/usage/codex-reset-credit,src/app/api/usage/codex-reset-credit/route.ts,GET POST
+/api/usage/combo-forecast,src/app/api/usage/combo-forecast/route.ts,GET
+/api/usage/combo-health-autopilot,src/app/api/usage/combo-health-autopilot/route.ts,GET
+/api/usage/combo-health-dashboard,src/app/api/usage/combo-health-dashboard/route.ts,GET
+/api/usage/combo-health,src/app/api/usage/combo-health/route.ts,GET
+/api/usage/combo-scoring-inspector,src/app/api/usage/combo-scoring-inspector/route.ts,GET
+/api/usage/combo-trace/[id],src/app/api/usage/combo-trace/[id]/route.ts,GET
+/api/usage/glm-reset-card,src/app/api/usage/glm-reset-card/route.ts,GET POST
+/api/usage/history,src/app/api/usage/history/route.ts,GET
+/api/usage/key-quota,src/app/api/usage/key-quota/route.ts,DELETE GET POST
+/api/usage/local-summary,src/app/api/usage/local-summary/route.ts,GET
+/api/usage/logs,src/app/api/usage/logs/route.ts,GET
+/api/usage/model-latency-stats,src/app/api/usage/model-latency-stats/route.ts,GET
+/api/usage/om-usage,src/app/api/usage/om-usage/route.ts,GET OPTIONS
+/api/usage/provider-limits,src/app/api/usage/provider-limits/route.ts,GET POST
+/api/usage/provider-window-costs,src/app/api/usage/provider-window-costs/route.ts,GET
+/api/usage/proxy-logs,src/app/api/usage/proxy-logs/route.ts,DELETE GET
+/api/usage/quota,src/app/api/usage/quota/route.ts,GET
+/api/usage/reprice,src/app/api/usage/reprice/route.ts,GET POST
+/api/usage/request-logs,src/app/api/usage/request-logs/route.ts,GET
+/api/usage/requests-by-provider-date,src/app/api/usage/requests-by-provider-date/route.ts,GET
+/api/usage/route-explain/[id],src/app/api/usage/route-explain/[id]/route.ts,GET
+/api/usage/token-limits,src/app/api/usage/token-limits/route.ts,DELETE GET POST
+/api/usage/utilization,src/app/api/usage/utilization/route.ts,GET
+/api/v0/management/api-call,src/app/api/v0/management/api-call/route.ts,POST
+/api/v0/management/auth-files,src/app/api/v0/management/auth-files/route.ts,GET
+/api/v0/management/reset-quota,src/app/api/v0/management/reset-quota/route.ts,POST
+/api/v1/[...omnirouteCatchAll],src/app/api/v1/[...omnirouteCatchAll]/route.ts,DELETE GET HEAD OPTIONS PATCH POST PUT
+/api/v1/accounts/[id]/limits,src/app/api/v1/accounts/[id]/limits/route.ts,GET PUT
+/api/v1/agents/credentials,src/app/api/v1/agents/credentials/route.ts,GET OPTIONS POST
+/api/v1/agents/health,src/app/api/v1/agents/health/route.ts,GET OPTIONS
+/api/v1/agents/tasks/[id],src/app/api/v1/agents/tasks/[id]/route.ts,DELETE GET OPTIONS POST
+/api/v1/agents/tasks,src/app/api/v1/agents/tasks/route.ts,DELETE GET OPTIONS POST
+/api/v1/alpha/search,src/app/api/v1/alpha/search/route.ts,OPTIONS POST
+/api/v1/antigravity,src/app/api/v1/antigravity/route.ts,OPTIONS POST
+/api/v1/api/chat,src/app/api/v1/api/chat/route.ts,OPTIONS POST
+/api/v1/audio/speech,src/app/api/v1/audio/speech/route.ts,OPTIONS POST
+/api/v1/audio/transcriptions,src/app/api/v1/audio/transcriptions/route.ts,OPTIONS POST
+/api/v1/audio/translations,src/app/api/v1/audio/translations/route.ts,OPTIONS POST
+/api/v1/auto-combo/[channel]/candidates,src/app/api/v1/auto-combo/[channel]/candidates/route.ts,GET OPTIONS
+/api/v1/batches/[id]/cancel,src/app/api/v1/batches/[id]/cancel/route.ts,OPTIONS POST
+/api/v1/batches/[id],src/app/api/v1/batches/[id]/route.ts,DELETE GET OPTIONS
+/api/v1/batches/delete-completed,src/app/api/v1/batches/delete-completed/route.ts,DELETE OPTIONS
+/api/v1/batches,src/app/api/v1/batches/route.ts,GET OPTIONS POST
+/api/v1/chat/completions,src/app/api/v1/chat/completions/route.ts,OPTIONS POST
+/api/v1/classify,src/app/api/v1/classify/route.ts,OPTIONS POST
+/api/v1/combos,src/app/api/v1/combos/route.ts,GET OPTIONS
+/api/v1/completions,src/app/api/v1/completions/route.ts,OPTIONS POST
+/api/v1/decisions,src/app/api/v1/decisions/route.ts,OPTIONS POST
+/api/v1/embeddings,src/app/api/v1/embeddings/route.ts,GET OPTIONS POST
+/api/v1/explain/routing,src/app/api/v1/explain/routing/route.ts,GET OPTIONS
+/api/v1/fal/jobs/[id],src/app/api/v1/fal/jobs/[id]/route.ts,DELETE GET OPTIONS POST
+/api/v1/fal/models,src/app/api/v1/fal/models/route.ts,GET OPTIONS
+/api/v1/fal/run,src/app/api/v1/fal/run/route.ts,OPTIONS POST
+/api/v1/files/[id]/content,src/app/api/v1/files/[id]/content/route.ts,GET OPTIONS
+/api/v1/files/[id],src/app/api/v1/files/[id]/route.ts,DELETE GET OPTIONS
+/api/v1/files,src/app/api/v1/files/route.ts,GET OPTIONS POST
+/api/v1/images/edits,src/app/api/v1/images/edits/route.ts,OPTIONS POST
+/api/v1/images/generations,src/app/api/v1/images/generations/route.ts,GET OPTIONS POST
+/api/v1/images/upscale,src/app/api/v1/images/upscale/route.ts,GET OPTIONS POST
+/api/v1/issues/report,src/app/api/v1/issues/report/route.ts,POST
+/api/v1/management/proxies/assignments,src/app/api/v1/management/proxies/assignments/route.ts,GET PUT
+/api/v1/management/proxies/bulk-assign,src/app/api/v1/management/proxies/bulk-assign/route.ts,PUT
+/api/v1/management/proxies/health,src/app/api/v1/management/proxies/health/route.ts,GET
+/api/v1/management/proxies,src/app/api/v1/management/proxies/route.ts,DELETE GET PATCH POST
+/api/v1/management/proxy-subscriptions/[id]/nodes,src/app/api/v1/management/proxy-subscriptions/[id]/nodes/route.ts,GET
+/api/v1/management/proxy-subscriptions/[id]/refresh,src/app/api/v1/management/proxy-subscriptions/[id]/refresh/route.ts,POST
+/api/v1/management/proxy-subscriptions/[id],src/app/api/v1/management/proxy-subscriptions/[id]/route.ts,DELETE GET PATCH
+/api/v1/management/proxy-subscriptions,src/app/api/v1/management/proxy-subscriptions/route.ts,GET POST
+/api/v1/me/quota/[provider],src/app/api/v1/me/quota/[provider]/route.ts,GET PATCH
+/api/v1/me/sessions/[id]/messages,src/app/api/v1/me/sessions/[id]/messages/route.ts,GET
+/api/v1/me/sessions/[id],src/app/api/v1/me/sessions/[id]/route.ts,GET
+/api/v1/me/sessions,src/app/api/v1/me/sessions/route.ts,GET
+/api/v1/me/status,src/app/api/v1/me/status/route.ts,GET
+/api/v1/me/usage,src/app/api/v1/me/usage/route.ts,GET
+/api/v1/media/[id],src/app/api/v1/media/[id]/route.ts,GET OPTIONS
+/api/v1/messages/count_tokens,src/app/api/v1/messages/count_tokens/route.ts,OPTIONS POST
+/api/v1/messages,src/app/api/v1/messages/route.ts,OPTIONS POST
+/api/v1/models/[...model],src/app/api/v1/models/[...model]/route.ts,GET HEAD OPTIONS
+/api/v1/models/health,src/app/api/v1/models/health/route.ts,GET HEAD OPTIONS
+/api/v1/models/query,src/app/api/v1/models/query/route.ts,GET HEAD OPTIONS POST
+/api/v1/models,src/app/api/v1/models/route.ts,GET HEAD OPTIONS
+/api/v1/moderations,src/app/api/v1/moderations/route.ts,OPTIONS POST
+/api/v1/multimodal-embeddings,src/app/api/v1/multimodal-embeddings/route.ts,GET OPTIONS POST
+/api/v1/muse-code/models,src/app/api/v1/muse-code/models/route.ts,GET OPTIONS
+/api/v1/music/detailed,src/app/api/v1/music/detailed/route.ts,OPTIONS POST
+/api/v1/music/detailed/stream,src/app/api/v1/music/detailed/stream/route.ts,OPTIONS POST
+/api/v1/music/generations,src/app/api/v1/music/generations/route.ts,GET OPTIONS POST
+/api/v1/music/plan,src/app/api/v1/music/plan/route.ts,OPTIONS POST
+/api/v1/music,src/app/api/v1/music/route.ts,OPTIONS POST
+/api/v1/music/stream,src/app/api/v1/music/stream/route.ts,OPTIONS POST
+/api/v1/ocr,src/app/api/v1/ocr/route.ts,OPTIONS POST
+/api/v1/provider-plugin-manifest,src/app/api/v1/provider-plugin-manifest/route.ts,GET OPTIONS
+/api/v1/providers/[provider]/chat/completions,src/app/api/v1/providers/[provider]/chat/completions/route.ts,OPTIONS POST
+/api/v1/providers/[provider]/embeddings,src/app/api/v1/providers/[provider]/embeddings/route.ts,OPTIONS POST
+/api/v1/providers/[provider]/images/generations,src/app/api/v1/providers/[provider]/images/generations/route.ts,OPTIONS POST
+/api/v1/providers/[provider]/limits,src/app/api/v1/providers/[provider]/limits/route.ts,GET PUT
+/api/v1/providers/[provider]/models,src/app/api/v1/providers/[provider]/models/route.ts,GET OPTIONS
+/api/v1/providers/[provider]/voices/[voiceId],src/app/api/v1/providers/[provider]/voices/[voiceId]/route.ts,DELETE GET OPTIONS PATCH
+/api/v1/providers/[provider]/voices,src/app/api/v1/providers/[provider]/voices/route.ts,GET OPTIONS POST
+/api/v1/providers/suggested-models,src/app/api/v1/providers/suggested-models/route.ts,GET OPTIONS
+/api/v1/quota-recoveries/[id],src/app/api/v1/quota-recoveries/[id]/route.ts,DELETE GET OPTIONS
+/api/v1/quotas/check,src/app/api/v1/quotas/check/route.ts,GET
+/api/v1/registered-keys/[id]/revoke,src/app/api/v1/registered-keys/[id]/revoke/route.ts,POST
+/api/v1/registered-keys/[id],src/app/api/v1/registered-keys/[id]/route.ts,DELETE GET
+/api/v1/registered-keys,src/app/api/v1/registered-keys/route.ts,GET POST
+/api/v1/relay/chat/completions/bifrost,src/app/api/v1/relay/chat/completions/bifrost/route.ts,OPTIONS POST
+/api/v1/relay/chat/completions,src/app/api/v1/relay/chat/completions/route.ts,OPTIONS POST
+/api/v1/rerank,src/app/api/v1/rerank/route.ts,OPTIONS POST
+/api/v1/responses/[...path],src/app/api/v1/responses/[...path]/route.ts,OPTIONS POST
+/api/v1/responses/input_tokens,src/app/api/v1/responses/input_tokens/route.ts,OPTIONS POST
+/api/v1/responses,src/app/api/v1/responses/route.ts,OPTIONS POST
+/api/v1,src/app/api/v1/route.ts,GET OPTIONS
+/api/v1/search/analytics,src/app/api/v1/search/analytics/route.ts,GET
+/api/v1/search,src/app/api/v1/search/route.ts,GET OPTIONS POST
+/api/v1/segment,src/app/api/v1/segment/route.ts,OPTIONS POST
+/api/v1/session-leases,src/app/api/v1/session-leases/route.ts,OPTIONS POST
+/api/v1/sound-generation,src/app/api/v1/sound-generation/route.ts,OPTIONS POST
+/api/v1/speech-to-text,src/app/api/v1/speech-to-text/route.ts,OPTIONS POST
+/api/v1/systemone/models,src/app/api/v1/systemone/models/route.ts,GET OPTIONS
+/api/v1/systemone,src/app/api/v1/systemone/route.ts,GET OPTIONS POST
+/api/v1/text-to-speech/[voiceId],src/app/api/v1/text-to-speech/[voiceId]/route.ts,OPTIONS POST
+/api/v1/video-bridge/drilldown,src/app/api/v1/video-bridge/drilldown/route.ts,DELETE GET OPTIONS
+/api/v1/videos/generations,src/app/api/v1/videos/generations/route.ts,GET OPTIONS POST
+/api/v1/voices,src/app/api/v1/voices/route.ts,GET OPTIONS
+/api/v1/vscode/[token]/api/chat,src/app/api/v1/vscode/[token]/api/chat/route.ts,OPTIONS POST
+/api/v1/vscode/[token]/api/show,src/app/api/v1/vscode/[token]/api/show/route.ts,OPTIONS POST
+/api/v1/vscode/[token]/api/tags,src/app/api/v1/vscode/[token]/api/tags/route.ts,GET OPTIONS
+/api/v1/vscode/[token]/api/version,src/app/api/v1/vscode/[token]/api/version/route.ts,GET OPTIONS
+/api/v1/vscode/[token]/chat/completions,src/app/api/v1/vscode/[token]/chat/completions/route.ts,OPTIONS POST
+/api/v1/vscode/[token]/combos,src/app/api/v1/vscode/[token]/combos/route.ts,GET OPTIONS
+/api/v1/vscode/[token]/models,src/app/api/v1/vscode/[token]/models/route.ts,GET OPTIONS
+/api/v1/vscode/[token]/responses,src/app/api/v1/vscode/[token]/responses/route.ts,OPTIONS POST
+/api/v1/vscode/[token],src/app/api/v1/vscode/[token]/route.ts,GET OPTIONS
+/api/v1/vscode/[token]/v1/chat/completions,src/app/api/v1/vscode/[token]/v1/chat/completions/route.ts,OPTIONS POST
+/api/v1/vscode/[token]/v1/models,src/app/api/v1/vscode/[token]/v1/models/route.ts,GET OPTIONS
+/api/v1/vscode/combos/[token]/[[...slug]],src/app/api/v1/vscode/combos/[token]/[[...slug]]/route.ts,GET OPTIONS POST
+/api/v1/vscode/raw/[token]/api/chat,src/app/api/v1/vscode/raw/[token]/api/chat/route.ts,OPTIONS POST
+/api/v1/vscode/raw/[token]/api/show,src/app/api/v1/vscode/raw/[token]/api/show/route.ts,OPTIONS POST
+/api/v1/vscode/raw/[token]/api/tags,src/app/api/v1/vscode/raw/[token]/api/tags/route.ts,GET OPTIONS
+/api/v1/vscode/raw/[token]/api/version,src/app/api/v1/vscode/raw/[token]/api/version/route.ts,GET OPTIONS
+/api/v1/vscode/raw/[token]/chat/completions,src/app/api/v1/vscode/raw/[token]/chat/completions/route.ts,OPTIONS POST
+/api/v1/vscode/raw/[token]/combos,src/app/api/v1/vscode/raw/[token]/combos/route.ts,GET OPTIONS
+/api/v1/vscode/raw/[token]/models,src/app/api/v1/vscode/raw/[token]/models/route.ts,GET OPTIONS
+/api/v1/vscode/raw/[token]/responses,src/app/api/v1/vscode/raw/[token]/responses/route.ts,OPTIONS POST
+/api/v1/vscode/raw/[token],src/app/api/v1/vscode/raw/[token]/route.ts,GET OPTIONS
+/api/v1/vscode/raw/[token]/v1/chat/completions,src/app/api/v1/vscode/raw/[token]/v1/chat/completions/route.ts,OPTIONS POST
+/api/v1/vscode/raw/[token]/v1/models,src/app/api/v1/vscode/raw/[token]/v1/models/route.ts,GET OPTIONS
+/api/v1/web/fetch,src/app/api/v1/web/fetch/route.ts,OPTIONS POST
+/api/v1/web/map,src/app/api/v1/web/map/route.ts,OPTIONS POST
+/api/v1/ws,src/app/api/v1/ws/route.ts,GET OPTIONS
+/api/v1beta/models/[...path],src/app/api/v1beta/models/[...path]/route.ts,OPTIONS POST
+/api/v1beta/models,src/app/api/v1beta/models/route.ts,GET OPTIONS
+/api/version-manager/check-update,src/app/api/version-manager/check-update/route.ts,GET
+/api/version-manager/install,src/app/api/version-manager/install/route.ts,POST
+/api/version-manager/restart,src/app/api/version-manager/restart/route.ts,POST
+/api/version-manager/start,src/app/api/version-manager/start/route.ts,POST
+/api/version-manager/status,src/app/api/version-manager/status/route.ts,GET
+/api/version-manager/stop,src/app/api/version-manager/stop/route.ts,POST
+/api/vnc-session/[...params],src/app/api/vnc-session/[...params]/route.ts,DELETE GET POST
+/api/vnc-session,src/app/api/vnc-session/route.ts,GET
+/api/webhooks/[id]/deliveries,src/app/api/webhooks/[id]/deliveries/route.ts,GET
+/api/webhooks/[id],src/app/api/webhooks/[id]/route.ts,DELETE GET PUT
+/api/webhooks/[id]/test,src/app/api/webhooks/[id]/test/route.ts,POST
+/api/webhooks,src/app/api/webhooks/route.ts,GET POST
+/api/webhooks/validate-url,src/app/api/webhooks/validate-url/route.ts,POST
+/authorize,src/app/authorize/route.ts,GET
+/docs/api/search,src/app/docs/api/search/route.ts,GET
+/embed/quota,src/app/embed/quota/route.ts,GET
+/healthz,src/app/healthz/route.ts,GET HEAD
+/livez,src/app/livez/route.ts,GET HEAD
+/metrics,src/app/metrics/route.ts,GET
+/readyz,src/app/readyz/route.ts,GET HEAD

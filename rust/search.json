@@ -1,0 +1,91 @@
+{
+  "serper-search": {
+    "id": "serper-search",
+    "name": "Serper Search",
+    "baseUrl": "https://google.serper.dev",
+    "method": "POST",
+    "authType": "apikey",
+    "authHeader": "x-api-key",
+    "costPerQuery": 0.001,
+    "freeMonthlyQuota": 2500,
+    "searchTypes": [
+      "web",
+      "news"
+    ],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 100,
+    "timeoutMs": 10000,
+    "cacheTTLMs": 300000
+  },
+  "brave-search": {
+    "id": "brave-search",
+    "name": "Brave Search",
+    "baseUrl": "https://api.search.brave.com/res/v1",
+    "method": "GET",
+    "authType": "apikey",
+    "authHeader": "x-subscription-token",
+    "costPerQuery": 0.005,
+    "freeMonthlyQuota": 1000,
+    "searchTypes": [
+      "web",
+      "news"
+    ],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 20,
+    "timeoutMs": 10000,
+    "cacheTTLMs": 300000
+  },
+  "perplexity-search": {
+    "id": "perplexity-search",
+    "name": "Perplexity Search",
+    "baseUrl": "https://api.perplexity.ai/search",
+    "method": "POST",
+    "authType": "apikey",
+    "authHeader": "bearer",
+    "costPerQuery": 0.005,
+    "freeMonthlyQuota": 0,
+    "searchTypes": [
+      "web"
+    ],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 20,
+    "timeoutMs": 10000,
+    "cacheTTLMs": 300000
+  },
+  "exa-search": {
+    "id": "exa-search",
+    "name": "Exa Search",
+    "baseUrl": "https://api.exa.ai/search",
+    "method": "POST",
+    "authType": "apikey",
+    "authHeader": "x-api-key",
+    "costPerQuery": 0.007,
+    "freeMonthlyQuota": 1000,
+    "searchTypes": [
+      "web",
+      "news"
+    ],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 100,
+    "timeoutMs": 10000,
+    "cacheTTLMs": 300000
+  },
+  "tavily-search": {
+    "id": "tavily-search",
+    "name": "Tavily Search",
+    "baseUrl": "https://api.tavily.com/search",
+    "method": "POST",
+    "authType": "apikey",
+    "authHeader": "bearer",
+    "costPerQuery": 0.008,
+    "freeMonthlyQuota": 1000,
+    "searchTypes": [
+      "web",
+      "news"
+    ],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 20,
+    "timeoutMs": 10000,
+    "cacheTTLMs": 300000
+  }
+}

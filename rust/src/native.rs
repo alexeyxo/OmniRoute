@@ -1,0 +1,590 @@
+use super::*;
+use axum::http::{Method, header};
+use rusqlite::{Connection, params};
+use std::collections::BTreeMap;
+type Map = BTreeMap<String, Value>;
+pub fn routes() -> Router<App> {
+    let mut app = Router::new()
+        .route("/api/shutdown", post(lifecycle))
+        .route(
+            "/api/system/version",
+            get(update::handle).post(update::handle),
+        )
+        .route("/api/restart", post(lifecycle))
+        .merge(cli::routes())
+        .route(
+            "/api/sync/cloud",
+            get(cloud_sync::handle).post(cloud_sync::handle),
+        )
+        .merge(versions::routes())
+        .merge(bridge::routes())
+        .merge(billing::routes())
+        .merge(price_sync::routes())
+        .merge(reports::routes())
+        .merge(providers::routes())
+        .merge(preferences::routes())
+        .merge(tasks::routes())
+        .merge(agents::routes())
+        .merge(backup::routes())
+        .merge(workbench::routes())
+        .merge(compat::routes())
+        .merge(registered::routes())
+        .merge(operations::routes())
+        .merge(egress::routes())
+        .merge(search::routes())
+        .merge(tools::routes())
+        .merge(resilience::routes())
+        .merge(oauth::routes())
+        .merge(catalog::routes())
+        .route("/api/keys", get(keys::manage).post(keys::manage))
+        .route(
+            "/api/keys/{id}",
+            get(keys::manage).patch(keys::manage).delete(keys::manage),
+        )
+        .route("/api/keys/{id}/reveal", get(keys::manage))
+        .route("/api/settings", get(settings).patch(settings))
+        .route(
+            "/api/settings/ip-filter",
+            get(ip_filter::read).put(ip_filter::update),
+        )
+        .route("/api/settings/favicon", get(favicon::get_icon))
+        .route("/api/settings/require-login", get(settings).post(settings))
+        .route("/api/models", get(catalog).put(update_alias))
+        .route("/api/models/catalog", get(catalog::grouped));
+    for path in [
+        "/api/monitoring/health",
+        "/api/storage/health",
+        "/api/init",
+        "/api/provider-metrics",
+        "/api/audit",
+    ] {
+        app = app.route(path, get(info));
+    }
+    app
+}
+fn has_password(s: &Map) -> bool {
+    s.get("password")
+        .and_then(Value::as_str)
+        .is_some_and(|v| !v.is_empty())
+        || env::var("INITIAL_PASSWORD").is_ok_and(|v| !v.is_empty())
+}
+fn initial(s: &Map) -> bool {
+    !has_password(s) && s.get("setupComplete") != Some(&Value::Bool(true))
+}
+pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
+    let t = std::time::Instant::now();
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+    let headers = req.headers();
+    let host = headers
+        .get(header::HOST)
+        .and_then(|s| s.to_str().ok())
+        .unwrap_or_default();
+    let hostname = host.split(':').next().unwrap_or_default();
+    if !matches!(hostname, "localhost" | "127.0.0.1") && !host.starts_with("[::1]") {
+        return error(StatusCode::FORBIDDEN, "Untrusted host");
+    }
+    let api = path != "/api/v1/issues/report"
+        && !path.starts_with("/api/v1/management/")
+        && !registered::management(&path)
+        && (!path.starts_with("/api/")
+            || matches!(path.as_str(), "/api/v1" | "/api/chat" | "/api/tags")
+            || path.starts_with("/api/v1/")
+            || path.starts_with("/api/v1beta/"));
+    let origin = headers.get(header::ORIGIN).cloned();
+    let cross = origin.as_ref().is_some_and(|o| {
+        o.as_bytes() != format!("http://{host}").as_bytes()
+            && o.as_bytes() != format!("https://{host}").as_bytes()
+    });
+    if cross
+        && (!api
+            || !env::var("CORS_ORIGIN").is_ok_and(|allowed| {
+                (allowed.starts_with("https://") || allowed.starts_with("http://"))
+                    && origin
+                        .as_ref()
+                        .is_some_and(|o| o.as_bytes() == allowed.as_bytes())
+            }))
+    {
+        return error(StatusCode::FORBIDDEN, "Untrusted origin");
+    }
+    if api {
+        let client = req
+            .extensions()
+            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+            .map(|peer| peer.0.ip().to_canonical());
+        if !app
+            .server
+            .as_ref()
+            .unwrap()
+            .filter
+            .read()
+            .await
+            .allows(client)
+        {
+            return error(StatusCode::FORBIDDEN, "IP is not allowed");
+        }
+    }
+    if api && method == Method::OPTIONS {
+        let mut response = if path.starts_with("/api/") {
+            StatusCode::OK
+        } else {
+            StatusCode::NO_CONTENT
+        }
+        .into_response();
+        let h = response.headers_mut();
+        h.insert(
+            header::ACCESS_CONTROL_ALLOW_METHODS,
+            HeaderValue::from_static("GET, POST, OPTIONS"),
+        );
+        h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS,HeaderValue::from_static("Authorization, Content-Type, X-API-Key, X-Goog-Api-Key, Anthropic-Version, Anthropic-Beta, X-Session-Id, X-Omniroute-Session-Id, X-Request-Id, Idempotency-Key, X-Omniroute-No-Cache"));
+        h.insert(header::VARY, HeaderValue::from_static("Origin"));
+        if let Some(origin) = origin.filter(|_| path != "/a2a" || cross) {
+            h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        }
+        return response;
+    }
+    let settings = match app.store.run(|db| dashboard::values(db, "settings")).await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    let token = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .or_else(|| headers.get("x-api-key")?.to_str().ok())
+        .or_else(|| headers.get("x-goog-api-key")?.to_str().ok());
+    let master = app
+        .key
+        .as_ref()
+        .zip(token)
+        .is_some_and(|(k, t)| bool::from(k.as_bytes().ct_eq(t.as_bytes())));
+    if cross && token.is_none() {
+        return error(
+            StatusCode::UNAUTHORIZED,
+            "Cross-origin requests require an API key",
+        );
+    }
+    let logged = auth::valid(&app, headers);
+    let public = matches!(
+        path.as_str(),
+        "/api/auth/login" | "/api/auth/status" | "/api/auth/logout" | "/api/init"
+    ) || (method == Method::GET
+        && matches!(
+            path.as_str(),
+            "/api/settings/require-login" | "/api/monitoring/health"
+        ));
+    if api && !master {
+        let require = matches!(env::var("REQUIRE_API_KEY").as_deref(), Ok("true" | "1"))
+            || settings.get("requireApiKey") == Some(&Value::Bool(true))
+            || app.key.is_some()
+            || (method == Method::GET
+                && settings.get("requireAuthForModels") == Some(&Value::Bool(true)));
+        if let Some(key) = token {
+            let session = headers
+                .get("x-session-id")
+                .or_else(|| headers.get("x-omniroute-session-id"))
+                .and_then(|s| s.to_str().ok())
+                .map(String::from);
+            let k = key.to_owned();
+            let count = method == Method::POST;
+            match app
+                .store
+                .run(move |db| keys::authorize(db, k, session, count))
+                .await
+            {
+                Ok(Ok(policy)) => {
+                    req.extensions_mut().insert(policy);
+                }
+                Ok(Err(status)) => {
+                    return error(status, "API key rejected or request limit reached");
+                }
+                Err(e) => return internal(e),
+            }
+        } else if require && !logged {
+            return error(StatusCode::UNAUTHORIZED, "Missing API key");
+        }
+    } else if !api
+        && !public
+        && !logged
+        && !initial(&settings)
+        && settings.get("requireLogin") != Some(&Value::Bool(false))
+    {
+        return error(StatusCode::UNAUTHORIZED, "Authentication required");
+    }
+    if matches!(path.as_str(), "/api/mcp/stream" | "/api/mcp/sse") && !logged && mcp::privileged() {
+        return error(
+            StatusCode::UNAUTHORIZED,
+            "Sign in to use privileged MCP tools",
+        );
+    }
+    let audit = !api && method != Method::GET;
+    let mut response = next.run(req).await;
+    if api && let Some(origin) = origin {
+        response.headers_mut().insert(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            HeaderValue::from_static("X-Omniroute-Cache, X-Omniroute-Idempotent"),
+        );
+        response
+            .headers_mut()
+            .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        response
+            .headers_mut()
+            .append(header::VARY, HeaderValue::from_static("Origin"));
+    }
+    let status = response.status().as_u16();
+    if audit {
+        let result = app
+            .store
+            .run(move |db| {
+                db.execute(
+                    "INSERT INTO native_audit(method,path,status,elapsed) VALUES(?,?,?,?)",
+                    params![
+                        method.as_str(),
+                        path,
+                        status,
+                        t.elapsed().as_millis() as u64
+                    ],
+                )?;
+                db.execute(
+                    "DELETE FROM native_audit WHERE id <= (SELECT max(id)-5000 FROM native_audit)",
+                    [],
+                )?;
+                Ok(())
+            })
+            .await;
+        if let Err(e) = result {
+            eprintln!("Audit failure: {e}")
+        }
+    }
+    response
+        .headers_mut()
+        .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
+    let cache = if response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|v| v.as_bytes().starts_with(b"text/event-stream"))
+    {
+        "no-cache, no-store, no-transform"
+    } else {
+        "no-store"
+    };
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    response
+}
+fn settings_view(mut s: Map, server: &bootstrap::Server, short: bool) -> Value {
+    let has = has_password(&s);
+    s.remove("password");
+    let mut result = json!({"requireLogin":s.get("requireLogin")!=Some(&Value::Bool(false)),"hasPassword":has,"setupComplete":s.get("setupComplete")==Some(&Value::Bool(true))});
+    if short {
+        // The login page needs a compatibility flag. Native builds don't load Node.
+        result["nodeVersion"] = json!("");
+        result["nodeCompatible"] = json!(true);
+        return result;
+    }
+    for (key, value) in [
+        ("cloudEnabled", json!(false)),
+        ("stickyRoundRobinLimit", json!(3)),
+        ("hiddenSidebarItems", json!([])),
+        ("alwaysPreserveClientCache", json!("auto")),
+        ("idempotencyWindowMs", json!(5000)),
+    ] {
+        result[key] = value;
+    }
+    result.as_object_mut().unwrap().extend(s);
+    let cloud = cloud_sync::base();
+    result["cloudConfigured"] = cloud.is_some().into();
+    result["cloudUrl"] = json!(cloud);
+    result["machineId"] = json!(server.machine);
+    result["apiPort"] = server.port.into();
+    result["dashboardPort"] = server.port.into();
+    result["runtimePorts"] = json!({"apiPort":server.port,"dashboardPort":server.port});
+    result
+}
+pub fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
+    db.execute(
+        "INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES(?,?,?)",
+        params![ns, key, v.to_string()],
+    )?;
+    Ok(())
+}
+async fn settings(
+    State(app): State<App>,
+    method: Method,
+    uri: axum::http::Uri,
+    bytes: axum::body::Bytes,
+) -> Response {
+    let short = uri.path().ends_with("/require-login");
+    let mut data: Map = if method == Method::GET {
+        Map::new()
+    } else {
+        match serde_json::from_slice(&bytes) {
+            Ok(d) => d,
+            Err(_) => return bad("Invalid settings"),
+        }
+    };
+    let state = app.clone();
+    app.store
+        .run(move |db| {
+            let tx = db.unchecked_transaction()?;
+            let mut old = dashboard::values(&tx, "settings")?;
+            if method == Method::GET {
+                return Ok(
+                    Json(settings_view(old, state.server.as_ref().unwrap(), short)).into_response(),
+                );
+            }
+            let new = data.remove(if short { "password" } else { "newPassword" });
+            let current = data.remove("currentPassword").unwrap_or_default();
+            if short {
+                data.retain(|k, _| k == "requireLogin")
+            }
+            if data.contains_key("password")
+                || data.get("requireLogin").is_some_and(|v| !v.is_boolean())
+                || data.get("setupComplete").is_some_and(|v| !v.is_boolean())
+            {
+                return Ok(bad("Invalid security settings"));
+            }
+            if data
+                .get("usageTokenBuffer")
+                .is_some_and(|v| !v.as_u64().is_some_and(|n| n <= 50000))
+            {
+                return Ok(bad(
+                    "usageTokenBuffer must be an integer between 0 and 50000",
+                ));
+            }
+            let issue = new.is_some();
+            if let Some(value) = new {
+                let Some(pw) = value.as_str().filter(|s| (4..=72).contains(&s.len())) else {
+                    return Ok(bad("Password must be 4 to 72 bytes"));
+                };
+                if has_password(&old) {
+                    let entered = current.as_str().unwrap_or_default();
+                    let valid = if let Some(hash) = old.get("password").and_then(Value::as_str) {
+                        bcrypt::verify(entered, hash).unwrap_or(false)
+                    } else {
+                        env::var("INITIAL_PASSWORD")
+                            .is_ok_and(|v| bool::from(v.as_bytes().ct_eq(entered.as_bytes())))
+                    };
+                    if !valid {
+                        return Ok(error(StatusCode::UNAUTHORIZED, "Current password required"));
+                    }
+                }
+                data.insert("password".into(), json!(bcrypt::hash(pw, 12)?));
+            }
+            if data.get("requireLogin") == Some(&json!(true)) && !issue && !has_password(&old) {
+                return Ok(bad("Set a password first"));
+            }
+            for (key, value) in &data {
+                put(&tx, "settings", key, value)?
+            }
+            old.extend(data);
+            tx.commit()?;
+            if issue {
+                return Ok(auth::issue(&state));
+            }
+            if short {
+                return Ok(Json(json!({"success":true})).into_response());
+            }
+            Ok(Json(settings_view(old, state.server.as_ref().unwrap(), false)).into_response())
+        })
+        .await
+        .unwrap_or_else(internal)
+}
+async fn catalog(State(app): State<App>) -> Response {
+    match app.current().await {
+        Ok(s) => {
+            let models: Vec<_> = s
+                .routes
+                .catalog(&s.combos)
+                .into_iter()
+                .map(|mut v| {
+                    v["fullModel"] = v["id"].clone();
+                    v["provider"] = v["owned_by"].clone();
+                    v["model"] = v["root"].clone();
+                    v["alias"] = s
+                        .routes
+                        .aliases
+                        .get(v["id"].as_str().unwrap_or_default())
+                        .map(|a| json!(a))
+                        .unwrap_or_else(|| v["root"].clone());
+                    v["available"] = true.into();
+                    v
+                })
+                .collect();
+            Json(json!({"models":models})).into_response()
+        }
+        Err(e) => internal(e),
+    }
+}
+pub fn rows(db: &Connection, sql: &str, params: impl rusqlite::Params) -> Result<Vec<Value>> {
+    let mut stmt = db.prepare(sql)?;
+    Ok(stmt
+        .query_map(params, |r| admin::row_value(r, false))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+fn positive(key: &str, fallback: u32) -> u32 {
+    env::var(key)
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .filter(|v| *v > 0)
+        .unwrap_or(fallback)
+}
+pub(super) fn call_retention() -> u32 {
+    positive("CALL_LOG_RETENTION_DAYS", 7)
+}
+fn storage_health(data: &std::path::Path) -> Value {
+    let data = data.canonicalize().unwrap_or_else(|_| data.to_path_buf());
+    let file = data.join("storage.sqlite");
+    let size = file.metadata().map(|m| m.len()).unwrap_or_default();
+    let display = |p: &std::path::Path| {
+        env::var_os("HOME")
+            .and_then(|h| p.strip_prefix(h).ok())
+            .map_or_else(|| p.to_path_buf(), |v| std::path::Path::new("~").join(v))
+    };
+    let mut times = Vec::new();
+    for (folder, prefixes) in [
+        ("backups", &["manual-", "pre-restore-"][..]),
+        ("db_backups", &["db_"][..]),
+    ] {
+        for entry in std::fs::read_dir(data.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.ends_with(".sqlite")
+                && prefixes.iter().any(|p| name.starts_with(p))
+                && entry.file_type().is_ok_and(|v| v.is_file())
+                && let Ok(ts) = entry.metadata().and_then(|m| m.modified())
+            {
+                times.push(chrono::DateTime::<chrono::Utc>::from(ts));
+            }
+        }
+    }
+    json!({"driver":"sqlite","dbPath":display(&file),"sizeBytes":size,"dataDir":display(&data),"backupCount":times.len(),"lastBackupAt":times.iter().max(),
+        "retentionDays":{"app":positive("APP_LOG_RETENTION_DAYS",7),"call":call_retention()},
+        "tableMaxRows":{"callLogs":positive("CALL_LOGS_TABLE_MAX_ROWS",100000),"proxyLogs":positive("PROXY_LOGS_TABLE_MAX_ROWS",100000)}})
+}
+async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
+    let server = app.server.as_ref().unwrap();
+    let uptime = server.started.elapsed().as_secs();
+    let data = server.data.clone();
+    let crypto = server.storage.len() >= 32;
+    let (pace, inflight) = if uri.path() == "/api/monitoring/health" {
+        (server.pace.overview().await, server.cache.inflight().await)
+    } else {
+        (Value::Null, 0)
+    };
+    let handle = move |db: &rusqlite::Connection| -> Result<Response> {
+        let value = match uri.path() {
+            "/api/init" => return Ok("Initialized".into_response()),
+            "/api/provider-metrics" => {
+                let mut metrics = json!({});
+                for row in rows(
+                    db,
+                    "SELECT provider,count(*) AS total_requests,sum(success) AS total_successes,round(avg(success)*100) AS success_rate,round(avg(latency_ms)) AS avg_latency_ms FROM usage_history WHERE provider IS NOT NULL GROUP BY provider",
+                    [],
+                )? {
+                    let id = row["provider"].as_str().unwrap().to_owned();
+                    metrics[id] = row;
+                }
+                json!({"metrics":metrics})
+            }
+            "/api/audit" => {
+                let logs = rows(
+                    db,
+                    "SELECT *,created timestamp,method action,path target,path target_name,'rust' source FROM native_audit ORDER BY id DESC LIMIT 500",
+                    [],
+                )?;
+                json!({"logs":logs,"entries":logs,"total":logs.len()})
+            }
+            "/api/storage/health" => storage_health(&data),
+            _ => {
+                let (configured,active):(u32,u32)=db.query_row("SELECT count(distinct provider),count(distinct provider) FILTER(WHERE is_active=1) FROM provider_connections",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
+                let health = resilience::health(db)?;
+                let settings = dashboard::values(db, "settings")?;
+                let locks = rows(db, "SELECT * FROM domain_lockout_state", [])?;
+                let mut local = json!({});
+                for row in rows(
+                    db,
+                    "SELECT provider,test_status,last_health_check_at FROM provider_connections WHERE provider IN ('ollama','lmstudio','localai') AND is_active=1",
+                    [],
+                )? {
+                    let name = row["provider"].as_str().unwrap().to_owned();
+                    local[name] = row;
+                }
+                json!({
+                    "status":"healthy","timestamp":chrono::Utc::now(),
+                    "system":{"uptime":uptime,"pid":std::process::id(),"platform":std::env::consts::OS,"version":env!("CARGO_PKG_VERSION"),"nodeVersion":"Rust"},
+                    "providerSummary":{"catalogCount":config::catalog_count(),"configuredCount":configured,"activeCount":active,"monitoredCount":health.as_object().map_or(0,|v|v.len())},
+                    "providerHealth":health,"localProviders":local,"lockouts":locks,"rateLimitStatus":pace,
+                    "dedup":{"inflightRequests":inflight},"cryptography":{"status":if crypto{"healthy"}else{"missing_or_invalid"},"provider":"aes-256-gcm"},
+                    "setupComplete":settings.get("setupComplete")==Some(&json!(true))
+                })
+            }
+        };
+        Ok(Json(value).into_response())
+    };
+    app.store.run(handle).await.unwrap_or_else(internal)
+}
+
+async fn lifecycle(
+    State(app): State<App>,
+    uri: axum::http::Uri,
+    headers: axum::http::HeaderMap,
+) -> Response {
+    if !auth::valid(&app, &headers) {
+        return error(StatusCode::UNAUTHORIZED, "Sign in to manage the server");
+    }
+    let restart = uri.path() == "/api/restart";
+    let shutdown = &app.server.as_ref().unwrap().shutdown;
+    if !shutdown.send_if_modified(|value| {
+        if value.is_some() {
+            return false;
+        }
+        *value = Some(if restart {
+            Shutdown::Restart
+        } else {
+            Shutdown::Stop
+        });
+        true
+    }) {
+        return error(StatusCode::CONFLICT, "Shutdown in progress");
+    }
+    Json(if restart {
+        json!({"status":"restarting"})
+    } else {
+        json!({"success":true,"message":"Shutting down..."})
+    })
+    .into_response()
+}
+
+async fn update_alias(State(app): State<App>, Json(body): Json<Value>) -> Response {
+    let text = |key: &str, max| {
+        body[key]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.chars().count() <= max)
+            .map(str::to_owned)
+    };
+    let (Some(model), Some(alias)) = (text("model", 512), text("alias", 200)) else {
+        return bad("Model and alias required");
+    };
+    app.store
+        .run(move |db| {
+            let tx = db.unchecked_transaction()?;
+            if dashboard::values(&tx, "modelAliases")?
+                .iter()
+                .any(|(k, v)| k != &model && *v == alias)
+            {
+                return Ok(bad("Alias already in use"));
+            }
+            put(&tx, "modelAliases", &model, &json!(alias))?;
+            tx.commit()?;
+            Ok(Json(json!({"success":true,"model":model,"alias":alias})).into_response())
+        })
+        .await
+        .unwrap_or_else(internal)
+}

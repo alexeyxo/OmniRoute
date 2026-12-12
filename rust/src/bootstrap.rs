@@ -1,0 +1,217 @@
+use anyhow::{Context, Result, ensure};
+use rusqlite::Connection;
+use std::{env, fs, io::Write, path::Path};
+const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
+pub struct Server {
+    pub handoffs: crate::handoff::Pending,
+    pub devices: crate::oauth::Devices,
+    pub limits_lock: tokio::sync::Mutex<()>,
+    pub refresh_locks: [tokio::sync::Mutex<()>; 64],
+    pub cache: crate::cache::Cache,
+    pub search: crate::search::Cache,
+    pub signatures: std::sync::Arc<crate::signatures::Patterns>,
+    pub tunnel: tokio::sync::Mutex<Option<crate::tunnel::Tunnel>>,
+    pub update_lock: tokio::sync::Mutex<()>,
+    pub sync_lock: tokio::sync::Mutex<()>,
+    pub task_stats: crate::tasks::Stats,
+    pub pace: crate::pace::Limits,
+    pub cli: std::sync::Mutex<()>,
+    pub managed: tokio::sync::Mutex<Option<tokio::process::Child>>,
+    pub scheduler: std::sync::atomic::AtomicBool,
+    pub prices: crate::price_sync::Timers,
+    pub shutdown: tokio::sync::watch::Sender<Option<crate::Shutdown>>,
+    pub filter: tokio::sync::RwLock<crate::ip_filter::Filter>,
+    pub streams: crate::agents::Streams,
+    pub a2a_streams: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    pub sessions: crate::agents::Sessions,
+    pub jwt: String,
+    pub storage: String,
+    pub machine: String,
+    pub port: u16,
+    pub data: std::path::PathBuf,
+    pub started: std::time::Instant,
+}
+fn secret(dir: &Path, var: &str, file: &str) -> Result<String> {
+    if let Ok(s) = env::var(var)
+        && !s.is_empty()
+    {
+        return Ok(s);
+    }
+    let path = dir.join(file);
+    if path.exists() {
+        let s = fs::read_to_string(path)?;
+        ensure!(s.trim().len() >= 32, "Invalid local secret file {file}");
+        return Ok(s.trim().into());
+    }
+    let s = hex::encode(rand::random::<[u8; 32]>());
+    let mut options = fs::OpenOptions::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
+        .create_new(true)
+        .write(true)
+        .open(path)?
+        .write_all(s.as_bytes())?;
+    Ok(s)
+}
+// Refuse a different schema before enabling WAL or applying native migrations.
+fn validate_schema(db: &Connection) -> Result<()> {
+    let mut query = db
+        .prepare("SELECT version, name FROM _omniroute_migrations")
+        .context("Unknown database. Choose an empty DATA_DIR for the Rust server")?;
+    let mut rows = query.query([])?;
+    let mut count = 0;
+    while let Some(row) = rows.next()? {
+        let version: String = row.get(0)?;
+        let name: String = row.get(1)?;
+        ensure!(
+            MIGRATIONS
+                .iter()
+                .any(|&(v, n, _)| v == version && n == name),
+            "Unsupported migration {version}. Choose an empty DATA_DIR for the Rust server"
+        );
+        count += 1;
+    }
+    ensure!(count > 0, "Unknown database. Choose an empty DATA_DIR");
+    Ok(())
+}
+
+#[test]
+fn rejects_foreign_schema() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    assert!(validate_schema(&db).is_err());
+    db.execute_batch("CREATE TABLE _omniroute_migrations(version TEXT,name TEXT);")?;
+    assert!(validate_schema(&db).is_err());
+    db.execute(
+        "INSERT INTO _omniroute_migrations VALUES (?,?)",
+        [MIGRATIONS[0].0, MIGRATIONS[0].1],
+    )?;
+    validate_schema(&db)?;
+    db.execute_batch("INSERT INTO _omniroute_migrations VALUES ('241','seen_models')")?;
+    assert!(validate_schema(&db).is_err());
+    Ok(())
+}
+
+pub fn init(dir: &Path, port: u16) -> Result<Server> {
+    if !dir.exists() {
+        let mut b = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            b.mode(0o700);
+        }
+        b.recursive(true).create(dir)?;
+    }
+    let path = dir.join("storage.sqlite");
+    if path.exists() && path.metadata()?.len() != 0 {
+        validate_schema(&Connection::open_with_flags(
+            &path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+        )?)?;
+    }
+    let mut db = Connection::open(&path)?;
+    db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
+    let tx = db.transaction()?;
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS _omniroute_migrations(version TEXT PRIMARY KEY,name TEXT NOT NULL,applied_at TEXT NOT NULL DEFAULT(datetime('now')));")?;
+    for &(version, name, sql) in MIGRATIONS {
+        if tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM _omniroute_migrations WHERE version=?)",
+            [version],
+            |r| r.get::<_, bool>(0),
+        )? {
+            continue;
+        }
+        let existing_order = version == "020"
+            && tx.query_row(
+                "SELECT count(*) FROM pragma_table_info('combos') WHERE name='sort_order'",
+                [],
+                |r| r.get::<_, bool>(0),
+            )?;
+        if !existing_order {
+            tx.execute_batch(sql)
+                .with_context(|| format!("migration {version} {name}"))?;
+        }
+        tx.execute(
+            "INSERT INTO _omniroute_migrations(version,name) VALUES(?,?)",
+            [version, name],
+        )?;
+    }
+    for (table, fields) in [
+        (
+            "provider_connections",
+            &["last_used_at TEXT", "group TEXT"][..],
+        ),
+        (
+            "api_keys",
+            &[
+                "allowed_models TEXT DEFAULT '[]'",
+                "allowed_connections TEXT DEFAULT '[]'",
+                "no_log INTEGER NOT NULL DEFAULT 0",
+                "auto_resolve INTEGER NOT NULL DEFAULT 0",
+                "is_active INTEGER NOT NULL DEFAULT 1",
+                "access_schedule TEXT",
+                "max_requests_per_day INTEGER",
+                "max_requests_per_minute INTEGER",
+                "max_sessions INTEGER NOT NULL DEFAULT 0",
+            ][..],
+        ),
+    ] {
+        for field in fields {
+            let (name, kind) = field.split_once(' ').unwrap();
+            if !tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?) WHERE name=?)",
+                [table, name],
+                |r| r.get::<_, bool>(0),
+            )? {
+                tx.execute_batch(&format!("ALTER TABLE {table} ADD COLUMN \"{name}\" {kind}"))?;
+            }
+        }
+    }
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS native_oauth(state TEXT PRIMARY KEY,provider TEXT NOT NULL,challenge TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS native_cost(usage_id INTEGER PRIMARY KEY REFERENCES usage_history(id) ON DELETE CASCADE,cost REAL);
+    CREATE TABLE IF NOT EXISTS native_requests(key_id TEXT,session TEXT,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS native_requests_by_key ON native_requests(key_id,at);
+    CREATE TABLE IF NOT EXISTS native_audit(id INTEGER PRIMARY KEY,method TEXT,path TEXT,status INTEGER,elapsed INTEGER,created TEXT DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+    INSERT OR IGNORE INTO db_meta(key,value) VALUES('machineId',lower(hex(randomblob(16))));")?;
+    if env::var("INITIAL_PASSWORD").is_ok_and(|s| !s.is_empty()) {
+        tx.execute_batch("INSERT OR IGNORE INTO key_value(namespace,key,value) VALUES('settings','setupComplete','true'),('settings','requireLogin','true');")?;
+    }
+    let machine = tx.query_row("SELECT value FROM db_meta WHERE key='machineId'", [], |r| {
+        r.get(0)
+    })?;
+    tx.commit()?;
+    db.execute_batch(crate::cache::SCHEMA)?;
+    db.execute_batch(crate::maintenance::SCHEMA)?;
+    Ok(Server {
+        handoffs: Default::default(),
+        devices: Default::default(),
+        limits_lock: Default::default(),
+        refresh_locks: std::array::from_fn(|_| Default::default()),
+        cache: Default::default(),
+        search: Default::default(),
+        signatures: Default::default(),
+        tunnel: Default::default(),
+        update_lock: Default::default(),
+        sync_lock: Default::default(),
+        task_stats: Default::default(),
+        pace: Default::default(),
+        cli: Default::default(),
+        managed: Default::default(),
+        scheduler: Default::default(),
+        prices: Default::default(),
+        shutdown: tokio::sync::watch::channel(None).0,
+        filter: Default::default(),
+        streams: Default::default(),
+        a2a_streams: Default::default(),
+        sessions: Default::default(),
+        jwt: secret(dir, "JWT_SECRET", "session.key")?,
+        storage: secret(dir, "STORAGE_ENCRYPTION_KEY", "storage.key")?,
+        machine,
+        port,
+        data: dir.to_owned(),
+        started: std::time::Instant::now(),
+    })
+}

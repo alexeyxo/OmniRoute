@@ -100,6 +100,10 @@
   },
   "homepage": "https://omniroute.online",
   "scripts": {
+    "dev:rust": "sh scripts/native.sh",
+    "build:rust": "sh scripts/native.sh build",
+    "package:rust": "sh scripts/native.sh package",
+    "test:rust": "sh scripts/native.sh test",
     "dev": "node --max-old-space-size=8192 scripts/dev/run-next.mjs dev",
     "dev:candidate": "node scripts/dev/candidate.mjs",
     "build:docs": "node scripts/docs/gen-openapi-module.mjs",
