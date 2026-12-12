@@ -80,6 +80,8 @@ try {
   const refDb = getDbInstance();
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   try {
+    const { checkSettingsView } = await import("./settings-view.mjs");
+    await checkSettingsView({ cookie, api, base, dbs });
     const { checkDiscovery } = await import("./discovery.mjs");
     await checkDiscovery({ base, cookie, dbs });
     const { checkPurge } = await import("./purge.mjs");

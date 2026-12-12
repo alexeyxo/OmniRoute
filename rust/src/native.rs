@@ -360,35 +360,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     response
 }
-fn settings_view(mut s: Map, server: &bootstrap::Server, short: bool) -> Value {
-    let has = has_password(&s);
-    s.remove("password");
-    let mut result = json!({"requireLogin":s.get("requireLogin")!=Some(&Value::Bool(false)),"hasPassword":has,"setupComplete":s.get("setupComplete")==Some(&Value::Bool(true))});
-    if short {
-        // The login page needs a compatibility flag. Native builds don't load Node.
-        result["nodeVersion"] = json!("");
-        result["nodeCompatible"] = json!(true);
-        return result;
-    }
-    for (key, value) in [
-        ("cloudEnabled", json!(false)),
-        ("stickyRoundRobinLimit", json!(3)),
-        ("hiddenSidebarItems", json!([])),
-        ("alwaysPreserveClientCache", json!("auto")),
-        ("idempotencyWindowMs", json!(5000)),
-    ] {
-        result[key] = value;
-    }
-    result.as_object_mut().unwrap().extend(s);
-    let cloud = cloud_sync::base();
-    result["cloudConfigured"] = cloud.is_some().into();
-    result["cloudUrl"] = json!(cloud);
-    result["machineId"] = json!(server.machine);
-    result["apiPort"] = server.port.into();
-    result["dashboardPort"] = server.port.into();
-    result["runtimePorts"] = json!({"apiPort":server.port,"dashboardPort":server.port});
-    result
-}
+mod settings_view;
 pub fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
     db.execute(
         "INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES(?,?,?)",
@@ -397,6 +369,7 @@ pub fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
     Ok(())
 }
 async fn settings(
+    headers: axum::http::HeaderMap,
     State(app): State<App>,
     method: Method,
     uri: axum::http::Uri,
@@ -411,15 +384,24 @@ async fn settings(
             Err(_) => return bad("Invalid settings"),
         }
     };
+    let expected = settings_view::prepare(&mut data, &headers);
     let state = app.clone();
     app.store
         .run(move |db| {
             let tx = db.unchecked_transaction()?;
             let mut old = dashboard::values(&tx, "settings")?;
             if method == Method::GET {
-                return Ok(
-                    Json(settings_view(old, state.server.as_ref().unwrap(), short)).into_response(),
+                return settings_view::render(
+                    &tx,
+                    old,
+                    state.server.as_ref().unwrap(),
+                    short,
+                    true,
                 );
+            }
+            let revision = settings_view::revision(&old);
+            if !short && expected.is_some_and(|n| n != revision) {
+                return Ok(settings_view::conflict(revision));
             }
             let new = data.remove(if short { "password" } else { "newPassword" });
             let current = data.remove("currentPassword").unwrap_or_default();
@@ -462,10 +444,7 @@ async fn settings(
             if data.get("requireLogin") == Some(&json!(true)) && !issue && !has_password(&old) {
                 return Ok(bad("Set a password first"));
             }
-            for (key, value) in &data {
-                put(&tx, "settings", key, value)?
-            }
-            old.extend(data);
+            settings_view::write(&tx, &state, &mut old, data)?;
             tx.commit()?;
             if issue {
                 return Ok(auth::issue(&state));
@@ -473,7 +452,7 @@ async fn settings(
             if short {
                 return Ok(Json(json!({"success":true})).into_response());
             }
-            Ok(Json(settings_view(old, state.server.as_ref().unwrap(), false)).into_response())
+            settings_view::render(db, old, state.server.as_ref().unwrap(), false, false)
         })
         .await
         .unwrap_or_else(internal)

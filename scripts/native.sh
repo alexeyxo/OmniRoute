@@ -42,6 +42,7 @@ case "${1:-dev}" in
     node --import tsx/esm rust/flags.mjs --check
     node --import tsx/esm rust/free-models.mjs --check
     node --import tsx/esm rust/a2a.mjs --check
+    node --import tsx/esm rust/settings-defaults.mjs --check
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node rust/tests/console.mjs
