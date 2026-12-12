@@ -1,4 +1,6 @@
 mod calls;
+mod providers;
+pub(crate) use providers::ProviderReports;
 mod history;
 use super::*;
 use crate::native::rows;
@@ -9,6 +11,11 @@ type QueryMap = BTreeMap<String, String>;
 
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
+        .route("/api/provider-stats", get(providers::stats))
+        .route(
+            "/api/settings/checkin",
+            get(providers::checkin).patch(providers::checkin),
+        )
         .route("/api/usage/model-latency-stats", get(history::latency))
         .route("/api/usage/requests-by-provider-date", get(history::daily))
         .route("/api/logs/console", get(console))
@@ -177,7 +184,24 @@ pub async fn history(app: App) -> Response {
         .await
         .unwrap_or_else(internal)
 }
+fn combo_metrics(db: &Connection) -> Result<Value> {
+    let mut m = json!({});
+    for r in rows(
+        db,
+        "SELECT combo_name,count(*) total_requests,round(avg(duration)) avg_latency_ms,avg(status BETWEEN 200 AND 299) success_rate FROM call_logs WHERE combo_name IS NOT NULL AND rowid>coalesce((SELECT max(CAST(value AS INTEGER)) FROM key_value WHERE namespace='comboReset' AND key IN ('',combo_name)),0) GROUP BY combo_name",
+        [],
+    )? {
+        let name = r["comboName"].as_str().unwrap().to_string();
+        m[name] = r;
+    }
+    Ok(m)
+}
 pub(crate) fn telemetry(db: &Connection, window_ms: u32) -> Result<Value> {
+    let mut summary = telemetry_with_average(db, window_ms)?;
+    summary.as_object_mut().unwrap().remove("avg");
+    Ok(summary)
+}
+fn telemetry_with_average(db: &Connection, window_ms: u32) -> Result<Value> {
     let samples = rows(
         db,
         "SELECT latency_ms,ttft_ms FROM usage_history WHERE julianday(timestamp)>=julianday('now')-?/86400000.0 ORDER BY id DESC LIMIT 1000",
@@ -200,7 +224,7 @@ pub(crate) fn telemetry(db: &Connection, window_ms: u32) -> Result<Value> {
             .filter_map(|r| r["latencyMs"].as_u64())
             .collect(),
     );
-    total.as_object_mut().unwrap().remove("avg");
+
     let mut phases = json!({});
     for key in ["connect", "stream"] {
         let times = samples
@@ -305,15 +329,7 @@ async fn report(
                 json!({"sessions":sessions,"count":sessions.len(),"byApiKey":keys})
             }
             "/api/combos/metrics" => {
-                let mut m = json!({});
-                for r in rows(
-                    db,
-                    "SELECT combo_name,count(*) total_requests,round(avg(duration)) avg_latency_ms,avg(status BETWEEN 200 AND 299) success_rate FROM call_logs WHERE combo_name IS NOT NULL AND rowid>coalesce((SELECT max(CAST(value AS INTEGER)) FROM key_value WHERE namespace='comboReset' AND key IN ('',combo_name)),0) GROUP BY combo_name",
-                    [],
-                )? {
-                    let name = r["comboName"].as_str().unwrap().to_string();
-                    m[name] = r;
-                }
+                let mut m = combo_metrics(db)?;
                 if let Some(name) = q.get("combo") {
                     m = m[name].clone()
                 }

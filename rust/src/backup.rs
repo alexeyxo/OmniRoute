@@ -490,6 +490,8 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "teams",
         "api_key_billing_team_history",
         "daily_team_usage_summary",
+        "daily_check_in_enabled_providers",
+        "daily_check_in_attempts",
         "native_private_team_spend",
         "daily_usage_summary",
         "seen_models",

@@ -1,5 +1,5 @@
 mod catalog;
-mod discovery;
+pub(crate) mod discovery;
 mod execution;
 mod insights;
 use super::*;

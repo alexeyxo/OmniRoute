@@ -1,3 +1,4 @@
+pub(crate) mod tool_latency;
 use crate::db::Store;
 use axum::{body::Body, response::Response};
 use futures_util::StreamExt;
@@ -42,6 +43,7 @@ pub struct Attempt {
 }
 #[derive(Default)]
 struct Tokens {
+    tool: tool_latency::Timing,
     reasoning: Option<u64>,
     cache_read: u64,
     cache_write: u64,
@@ -49,10 +51,13 @@ struct Tokens {
     output: u64,
 }
 impl Tokens {
-    fn parse(&mut self, bytes: &[u8]) {
+    fn parse(&mut self, bytes: &[u8], time: Option<u64>) {
         let Ok(data) = serde_json::from_slice::<Value>(bytes) else {
             return;
         };
+        if let Some(ms) = time {
+            self.tool.observe(&data, ms);
+        }
         for usage in [
             &data["usage"],
             &data["message"]["usage"],
@@ -98,6 +103,9 @@ impl Attempt {
     async fn save(self, store: Store, status: u16, first: u64, tokens: Tokens) {
         let elapsed = self.start.elapsed().as_millis() as u64;
         let op = move |db: &rusqlite::Connection| -> anyhow::Result<()> {
+            if self.native && !self.private {
+                let _ = tokens.tool.record(db, &self.provider);
+            }
             let (id, name) = self.key.unzip();
             let db = db.unchecked_transaction()?;
             let price = if self.native {
@@ -194,14 +202,14 @@ impl Attempt {
                     for line in chunk.split_inclusive(|c|*c==b'\n'){
                         if buf.len()+line.len()<=LIMIT{buf.extend_from_slice(line)}
                         if line.last()==Some(&b'\n'){
-                            if let Some(bytes)=buf.strip_prefix(b"data:"){tokens.parse(bytes)}
+                            if let Some(bytes)=buf.strip_prefix(b"data:"){tokens.parse(bytes,Some(self.start.elapsed().as_millis() as u64))}
                             buf.clear();
                         }
                     }
                 }else if json && buf.len()+chunk.len()<=LIMIT{buf.extend_from_slice(&chunk)}
                 yield Ok(chunk);
             }
-            if json{tokens.parse(&buf)}
+            if json{tokens.parse(&buf,None)}
             if let Some(d)=&mut self.details{d.response=capture.and_then(|b|String::from_utf8(b).ok());}
             self.save(store,status,first,tokens).await;
         };

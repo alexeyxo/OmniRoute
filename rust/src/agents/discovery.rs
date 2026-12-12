@@ -1,6 +1,6 @@
 use super::*;
 use std::sync::LazyLock;
-pub(super) static DATA: LazyLock<Value> = LazyLock::new(|| {
+pub(crate) static DATA: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../a2a.json")).expect("release catalog")
 });
 

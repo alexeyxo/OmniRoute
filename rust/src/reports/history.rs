@@ -7,7 +7,7 @@ use chrono_tz::Tz;
 fn iso(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
-fn query_error(message: &str) -> Response {
+pub(super) fn query_error(message: &str) -> Response {
     (StatusCode::BAD_REQUEST,Json(json!({"error":{"message":message,"type":"invalid_request_error","code":"bad_request"}}))).into_response()
 }
 fn opt<'a>(q: &'a QueryMap, key: &str) -> Option<&'a str> {

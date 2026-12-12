@@ -86,6 +86,8 @@ try {
     await checkCatalog({ base, cookie, api });
     const { checkDiscovery } = await import("./discovery.mjs");
     await checkDiscovery({ base, cookie, dbs });
+    const { checkProviderStats } = await import("./provider-stats.mjs");
+    await checkProviderStats({ base, api, cookie, dbs });
     const { checkPurge } = await import("./purge.mjs");
     await checkPurge({ base, api, cookie, dbs, data, reference });
     const { checkHistory } = await import("./history.mjs");
