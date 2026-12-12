@@ -367,7 +367,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     }
     let handoff =
         if pin.is_none() && matches!(*endpoint, "chat/completions" | "messages" | "responses") {
-            handoff::Relay::load(&app, &snapshot, requested, session)
+            handoff::Relay::load(&app, &snapshot, requested, session.clone())
                 .await
                 .unwrap_or_default()
         } else {
@@ -695,7 +695,20 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             );
         let call_id = uuid::Uuid::new_v4().to_string();
         let result = if let Some(connection) = &provider.connection {
+            let measure = model_endpoint
+                && status == StatusCode::OK
+                && app.server.is_some()
+                && !policy.as_ref().is_some_and(|p| p.no_log);
             let attempt = usage::Attempt {
+                session_tag: (measure
+                    && std::env::var("OMNIROUTE_DISABLE_CONVERSATION_TRACKING").as_deref()
+                        != Ok("1"))
+                .then(|| session.clone().unwrap_or_else(|| call_id.clone())),
+                context_counts: if measure {
+                    usage::context::measure(&payload)
+                } else {
+                    None
+                },
                 billing_team: policy.as_ref().and_then(|p| p.billing_team.clone()),
                 call_id: call_id.clone(),
                 attempt: pos,

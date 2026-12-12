@@ -183,6 +183,8 @@ export async function checkPayload({ base, api, cookie }) {
     await teamAdmission({ api, base, headers, create, received });
     const { checkBudgetAdmission } = await import("./budgets.mjs");
     await checkBudgetAdmission({ api, base, headers, create, received });
+    const { checkMeasuredContext } = await import("./compression-analytics.mjs");
+    await checkMeasuredContext({ api, base, headers, create, received });
   } finally {
     mock.closeAllConnections();
     mock.close();

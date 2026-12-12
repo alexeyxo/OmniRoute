@@ -148,6 +148,33 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     }
     for (table, fields) in [
         (
+            "call_logs",
+            &["session_tag TEXT", "context_token_counts TEXT"][..],
+        ),
+        (
+            "compression_analytics",
+            &[
+                "actual_prompt_tokens INTEGER",
+                "actual_completion_tokens INTEGER",
+                "actual_total_tokens INTEGER",
+                "actual_cache_read_tokens INTEGER",
+                "actual_cache_write_tokens INTEGER",
+                "estimated_usd_saved REAL",
+                "mcp_description_tokens_saved INTEGER DEFAULT 0",
+                "multimodal_skip_count INTEGER DEFAULT 0",
+                "receipt_source TEXT",
+                "validation_fallback INTEGER DEFAULT 0",
+                "output_mode TEXT",
+                "compression_combo_id TEXT",
+                "engine TEXT",
+                "rtk_raw_output_pointer TEXT",
+                "rtk_raw_output_bytes INTEGER",
+                "rtk_raw_output_pointers TEXT",
+                "rtk_raw_output_total_bytes INTEGER",
+                "skip_reason TEXT",
+            ][..],
+        ),
+        (
             "domain_budgets",
             &[
                 "weekly_limit_usd REAL DEFAULT 0",
@@ -211,6 +238,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     tx.execute_batch("CREATE TABLE IF NOT EXISTS native_oauth(state TEXT PRIMARY KEY,provider TEXT NOT NULL,challenge TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS native_cost(usage_id INTEGER PRIMARY KEY REFERENCES usage_history(id) ON DELETE CASCADE,cost REAL);
     CREATE TABLE IF NOT EXISTS native_requests(key_id TEXT,session TEXT,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_cl_session_tag ON call_logs(session_tag);
     CREATE INDEX IF NOT EXISTS native_requests_by_key ON native_requests(key_id,at);
     CREATE TABLE IF NOT EXISTS native_audit(id INTEGER PRIMARY KEY,method TEXT,path TEXT,status INTEGER,elapsed INTEGER,created TEXT DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')));
     INSERT OR IGNORE INTO db_meta(key,value) VALUES('machineId',lower(hex(randomblob(16))));")?;

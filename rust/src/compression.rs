@@ -11,8 +11,12 @@ use uuid::Uuid;
 static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../schema/compression.json")).expect("compression catalog")
 });
+mod analytics;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()
+        .route("/api/analytics/compression", get(analytics::summary))
+        .route("/api/context/analytics", get(analytics::summary))
+        .route("/api/context/analytics/engine", get(analytics::engine))
         .route("/api/context/combos", get(collection).post(collection))
         .route(
             "/api/context/combos/default",

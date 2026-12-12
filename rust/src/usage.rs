@@ -1,3 +1,4 @@
+pub(crate) mod context;
 pub(crate) mod tool_latency;
 use crate::db::Store;
 use axum::{body::Body, response::Response};
@@ -24,6 +25,8 @@ impl Details {
     }
 }
 pub struct Attempt {
+    pub session_tag: Option<String>,
+    pub context_counts: Option<String>,
     pub billing_team: Option<String>,
     pub details: Option<Details>,
     pub attempt: usize,
@@ -156,7 +159,7 @@ impl Attempt {
                     db.execute("INSERT OR REPLACE INTO key_value(namespace,key,value) SELECT 'lkgp',name||':'||coalesce(nullif(id,''),name),json_quote(?2) FROM combos WHERE name=?1",params![self.requested,self.provider])?;
                 }
                 let call = self.call_id;
-                db.execute("INSERT INTO call_logs(id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,account) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'POST',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT name FROM combos WHERE name=?),(SELECT name FROM provider_connections WHERE id=?))",params![call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write,tokens.reasoning,self.details.is_some(),id,name,self.requested,self.requested,self.connection])?;
+                db.execute("INSERT INTO call_logs(id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,account,session_tag,context_token_counts) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'POST',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT name FROM combos WHERE name=?),(SELECT name FROM provider_connections WHERE id=?),?,?)",params![call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write,tokens.reasoning,self.details.is_some(),id,name,self.requested,self.requested,self.connection,self.session_tag,self.context_counts])?;
                 db.execute(
                     "INSERT INTO native_route_events(call_id,cost,attempt) VALUES(?,?,?)",
                     params![call, price, self.attempt],
