@@ -541,7 +541,8 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
     }
     let tx = db.unchecked_transaction()?;
     tx.execute_batch("PRAGMA defer_foreign_keys=ON;DELETE FROM native_cost;DELETE FROM native_requests;DELETE FROM native_oauth;")?;
-    let auth = " WHERE NOT (namespace='settings' AND key IN ('password','requireLogin','setupComplete','requireApiKey','requireAuthForModels'))";
+    let auth = " WHERE NOT (namespace='settings' AND key IN ('password','requireLogin','setupComplete','requireApiKey','requireAuthForModels'))
+        AND NOT (namespace='feature_flags' AND key='REQUIRE_API_KEY')";
     for (table, _) in copy.iter().rev() {
         let condition = if *table == "key_value" { auth } else { "" };
         tx.execute(&format!("DELETE FROM main.{table}{condition}"), [])?;

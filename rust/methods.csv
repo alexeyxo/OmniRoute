@@ -516,7 +516,7 @@ route,original,registered,missing,excluded
 /api/settings/database/vacuum,GET POST,GET POST,,
 /api/settings/export-json,GET,GET,,
 /api/settings/favicon,GET,GET,,
-/api/settings/feature-flags,DELETE GET PUT,,DELETE GET PUT,
+/api/settings/feature-flags,DELETE GET PUT,DELETE GET PUT,,
 /api/settings/free-proxies/[id]/add-to-pool,POST,,POST,
 /api/settings/free-proxies/bulk-add-to-pool,POST,,POST,
 /api/settings/free-proxies,DELETE GET,,DELETE GET,

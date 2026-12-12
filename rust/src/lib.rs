@@ -32,6 +32,7 @@ mod database;
 mod db;
 mod egress;
 mod favicon;
+mod flags;
 mod handoff;
 mod ip_filter;
 mod jobs;

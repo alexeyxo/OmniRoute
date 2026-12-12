@@ -682,7 +682,14 @@ try {
     assert.equal((await request("/api/skills")).skills[0].id, skill.id);
     await request("/api/skills/" + skill.id, undefined, true, "DELETE");
     const beforeBackup = await request("/api/storage/health");
+    const flagRoute = "/api/settings/feature-flags";
+    const setMandatory = (value) =>
+      request(flagRoute, { key: "REQUIRE_API_KEY", value }, true, "PUT");
+    const mandatory = async () =>
+      (await request(flagRoute)).flags.find((f) => f.key === "REQUIRE_API_KEY");
+    await setMandatory("false");
     const backup = await request("/api/db-backups", {}, true, "PUT");
+    await setMandatory("true");
     const storage = await request("/api/storage/health");
     assert.equal(storage.driver, "sqlite");
     assert.ok(storage.sizeBytes > 0);
@@ -694,6 +701,9 @@ try {
     await request("/api/settings/system-prompt", { enabled: false }, true, "PUT");
     assert.equal((await request("/api/settings/system-prompt")).enabled, false);
     await request("/api/db-backups", { backupId: backup.id });
+    // Restoring a trusted local snapshot restores its configuration.
+    assert.equal((await mandatory()).effectiveValue, "false");
+    assert.equal((await mandatory()).source, "db");
     assert.equal((await request("/api/settings/system-prompt")).enabled, true);
     const backupJson = await request("/api/settings/export-json");
     assert.equal(backupJson.settings.password, undefined);
@@ -712,12 +722,18 @@ try {
     const file = await fetch(root + "/api/db-backups/export", { headers: { cookie } });
     const buffer = await file.arrayBuffer();
     await request("/api/settings/system-prompt", { enabled: false }, true, "PUT");
+    // A database imported from outside must preserve local authentication.
+    await setMandatory("true");
     const restored = await fetch(root + "/api/db-backups/import", {
       method: "POST",
       headers: { cookie, "content-type": "application/octet-stream" },
       body: buffer,
     });
     assert.equal(restored.status, 200);
+    assert.equal((await mandatory()).effectiveValue, "true");
+    assert.equal((await mandatory()).source, "db");
+    await setMandatory(undefined);
+    assert.equal((await mandatory()).source, "env");
     assert.equal((await request("/api/settings/system-prompt")).enabled, true);
     await request("/api/keys/" + key.id, undefined, true, "DELETE");
     assert.equal((await call("test/model")).status, 401);
@@ -750,9 +766,19 @@ try {
     });
     assert.equal(alias.path, "/v1/embeddings");
     assert.equal(alias.model, embedding.model);
+    async function catalog(path) {
+      const start = Math.floor(Date.now() / 1000);
+      const { data } = await request(path);
+      const end = Math.floor(Date.now() / 1000);
+      assert.ok(data.length > 0);
+      return data.map(({ created, ...model }) => {
+        assert.ok(Number.isInteger(created) && created >= start && created <= end, path);
+        return model;
+      });
+    }
     assert.deepEqual(
-      (await request("/api/v1/multimodal-embeddings")).data,
-      (await request("/api/v1/embeddings")).data
+      await catalog("/api/v1/multimodal-embeddings"),
+      await catalog("/api/v1/embeddings")
     );
   }
   if (native) {

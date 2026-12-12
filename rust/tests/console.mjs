@@ -15,6 +15,8 @@ const password = randomBytes(24).toString("hex");
 const env = {
   PATH: process.env.PATH,
   HOME: home,
+  OMNIROUTE_CHAT_VIRTUAL_LANES: "0",
+  EXPOSE_CC_DISCOVERY_ALIASES: "true",
   JWT_SECRET: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
   API_PORT: "0",
@@ -199,6 +201,8 @@ try {
   await checkRadar({ base, api, cookie, data, reference });
   const { checkCompression } = await import("./compression.mjs");
   await checkCompression({ base, api, cookie, data, refDb });
+  const { checkFlags } = await import("./flags.mjs");
+  await checkFlags({ api, cookie, base });
   const { checkPayload } = await import("./payload.mjs");
   await checkPayload({ base, api, cookie });
   const { checkDatabase } = await import("./database.mjs");

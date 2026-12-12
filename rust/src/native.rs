@@ -59,6 +59,10 @@ pub fn routes() -> Router<App> {
             get(keys::manage).patch(keys::manage).delete(keys::manage),
         )
         .route("/api/keys/{id}/reveal", get(keys::manage))
+        .route(
+            "/api/settings/feature-flags",
+            get(flags::handle).put(flags::handle).delete(flags::handle),
+        )
         .route("/api/settings", get(settings).patch(settings))
         .route(
             "/api/settings/ip-filter",
@@ -182,7 +186,11 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         }
         return response;
     }
-    let settings = match app.store.run(|db| dashboard::values(db, "settings")).await {
+    let (settings, require_key) = match app
+        .store
+        .run(|db| Ok((dashboard::values(db, "settings")?, flags::require_key(db)?)))
+        .await
+    {
         Ok(s) => s,
         Err(e) => return internal(e),
     };
@@ -226,7 +234,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             }
         } else if !master
             && !logged
-            && (matches!(env::var("REQUIRE_API_KEY").as_deref(), Ok("true" | "1"))
+            && (require_key
                 || settings.get("requireApiKey") == Some(&Value::Bool(true))
                 || (!initial(&settings)
                     && settings.get("requireLogin") != Some(&Value::Bool(false))))
@@ -234,7 +242,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             return presets::denied(&path, "Authentication required");
         }
     } else if api && !master {
-        let require = matches!(env::var("REQUIRE_API_KEY").as_deref(), Ok("true" | "1"))
+        let require = require_key
             || settings.get("requireApiKey") == Some(&Value::Bool(true))
             || app.key.is_some()
             || (method == Method::GET

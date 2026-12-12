@@ -39,6 +39,7 @@ case "${1:-dev}" in
     node rust/compression.mjs --check
     node rust/radar.mjs --check
     node rust/database.mjs --check
+    node --import tsx/esm rust/flags.mjs --check
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node rust/tests/console.mjs
