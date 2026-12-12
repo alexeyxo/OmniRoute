@@ -1,3 +1,5 @@
+mod deprecated;
+mod inbox;
 pub(crate) mod models;
 use super::*;
 use axum::{extract::Query, http::Method};
@@ -5,6 +7,13 @@ use rusqlite::params;
 use std::collections::BTreeMap;
 pub fn routes() -> Router<App> {
     Router::new()
+        .route("/api/free-models", get(inbox::list))
+        .route("/api/models/new", get(inbox::list))
+        .route("/api/models/new/acknowledge", post(inbox::acknowledge))
+        .route(
+            "/api/providers/deprecated",
+            get(deprecated::handle).post(deprecated::handle),
+        )
         .route(
             "/api/provider-models",
             get(custom)
@@ -217,6 +226,7 @@ pub async fn probe(
     if sync {
         let id = provider.id.clone();
         let list = models.clone();
+        let observed = items.clone();
         if let Err(e) = app
             .store
             .run(move |db| {
@@ -233,6 +243,7 @@ pub async fn probe(
                     }
                 }
                 native::put(&tx, "customModels", &id, &json!(old))?;
+                inbox::observe(&tx, &id, &observed)?;
                 tx.commit()?;
                 Ok(())
             })

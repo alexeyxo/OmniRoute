@@ -207,6 +207,10 @@ try {
   await checkPayload({ base, api, cookie });
   const { checkDatabase } = await import("./database.mjs");
   await checkDatabase({ base, api, cookie, data, reference });
+  const { checkInbox } = await import("./inbox.mjs");
+  await checkInbox({ base, api, cookie, data, refDb });
+  const { checkDeprecated } = await import("./deprecated.mjs");
+  await checkDeprecated({ base, api, cookie, data, refDb });
 } finally {
   server.kill("SIGTERM");
   await exit;

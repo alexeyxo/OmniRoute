@@ -158,10 +158,15 @@ fn snapshot(db: &Connection, dir: &Path, reason: &str, keep: usize) -> Result<()
     }
     Ok(())
 }
+pub(super) fn pre_write(db: &Connection, dir: &Path) -> Result<()> {
+    let keep = read(db)?["backup"]["keepLastNBackups"]
+        .as_u64()
+        .unwrap_or(3) as usize;
+    snapshot(db, dir, "pre-write", keep)
+}
 fn save(db: &Connection, dir: &Path, patch: Value) -> Result<()> {
     let mut config = read(db)?;
-    let keep = config["backup"]["keepLastNBackups"].as_u64().unwrap_or(3) as usize;
-    snapshot(db, dir, "pre-write", keep)?;
+    pre_write(db, dir)?;
     for (section, fields) in patch.as_object().unwrap() {
         for (field, value) in fields.as_object().unwrap() {
             config[section][field] = value.clone();

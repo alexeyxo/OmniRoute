@@ -19,6 +19,7 @@ if (process.platform !== "win32")
   );
 const password = randomBytes(24).toString("hex");
 let hits = 0;
+let offered = [{ id: "synced" }];
 import * as cloudSync from "./cloud.mjs";
 const native = process.argv.includes("--native");
 const mock = createServer(async (req, res) => {
@@ -31,7 +32,7 @@ const mock = createServer(async (req, res) => {
   hits++;
   if (req.method === "GET" && req.url === "/v1/models") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ data: [{ id: "synced" }] }));
+    return res.end(JSON.stringify({ data: offered }));
   }
   let body = "";
   for await (const chunk of req) body += chunk;
@@ -369,6 +370,27 @@ try {
       (await request("/api/provider-models?provider=" + node.id)).models[0].id,
       "synced"
     );
+    const inbox = "/api/models/new";
+    assert.deepEqual(await request(inbox), { totalUnseen: 0, groups: [] });
+    offered.push({ id: "added" }, { id: "added" });
+    await request(path + "/sync-models", {});
+    const added = await request(inbox);
+    assert.equal(added.totalUnseen, 1);
+    assert.equal(added.groups[0].providerName, "Local");
+    const [item] = added.groups[0].models;
+    assert.equal(item.modelId, "added");
+    assert(!item.isFree && Number.isFinite(Date.parse(item.firstSeenAt)));
+    assert.equal(
+      (await request(inbox + "/acknowledge", { models: [{ provider: node.id, modelId: "added" }] }))
+        .acknowledged,
+      1
+    );
+    offered = [{ id: "synced" }];
+    await request(path + "/sync-models", {});
+    offered.push({ id: "added" });
+    await request(path + "/sync-models", {});
+    assert.equal((await request(inbox)).totalUnseen, 0);
+    offered = [{ id: "synced" }];
     const settings = await request(
       "/api/settings/system-prompt",
       { enabled: true, prompt: "Answer briefly" },
