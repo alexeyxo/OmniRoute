@@ -1,6 +1,6 @@
 use super::*;
 use std::sync::LazyLock;
-static DATA: LazyLock<Value> = LazyLock::new(|| {
+pub(super) static DATA: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../a2a.json")).expect("release catalog")
 });
 
@@ -60,27 +60,32 @@ pub(super) fn catalog() -> (String, Value) {
         totals[1],
         totals[2]
     );
-    let mut coverage = json!({"api":{"have":0,"total":23},"cli":{"have":0,"total":21},"config":{"have":0,"total":1}});
+    let mut coverage = catalog::report();
+    let generated = coverage
+        .as_object_mut()
+        .unwrap()
+        .remove("generatedAt")
+        .unwrap();
+    coverage.as_object_mut().unwrap().remove("totalSkills");
+    // The A2A skill keeps fixed category totals even when the web catalog grows.
+    coverage["api"]["total"] = json!(23);
+    coverage["cli"]["total"] = json!(21);
+    coverage["config"]["total"] = json!(1);
     for skill in catalog {
         let field = |k: &str| skill[k].as_str().unwrap_or_default();
-        let actions = skill["actions"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join(", ");
+        let actions = skill[if field("category") == "api" {
+            "endpoints"
+        } else {
+            "cliCommands"
+        }]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
         let id = field("id");
         let category = field("category");
-        if coverage.get(category).is_some()
-            && std::path::Path::new("skills")
-                .join(id)
-                .join("SKILL.md")
-                .exists()
-        {
-            coverage[category]["have"] =
-                json!(coverage[category]["have"].as_u64().unwrap_or(0) + 1);
-        }
         text.push_str(&format!(
             "\n| {id} | {} | {category} | {} | {} | {} |",
             field("name"),
@@ -91,7 +96,7 @@ pub(super) fn catalog() -> (String, Value) {
     }
     (
         text,
-        json!({"coverage":coverage,"totalSkills":catalog.len(),"generatedAt":chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"source":"agent-skills-catalog"}),
+        json!({"coverage":coverage,"totalSkills":catalog.len(),"generatedAt":generated,"source":"agent-skills-catalog"}),
     )
 }
 

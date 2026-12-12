@@ -43,16 +43,7 @@ const providers = Object.entries(AI_PROVIDERS).map(([id, p]) => {
     modelCount: r?.models?.length || 0,
   };
 });
-const catalog = getCatalog().map(
-  ({ id, name, category, area, endpoints, cliCommands, rawUrl }) => ({
-    id,
-    name,
-    category,
-    area,
-    actions: category === "api" ? endpoints : cliCommands,
-    rawUrl,
-  })
-);
+const catalog = getCatalog();
 const metadata = buildAgentCardMetadata("", []);
 delete metadata.url;
 const output =

@@ -296,6 +296,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         };
         req.extensions_mut().insert(jobs::Owner(owner));
     }
+    let catalog_raw =
+        method == Method::GET && path.starts_with("/api/agent-skills/") && path.ends_with("/raw");
     let agent_card = method == Method::GET
         && matches!(
             path.as_str(),
@@ -343,7 +345,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     response
         .headers_mut()
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
-    if agent_card && response.status().is_success() {
+    if (agent_card || catalog_raw) && response.status().is_success() {
         return response;
     }
     let cache = if response

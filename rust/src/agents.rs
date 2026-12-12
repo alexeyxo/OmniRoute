@@ -1,3 +1,4 @@
+mod catalog;
 mod discovery;
 mod execution;
 mod insights;
@@ -10,6 +11,14 @@ use uuid::Uuid;
 
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
+        .route("/api/agent-skills", get(catalog::list))
+        .route(
+            "/api/agent-skills/generate",
+            post(catalog::generate::handle),
+        )
+        .route("/api/agent-skills/coverage", get(catalog::coverage))
+        .route("/api/agent-skills/{id}", get(catalog::detail))
+        .route("/api/agent-skills/{id}/raw", get(catalog::raw))
         .route("/a2a", post(a2a))
         .route("/.well-known/agent.json", get(discovery::serve))
         .route("/.well-known/agent-card.json", get(discovery::serve))

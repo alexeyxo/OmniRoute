@@ -82,6 +82,8 @@ try {
   try {
     const { checkSettingsView } = await import("./settings-view.mjs");
     await checkSettingsView({ cookie, api, base, dbs });
+    const { checkCatalog } = await import("./catalog.mjs");
+    await checkCatalog({ base, cookie, api });
     const { checkDiscovery } = await import("./discovery.mjs");
     await checkDiscovery({ base, cookie, dbs });
     const { checkPurge } = await import("./purge.mjs");
