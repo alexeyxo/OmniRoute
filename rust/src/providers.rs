@@ -249,15 +249,16 @@ pub async fn media(
     uri: axum::http::Uri,
     policy: Option<axum::Extension<keys::Policy>>,
 ) -> Response {
-    let (kind, endpoint) = if uri.path().ends_with("/embeddings") {
-        ("embedding", "embeddings")
-    } else if uri.path().ends_with("/images/generations") {
-        ("image", "images")
-    } else if uri.path().ends_with("/videos/generations") {
-        ("video", "videos")
-    } else {
-        ("music", "music")
-    };
+    let (kind, endpoint) =
+        if uri.path().ends_with("/embeddings") || uri.path().ends_with("/multimodal-embeddings") {
+            ("embedding", "embeddings")
+        } else if uri.path().ends_with("/images/generations") {
+            ("image", "images")
+        } else if uri.path().ends_with("/videos/generations") {
+            ("video", "videos")
+        } else {
+            ("music", "music")
+        };
     let snapshot = match app.current().await {
         Ok(s) => s,
         Err(e) => return internal(e),

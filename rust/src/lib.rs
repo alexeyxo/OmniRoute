@@ -25,6 +25,7 @@ mod cloud_sync;
 mod compat;
 mod config;
 mod connections;
+mod console;
 mod dashboard;
 mod db;
 mod egress;
@@ -334,6 +335,13 @@ fn router(state: App) -> Result<Router> {
                 .route(&format!("{prefix}/"), get(models))
         }
         app = app.route(&format!("{prefix}/models"), get(models));
+        let alias = post(proxy::forward);
+        let alias = if state.server.is_some() {
+            alias.get(providers::media)
+        } else {
+            alias
+        };
+        app = app.route(&format!("{prefix}/multimodal-embeddings"), alias);
         for endpoint in proxy::PATHS {
             if state.server.is_some() && *endpoint == "search" {
                 continue;

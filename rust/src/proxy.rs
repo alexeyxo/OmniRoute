@@ -130,7 +130,9 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     }) {
         return bad("Invalid response path");
     }
-    let endpoint = if suffix.is_some() {
+    let endpoint = if path.ends_with("/multimodal-embeddings") && suffix.is_none() {
+        &"embeddings"
+    } else if suffix.is_some() {
         &"responses"
     } else {
         let Some(endpoint) = PATHS.iter().find(|e| path.ends_with(&format!("/{e}"))) else {

@@ -34,6 +34,10 @@ export async function check({ root, cookie, request, provider }) {
   const taskId = events[1].params.task.id;
   const stored = (await call("tasks/get", { taskId })).result.task;
   assert.equal(stored.artifacts[0].content, "hi");
+  assert.deepEqual(
+    stored.events.map((e) => e.state),
+    ["submitted", "working", "completed"]
+  );
   assert.equal(stored.state, "completed");
   assert.equal(Date.parse(stored.expiresAt) - Date.parse(stored.createdAt), 300000);
   const owner = await request("/api/keys", { name: "A2A isolated", allowedModels: ["other/*"] });

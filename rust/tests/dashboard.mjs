@@ -740,6 +740,18 @@ try {
   });
   assert.equal(embedding.path, "/v1/embeddings");
   assert.equal(embedding.model, "local-embedding");
+  if (native) {
+    const alias = await request("/api/v1/multimodal-embeddings", {
+      model: "test/local-embedding",
+      input: "image caption",
+    });
+    assert.equal(alias.path, "/v1/embeddings");
+    assert.equal(alias.model, embedding.model);
+    assert.deepEqual(
+      (await request("/api/v1/multimodal-embeddings")).data,
+      (await request("/api/v1/embeddings")).data
+    );
+  }
   await request("/api/combos/reorder", { comboIds: [combo.id] });
   await request("/api/model-combo-mappings/" + mapping.id, undefined, true, "DELETE");
   const { webhook } = await request("/api/webhooks", { url: "http://127.0.0.1:1234/hook" });

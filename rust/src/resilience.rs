@@ -3,42 +3,142 @@ use axum::{extract::Query, http::Method};
 use native::rows;
 use rusqlite::{Connection, params};
 use std::collections::{BTreeMap, BTreeSet};
-// Both MCP and HTTP updates must reach the same queue settings used by proxy.rs.
-pub(super) fn apply_profile(db: &Connection, patch: &Value) -> Result<()> {
-    let settings = dashboard::values(db, "settings")?;
-    for (field, key) in [
-        ("profiles", "providerProfiles"),
-        ("defaults", "rateLimitDefaults"),
-        ("requestQueue", "rateLimitDefaults"),
-        ("connectionCooldown", "connectionCooldown"),
-        ("providerBreaker", "providerBreaker"),
-    ] {
-        let Some(fields) = patch.get(field).and_then(Value::as_object) else {
-            continue;
-        };
-        let mut next = settings
-            .get(key)
-            .and_then(Value::as_object)
-            .cloned()
-            .unwrap_or_default();
-        for (name, value) in fields {
-            let name = if field == "requestQueue" && name == "minTimeBetweenRequestsMs" {
-                "minTimeBetweenRequests"
+// Public defaults from the 3.8.56 GET handler. The paired test checks this snapshot.
+static DEFAULTS: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!("../schema/resilience.json"))
+        .expect("embedded resilience settings")
+});
+
+fn overlay(target: &mut Value, patch: &Value) {
+    if let (Some(dst), Some(src)) = (target.as_object_mut(), patch.as_object()) {
+        for (key, value) in src {
+            overlay(dst.entry(key).or_insert(Value::Null), value);
+        }
+    } else {
+        *target = patch.clone();
+    }
+}
+
+fn legacy_patch(settings: &mut Value, patch: &Value) {
+    if let Some(fields) = patch.get("defaults").and_then(Value::as_object) {
+        for (key, value) in fields {
+            let field = if key == "minTimeBetweenRequests" {
+                "minTimeBetweenRequestsMs"
             } else {
-                name.as_str()
+                key.as_str()
             };
-            if let (Some(old), Some(changes)) = (
-                next.get_mut(name).and_then(Value::as_object_mut),
-                value.as_object(),
-            ) {
-                old.extend(changes.clone());
-            } else {
-                next.insert(name.to_owned(), value.clone());
+            if settings["requestQueue"].get(field).is_some() {
+                settings["requestQueue"][field] = value.clone();
             }
         }
-        native::put(db, "settings", key, &Value::Object(next))?;
     }
-    Ok(())
+    for kind in ["oauth", "apikey"] {
+        let source = &patch["profiles"][kind];
+        let cooldown = &mut settings["connectionCooldown"][kind];
+        let rate = source["rateLimitCooldown"].as_u64();
+        if let Some(base) = source["transientCooldown"]
+            .as_u64()
+            .into_iter()
+            .chain(rate.filter(|v| *v > 0))
+            .max()
+        {
+            cooldown["baseCooldownMs"] = base.into();
+        }
+        if let Some(rate) = rate {
+            cooldown["useUpstreamRetryHints"] = (rate == 0).into();
+        }
+        if let Some(level) = source.get("maxBackoffLevel") {
+            cooldown["maxBackoffSteps"] = level.clone();
+        }
+        for (old, new) in [
+            ("circuitBreakerThreshold", "failureThreshold"),
+            ("circuitBreakerReset", "resetTimeoutMs"),
+        ] {
+            if let Some(v) = source.get(old) {
+                settings["providerBreaker"][kind][new] = v.clone();
+            }
+        }
+    }
+}
+
+fn resolved(db: &Connection, patch: Option<&Value>) -> Result<Value> {
+    let stored = dashboard::values(db, "settings")?;
+    let mut view = DEFAULTS.clone();
+    if let Some(previous) = stored.get("resilienceSettings").filter(|v| v.is_object()) {
+        overlay(&mut view, previous);
+    } else {
+        legacy_patch(
+            &mut view,
+            &json!({"profiles":stored.get("providerProfiles"),"defaults":stored.get("rateLimitDefaults")}),
+        );
+        for key in ["connectionCooldown", "providerBreaker"] {
+            if let Some(v) = stored.get(key).filter(|v| v.is_object()) {
+                overlay(&mut view[key], v);
+            }
+        }
+    }
+    if let Some(patch) = patch {
+        for (key, value) in patch.as_object().into_iter().flatten() {
+            if key != "legacy" && DEFAULTS.get(key).is_some() {
+                if key == "providerQuotaOverrides" {
+                    view[key] = value.clone();
+                } else {
+                    overlay(&mut view[key], value);
+                }
+            }
+        }
+        legacy_patch(&mut view, patch);
+    }
+    let q = &view["requestQueue"];
+    let defaults = json!({"requestsPerMinute":q["requestsPerMinute"],"minTimeBetweenRequests":q["minTimeBetweenRequestsMs"],"concurrentRequests":q["concurrentRequests"]});
+    view["legacy"]["defaults"] = defaults;
+    for kind in ["oauth", "apikey"] {
+        let cooldown = &view["connectionCooldown"][kind];
+        let breaker = &view["providerBreaker"][kind];
+        view["legacy"]["profiles"][kind] = json!({
+            "transientCooldown":cooldown["baseCooldownMs"],
+            "rateLimitCooldown":if cooldown["useUpstreamRetryHints"]==true {json!(0)} else {cooldown["baseCooldownMs"].clone()},
+            "maxBackoffLevel":cooldown["maxBackoffSteps"],
+            "circuitBreakerThreshold":breaker["failureThreshold"],
+            "degradationThreshold":breaker["degradationThreshold"],
+            "circuitBreakerReset":breaker["resetTimeoutMs"]
+        });
+    }
+    Ok(view)
+}
+
+fn sparse(value: &Value, default: &Value) -> Option<Value> {
+    if value == default {
+        return None;
+    }
+    let Some(fields) = value.as_object() else {
+        return Some(value.clone());
+    };
+    let changed: serde_json::Map<_, _> = fields
+        .iter()
+        .filter_map(|(k, v)| sparse(v, &default[k]).map(|item| (k.clone(), item)))
+        .collect();
+    (!changed.is_empty()).then_some(Value::Object(changed))
+}
+
+// MCP and HTTP updates share one transaction with the runtime queue and breaker settings.
+pub(super) fn apply_profile(db: &Connection, patch: &Value) -> Result<Value> {
+    let view = resolved(db, Some(patch))?;
+    let mut changed = sparse(&view, &DEFAULTS).unwrap_or_else(|| json!({}));
+    changed.as_object_mut().unwrap().remove("legacy");
+    for (key, value) in [
+        ("resilienceSettings", &changed),
+        ("rateLimitDefaults", &view["legacy"]["defaults"]),
+        ("providerProfiles", &view["legacy"]["profiles"]),
+        ("requestRetry", &view["waitForCooldown"]["maxRetries"]),
+        (
+            "maxRetryIntervalSec",
+            &view["waitForCooldown"]["maxRetryWaitSec"],
+        ),
+    ] {
+        native::put(db, "settings", key, value)?;
+    }
+    Ok(view)
 }
 
 pub fn routes() -> Router<App> {
@@ -210,11 +310,6 @@ async fn state(
         )
             .into_response();
     }
-    let overview = if uri.path() == "/api/resilience" {
-        app.server.as_ref().unwrap().pace.overview().await
-    } else {
-        Value::Null
-    };
     let action = move |db: &Connection| -> Result<Response> {
         let tx = db.unchecked_transaction()?;
         let range = q.get("range").map_or("24h", String::as_str);
@@ -250,20 +345,7 @@ async fn state(
                 json!({"timeRange":range,"bucketSizeMinutes":bucket,"providers":providers,"data":data})
             }
             "/api/usage/quota" => quota(&tx, &q)?,
-            "/api/compliance/audit-log" => {
-                let num =
-                    |key: &str, n: u32| q.get(key).and_then(|s| s.parse::<u32>().ok()).unwrap_or(n);
-                json!(rows(
-                    &tx,
-                    "SELECT id,method action,path resource,status,'dashboard' actor,created timestamp FROM native_audit WHERE (?1 IS NULL OR method=?1) AND (?2 IS NULL OR ?2='dashboard') ORDER BY id DESC LIMIT ?3 OFFSET ?4",
-                    params![
-                        q.get("action"),
-                        q.get("actor"),
-                        num("limit", 50).min(500),
-                        num("offset", 0)
-                    ]
-                )?)
-            }
+            "/api/compliance/audit-log" => return audit(&tx, &q),
             "/api/resilience/reset" | "/api/monitoring/health" => {
                 let count = tx.execute("DELETE FROM domain_circuit_breakers", [])?;
                 if uri.path().ends_with("/reset") {
@@ -282,53 +364,25 @@ async fn state(
                 tx.execute("DELETE FROM domain_lockout_state WHERE identifier=?", [id])?;
                 json!({"success":true,"action":"unlocked","identifier":id})
             }
-            _ => {
-                if method == Method::PATCH {
-                    let mut data = match validation::normalize("resilience", data) {
-                        Ok(v) => v,
-                        Err(e) => return Ok(bad(e)),
-                    };
-                    apply_profile(&tx, &data)?;
-                    data["ok"] = true.into();
-                    tx.commit()?;
-                    return Ok(Json(data).into_response());
-                }
-                let settings = dashboard::values(&tx, "settings")?;
-                let profiles = settings
-                    .get("providerProfiles")
-                    .cloned()
-                    .unwrap_or_else(|| CONFIG["profiles"].clone());
-                let mut defaults = CONFIG["defaults"].clone();
-                if let Some(changes) = settings.get("rateLimitDefaults").and_then(Value::as_object)
-                {
-                    defaults.as_object_mut().unwrap().extend(changes.clone());
-                }
+            "/api/policies" => {
                 let cb = rows(&tx, "SELECT * FROM domain_circuit_breakers", [])?;
                 let locks = rows(
                     &tx,
                     "SELECT identifier,locked_until FROM domain_lockout_state WHERE locked_until>unixepoch()*1000",
                     [],
                 )?;
-                if uri.path() == "/api/policies" {
-                    json!({"circuitBreakers":cb,"lockedIdentifiers":locks})
-                } else {
-                    let mut queue = defaults.clone();
-                    if let Some(value) = queue
-                        .as_object_mut()
-                        .unwrap()
-                        .remove("minTimeBetweenRequests")
-                    {
-                        queue["minTimeBetweenRequestsMs"] = value;
-                    }
-                    let mut result = json!({"requestQueue":queue,"profiles":profiles,"defaults":defaults,"circuitBreakers":cb,"rateLimitStatus":overview});
-                    for key in ["providerBreaker", "connectionCooldown"] {
-                        if let Some(v) = settings.get(key) {
-                            result[key] = v.clone();
-                        }
-                    }
-                    result
-                }
+                json!({"circuitBreakers":cb,"lockedIdentifiers":locks})
             }
+            _ if method == Method::PATCH => {
+                let patch = match validation::normalize("resilience", data) {
+                    Ok(v) => v,
+                    Err(e) => return Ok(bad(e)),
+                };
+                let mut view = apply_profile(&tx, &patch)?;
+                view["ok"] = true.into();
+                view
+            }
+            _ => resolved(&tx, None)?,
         };
         tx.commit()?;
         Ok(Json(result).into_response())
@@ -343,4 +397,75 @@ pub fn quota(db: &Connection, q: &BTreeMap<String, String>) -> Result<Value> {
         params![q.get("provider"), q.get("connectionId")],
     )?;
     Ok(json!({"providers":providers,"meta":{"generatedAt":chrono::Utc::now(),"filters":q}}))
+}
+
+fn audit(db: &Connection, query: &BTreeMap<String, String>) -> Result<Response> {
+    let page = |name: &str, fallback: i64, min: i64, max: i64| {
+        query
+            .get(name)
+            .and_then(|s| s.parse::<i64>().ok())
+            .unwrap_or(fallback)
+            .clamp(min, max)
+    };
+    let limit = page("limit", 50, 1, 500);
+    let offset = page("offset", 0, 0, 10000);
+    let param = |name: &str, alias: &str| {
+        query
+            .get(name)
+            .filter(|s| !s.is_empty())
+            .or_else(|| query.get(alias))
+            .filter(|s| !s.is_empty())
+    };
+    // Keep the HTTP code in details. The dashboard filters on semantic status strings.
+    let source =
+        "FROM (SELECT id, created timestamp, method action, 'dashboard' actor, path target,
+        'api' resource_type, NULL request_id, NULL ip_address, status code, elapsed,
+        CASE WHEN status >= 400 THEN 'error' ELSE 'success' END AS status FROM native_audit)
+        WHERE (?1 IS NULL OR action LIKE '%'||?1||'%')
+        AND (?2 IS NULL OR actor LIKE '%'||?2||'%')
+        AND (?3 IS NULL OR target LIKE '%'||?3||'%')
+        AND (?4 IS NULL OR resource_type LIKE '%'||?4||'%')
+        AND (?5 IS NULL OR status LIKE '%'||?5||'%')
+        AND (?6 IS NULL OR request_id LIKE '%'||?6||'%')
+        AND (?7 IS NULL OR datetime(timestamp)>=datetime(?7))
+        AND (?8 IS NULL OR datetime(timestamp)<=datetime(?8))
+        AND (?9=0 OR action IN ('DELETE','PUT','PATCH') OR code>=400)";
+    let args = params![
+        query.get("action"),
+        query.get("actor"),
+        query.get("target"),
+        param("resourceType", "resource_type"),
+        query.get("status"),
+        param("requestId", "request_id"),
+        param("from", "since"),
+        param("to", "until"),
+        query.get("level").is_some_and(|v| v == "high")
+    ];
+    let total: i64 = db.query_row(&format!("SELECT count(*) {source}"), args, |row| row.get(0))?;
+    let mut entries = rows(
+        db,
+        &format!("SELECT * {source} ORDER BY timestamp DESC,id DESC LIMIT {limit} OFFSET {offset}"),
+        args,
+    )?;
+    for row in &mut entries {
+        let details = json!({"statusCode":row["code"],"durationMs":row["elapsed"]});
+        row["createdAt"] = row["timestamp"].clone();
+        row["details"] = details.clone();
+        row["metadata"] = details;
+        row["resource_type"] = row["resourceType"].clone();
+        row.as_object_mut().unwrap().remove("elapsed");
+        row.as_object_mut().unwrap().remove("code");
+        for field in ["requestId", "request_id", "ip", "ip_address"] {
+            row[field] = Value::Null;
+        }
+    }
+    Ok((
+        [
+            ("x-total-count", total.to_string()),
+            ("x-page-limit", limit.to_string()),
+            ("x-page-offset", offset.to_string()),
+        ],
+        Json(entries),
+    )
+        .into_response())
 }

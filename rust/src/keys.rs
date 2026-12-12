@@ -54,7 +54,7 @@ fn within(value: &Value) -> bool {
         n >= start && n < end
     }
 }
-fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
+pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
     let mut v = admin::row_value(r, false)?;
     for f in ["allowedModels", "allowedConnections", "accessSchedule"] {
         v[f] = match v[f].as_str() {

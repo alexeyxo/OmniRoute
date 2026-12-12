@@ -38,6 +38,7 @@ case "${1:-dev}" in
     cargo build --locked --example routes
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
+    node rust/tests/console.mjs
     exec node rust/tests/dashboard.mjs --native
     ;;
   dev)

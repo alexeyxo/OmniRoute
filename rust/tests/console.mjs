@@ -1,0 +1,140 @@
+// Exercise the real TypeScript handlers against an isolated reference database.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, rm, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import "tsx/esm";
+const home = await mkdtemp(join(tmpdir(), "omni-console-"));
+const data = join(home, "native");
+const reference = join(home, "reference");
+const password = randomBytes(24).toString("hex");
+const env = {
+  PATH: process.env.PATH,
+  HOME: home,
+  JWT_SECRET: randomBytes(32).toString("hex"),
+  INITIAL_PASSWORD: password,
+  API_PORT: "0",
+};
+await mkdir(reference);
+Object.assign(process.env, env, { DATA_DIR: reference });
+const server = spawn("target/debug/omniroute", ["--server"], {
+  env: { ...env, DATA_DIR: data },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+const exit = once(server, "exit");
+try {
+  const first = await Promise.race([
+    once(server.stdout, "data"),
+    exit.then(() => {
+      throw Error("Startup failed");
+    }),
+  ]);
+  const base = new URL(first[0].toString().split(" ")[1]).origin;
+  const api = (path, options = {}) => fetch(base + "/api/" + path, options);
+  const login = await api("auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const get = async (path) => {
+    const r = await api(path, { headers: { cookie } });
+    assert.equal(r.status, 200, path);
+    return r.json();
+  };
+  for (const route of [
+    "auth/csrf",
+    "usage/call-logs/filters",
+    "network/info",
+    "cli-tools/keys",
+    "resilience",
+  ]) {
+    assert.equal((await api(route)).status, 401, route);
+  }
+  const csrf = await api("auth/csrf", { headers: { cookie } });
+  assert.equal(csrf.headers.get("cache-control"), "no-store");
+  const issued = await csrf.json();
+  const { issueDashboardCsrfToken, validateDashboardCsrfToken } =
+    await import("../../src/server/authz/csrf.ts");
+  const request = new Request(base, { headers: { cookie, "x-omniroute-csrf": issued.token } });
+  assert.deepEqual(issued, issueDashboardCsrfToken(request, Date.parse(issued.expiresAt) - 600000));
+  assert(validateDashboardCsrfToken(request));
+  assert(!validateDashboardCsrfToken(request, Date.parse(issued.expiresAt) + 1000));
+  const net = await get("network/info");
+  assert.equal(net.localUrl, "http://localhost:" + new URL(base).port + "/v1");
+  assert(Array.isArray(net.lanUrls));
+  assert.deepEqual(await get("cli-tools/keys"), { keys: [], total: 0 });
+  const { GET, PATCH } = await import("../../src/app/api/resilience/route.ts");
+  const baseline = await GET();
+  assert.equal(baseline.status, 200);
+  const { getCallLogFilterOptions } = await import("../../src/lib/usage/callLogFilterOptions.ts");
+  const dbs = [data, reference].map((d) => new DatabaseSync(join(d, "storage.sqlite")));
+  try {
+    for (const db of dbs) {
+      db.exec(`INSERT INTO call_logs (id,timestamp,model,requested_model,provider,account,connection_id,api_key_id,api_key_name)
+ VALUES ('fixture1',datetime('now'),'b','a','prov','old','abc','k1','demo'),('fixture2',datetime('now'),'a','-','test','dropped',null,null,null);
+ INSERT INTO provider_connections(id,provider,auth_type,name,is_active,created_at,updated_at)
+ VALUES('abc','prov','apikey','renamed',1,datetime('now'),datetime('now'));`);
+    }
+    dbs[0].exec(
+      "INSERT INTO a2a_tasks(id,state,skill_id) VALUES('cancel-demo','working','smart-routing')"
+    );
+    const cancel = await api("a2a/tasks/cancel-demo/cancel", {
+      method: "POST",
+      headers: { cookie },
+    });
+    assert.equal(cancel.status, 200);
+    const task = (await get("a2a/tasks")).tasks.find((t) => t.id === "cancel-demo");
+    assert.deepEqual(task.artifacts, []);
+    assert.deepEqual(
+      task.events.map((e) => e.state),
+      ["submitted", "working", "cancelled"]
+    );
+    const log = await api("compliance/audit-log?target=cancel-demo&limit=1", {
+      headers: { cookie },
+    });
+    assert.equal(log.headers.get("x-page-limit"), "1");
+    assert.equal(log.headers.get("x-total-count"), "1");
+    const [entry] = await log.json();
+    assert.equal(entry.status, "success");
+    assert.equal(entry.target, "/api/a2a/tasks/cancel-demo/cancel");
+    assert.equal(entry.details.statusCode, 200);
+    assert.equal(entry.createdAt, entry.timestamp);
+    const filters = await get("usage/call-logs/filters");
+    assert.deepEqual(filters, { ...(await getCallLogFilterOptions()), configuredKeys: [] });
+  } finally {
+    for (const db of dbs) db.close();
+  }
+  console.log("CSRF, client keys, network info and log filter options passed");
+  assert.deepEqual(await get("resilience"), await baseline.json());
+  for (const patch of [
+    {
+      requestQueue: { requestsPerMinute: 88 },
+      providerBreaker: { oauth: { failureThreshold: 9 } },
+    },
+    { waitForCooldown: { maxRetries: 6 } },
+    { defaults: { minTimeBetweenRequests: 150 } },
+  ]) {
+    const options = {
+      method: "PATCH",
+      headers: { cookie, "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    };
+    const upstream = await PATCH(new Request(base + "/api/resilience", options));
+    const native = await api("resilience", options);
+    assert.equal(upstream.status, 200, JSON.stringify(patch));
+    assert.equal(native.status, upstream.status);
+    assert.deepEqual(await native.json(), await upstream.json());
+    assert.deepEqual(await get("resilience"), await (await GET()).json());
+  }
+  console.log("Resilience GET and consecutive PATCH responses match TypeScript");
+} finally {
+  server.kill("SIGTERM");
+  await exit;
+  await rm(home, { recursive: true, force: true });
+}

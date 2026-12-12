@@ -72,7 +72,8 @@ fn task(db: &Connection, id: &str, cancel: bool) -> Result<Option<Value>> {
     }
     Ok(rows(db, "SELECT * FROM a2a_tasks WHERE id=?", [id])?
         .pop()
-        .map(task_view))
+        .map(|v| task_view(db, v))
+        .transpose()?)
 }
 fn task_stats(db: &Connection, active_streams: usize) -> Result<Value> {
     let mut stats = rows(
@@ -95,7 +96,7 @@ fn task_stats(db: &Connection, active_streams: usize) -> Result<Value> {
     stats["activeStreams"] = json!(active_streams);
     Ok(stats)
 }
-fn task_view(mut v: Value) -> Value {
+fn task_view(db: &Connection, mut v: Value) -> Result<Value> {
     if v["state"] == "canceled" {
         v["state"] = json!("cancelled");
     }
@@ -105,7 +106,26 @@ fn task_view(mut v: Value) -> Value {
             v[b] = serde_json::from_str(s).unwrap_or_default();
         }
     }
-    v
+    if !v["artifacts"].is_array() {
+        v["artifacts"] = json!([]);
+    }
+    let mut stmt=db.prepare_cached("SELECT strftime('%Y-%m-%dT%H:%M:%fZ',created_at),event_type,data_json FROM a2a_task_events WHERE task_id=? ORDER BY id")?;
+    let events = stmt
+        .query_map([v["id"].as_str().unwrap_or_default()], |r| {
+            let state: String = r.get(1)?;
+            let mut event = json!({"timestamp":r.get::<_,Option<String>>(0)?,
+            "state":if state=="canceled" {"cancelled"} else {&state}});
+            if let Some(data) = r.get::<_, Option<String>>(2)?
+                && let Ok(data) = serde_json::from_str::<Value>(&data)
+                && let Some(message) = data["message"].as_str()
+            {
+                event["message"] = message.into();
+            }
+            Ok(event)
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    v["events"] = events.into();
+    Ok(v)
 }
 async fn transport(app: &App, expected: &str) -> std::result::Result<Arc<Snapshot>, Response> {
     let snapshot = app.current().await.map_err(internal)?;
@@ -208,8 +228,8 @@ async fn read(
                     params![state, skill, limit, offset],
                 )?
                 .into_iter()
-                .map(task_view)
-                .collect::<Vec<_>>();
+                .map(|v| task_view(db, v))
+                .collect::<Result<Vec<_>>>()?;
                 json!({"tasks":tasks,"total":total,"limit":limit,"offset":offset})
             }
             p if p.starts_with("/api/a2a/tasks/") => {
@@ -728,7 +748,8 @@ fn acp(
 #[test]
 fn task_ttl() -> Result<()> {
     let db = Connection::open_in_memory()?;
-    db.execute_batch("CREATE TABLE a2a_tasks(id TEXT,state TEXT,expires_at TEXT,updated_at TEXT,completed_at TEXT);
+    db.execute_batch("CREATE TABLE a2a_task_events(id INTEGER PRIMARY KEY,task_id TEXT,event_type TEXT,created_at TEXT,data_json TEXT);
+    CREATE TABLE a2a_tasks(id TEXT,state TEXT,expires_at TEXT,updated_at TEXT,completed_at TEXT);
     INSERT INTO a2a_tasks VALUES('a','working',datetime('now','-2 minutes'),datetime('now','-20 minutes'),NULL),
     ('b','completed',datetime('now','-12 minutes'),datetime('now','-11 minutes'),NULL),
     ('c','working',datetime('now','+4 minutes'),datetime('now'),NULL),

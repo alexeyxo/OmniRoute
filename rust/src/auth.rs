@@ -111,15 +111,17 @@ pub async fn login(State(app): State<App>, Json(data): Json<Value>) -> Response 
     }
 }
 
+fn session_cookie(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get("cookie")?
+        .to_str()
+        .ok()?
+        .split(';')
+        .find_map(|c| c.trim().strip_prefix("auth_token="))
+}
+
 pub fn valid(app: &App, headers: &HeaderMap) -> bool {
-    let Some(token) = headers
-        .get("cookie")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| {
-            s.split(';')
-                .find_map(|c| c.trim().strip_prefix("auth_token="))
-        })
-    else {
+    let Some(token) = session_cookie(headers) else {
         return false;
     };
     let mut validation = Validation::new(Algorithm::HS256);
@@ -147,4 +149,23 @@ pub fn issue(app: &App) -> Response {
         Ok(token) => cookie(&token, false),
         Err(e) => internal(e.into()),
     }
+}
+
+pub async fn csrf(State(app): State<App>, headers: HeaderMap) -> Response {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use hmac::{Hmac, Mac};
+    use sha2::{Digest, Sha256};
+    let mut result = json!({"token":null,"expiresAt":null});
+    if let Some(session) = session_cookie(&headers).filter(|_| valid(&app, &headers)) {
+        let expiry = chrono::Utc::now().timestamp() + 600;
+        let hash = URL_SAFE_NO_PAD.encode(Sha256::digest(session));
+        let key = &app.server.as_ref().unwrap().jwt;
+        let mut mac =
+            Hmac::<Sha256>::new_from_slice(key.trim().as_bytes()).expect("valid HMAC key");
+        mac.update(format!("omniroute-dashboard-csrf-v1\n{expiry}\n{hash}").as_bytes());
+        let tag = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
+        result = json!({"token":format!("v1.{expiry}.{tag}"),
+            "expiresAt":chrono::DateTime::from_timestamp(expiry,0).unwrap().to_rfc3339_opts(chrono::SecondsFormat::Millis,true)});
+    }
+    ([("cache-control", "no-store")], Json(result)).into_response()
 }

@@ -28,7 +28,7 @@ export async function check({ request, provider }) {
   );
   assert.equal((await call("set_resilience_profile", { profile: "balanced" })).applied, true);
   const resilience = await request("/api/resilience");
-  assert.equal(resilience.defaults.requestsPerMinute, 100);
+  assert.equal(resilience.legacy.defaults.requestsPerMinute, 100);
   assert.equal(resilience.requestQueue.requestsPerMinute, 100);
   assert.equal(resilience.requestQueue.minTimeBetweenRequestsMs, 200);
   assert.equal(resilience.connectionCooldown.oauth.baseCooldownMs, 60000);
