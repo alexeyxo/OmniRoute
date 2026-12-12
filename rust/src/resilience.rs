@@ -1,3 +1,4 @@
+mod cooldowns;
 use super::*;
 use axum::{extract::Query, http::Method};
 use native::rows;
@@ -144,6 +145,10 @@ pub(super) fn apply_profile(db: &Connection, patch: &Value) -> Result<Value> {
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/resilience", get(state).patch(state))
+        .route(
+            "/api/resilience/cooldowns",
+            get(cooldowns::handler).post(cooldowns::handler),
+        )
         .route("/api/resilience/reset", post(state))
         .route("/api/monitoring/health", axum::routing::delete(state))
         .route("/api/policies", get(state).post(state))

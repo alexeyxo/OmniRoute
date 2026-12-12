@@ -33,6 +33,7 @@ pub fn routes() -> Router<App> {
         .merge(compat::routes())
         .merge(registered::routes())
         .merge(radar::routes())
+        .merge(presets::routes())
         .merge(operations::routes())
         .merge(egress::routes())
         .merge(search::routes())
@@ -128,6 +129,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             return error(StatusCode::FORBIDDEN, "IP is not allowed");
         }
     }
+    if presets::matches(&path) && method == Method::OPTIONS {
+        return next.run(req).await;
+    }
     if path.starts_with("/api/radar/") {
         if method == Method::OPTIONS {
             return next.run(req).await;
@@ -185,7 +189,28 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             path.as_str(),
             "/api/settings/require-login" | "/api/monitoring/health"
         ));
-    if api && !master {
+    if presets::matches(&path) {
+        if let Some(k) = token.filter(|_| !master) {
+            let key = k.to_owned();
+            match app
+                .store
+                .run(move |db| keys::authorize(db, key, None, false))
+                .await
+            {
+                Ok(Ok(_)) => {}
+                Ok(Err(_)) => return presets::denied(&path, "Invalid API key"),
+                Err(e) => return internal(e),
+            }
+        } else if !master
+            && !logged
+            && (matches!(env::var("REQUIRE_API_KEY").as_deref(), Ok("true" | "1"))
+                || settings.get("requireApiKey") == Some(&Value::Bool(true))
+                || (!initial(&settings)
+                    && settings.get("requireLogin") != Some(&Value::Bool(false))))
+        {
+            return presets::denied(&path, "Authentication required");
+        }
+    } else if api && !master {
         let require = matches!(env::var("REQUIRE_API_KEY").as_deref(), Ok("true" | "1"))
             || settings.get("requireApiKey") == Some(&Value::Bool(true))
             || app.key.is_some()

@@ -70,10 +70,10 @@ fn task(db: &Connection, id: &str, cancel: bool) -> Result<Option<Value>> {
     if cancel {
         db.execute("UPDATE a2a_tasks SET state='cancelled',updated_at=datetime('now'),completed_at=datetime('now') WHERE id=? AND state IN ('submitted','working')",[id])?;
     }
-    Ok(rows(db, "SELECT * FROM a2a_tasks WHERE id=?", [id])?
+    rows(db, "SELECT * FROM a2a_tasks WHERE id=?", [id])?
         .pop()
         .map(|v| task_view(db, v))
-        .transpose()?)
+        .transpose()
 }
 fn task_stats(db: &Connection, active_streams: usize) -> Result<Value> {
     let mut stats = rows(

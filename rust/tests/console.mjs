@@ -186,6 +186,10 @@ try {
     }
   }
   console.log("Provider parameter filters and discovery aliases match TypeScript");
+  const { checkCooldowns } = await import("./cooldowns.mjs");
+  await checkCooldowns({ base, api, cookie, data, refDb });
+  const { checkPresets } = await import("./presets.mjs");
+  await checkPresets({ base, api, cookie });
   const { checkRadar } = await import("./radar.mjs");
   await checkRadar({ base, api, cookie, data, reference });
   const { checkCompression } = await import("./compression.mjs");

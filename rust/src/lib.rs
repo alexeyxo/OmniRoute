@@ -42,6 +42,7 @@ mod oauth;
 mod operations;
 mod pace;
 mod preferences;
+mod presets;
 mod price_sync;
 mod provider_options;
 mod providers;

@@ -103,18 +103,22 @@ try {
       if (template === expected)
         allow = (r.headers.get("allow") || "").split(/,\s*/).filter(Boolean);
       if (allow.length && verbs.includes("OPTIONS")) {
+        // An explicit Axum OPTIONS route must also pass the CORS probe.
+        allow = allow.filter((v) => v !== "OPTIONS");
+        const requested = verbs.includes("POST") ? "POST" : "GET";
         const pre = await fetch(url, {
           method: "OPTIONS",
           headers: {
             origin,
-            "access-control-request-method": verbs.includes("POST") ? "POST" : "GET",
+            "access-control-request-method": requested,
           },
         });
         const localPreflight = route === "/a2a" || route.startsWith("/api/radar/");
         if (
           pre.status === (localPreflight ? 204 : 200) &&
-          pre.headers.get("access-control-allow-origin") === (localPreflight ? null : origin) &&
-          pre.headers.has("access-control-allow-methods")
+          pre.headers.get("access-control-allow-origin") ===
+            (localPreflight || route.startsWith("/api/playground/presets") ? null : origin) &&
+          (pre.headers.get("access-control-allow-methods") ?? "").split(/,\s*/).includes(requested)
         )
           allow.push("OPTIONS");
         await pre.arrayBuffer();
@@ -126,8 +130,8 @@ try {
       [
         route,
         verbs.join(" "),
-        allow
-          .filter((x) => verbs.includes(x))
+        verbs
+          .filter((x) => allow.includes(x) && !skip.includes(x))
           .sort()
           .join(" "),
         missing.join(" "),
