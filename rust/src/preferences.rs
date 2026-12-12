@@ -4,6 +4,10 @@ use std::collections::BTreeMap;
 type Settings = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut r = Router::new()
+        .route(
+            "/api/settings/payload-rules",
+            get(payload::handle).put(payload::handle),
+        )
         .route("/api/settings/purge-logs", post(preferences))
         .route(
             "/api/settings/combo-defaults",

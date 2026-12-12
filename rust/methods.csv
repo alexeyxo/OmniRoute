@@ -536,7 +536,7 @@ route,original,registered,missing,excluded
 /api/settings/oneproxy/rotate,POST,,POST,
 /api/settings/oneproxy,DELETE GET POST,,DELETE GET POST,
 /api/settings/openrouter-routing,GET PUT,,GET PUT,
-/api/settings/payload-rules,GET PUT,,GET PUT,
+/api/settings/payload-rules,GET PUT,GET PUT,,
 /api/settings/pii,GET PUT,,GET PUT,
 /api/settings/pii/test,POST,,POST,
 /api/settings/proxies/[id]/repair-relay,POST,,POST,

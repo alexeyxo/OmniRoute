@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
+
+export async function checkPayload({ base, api, cookie }) {
+  const handlers = await import("../../src/app/api/settings/payload-rules/route.ts");
+  const { applyPayloadRules } = await import("../../open-sse/services/payloadRules.ts");
+  const path = "settings/payload-rules";
+  const headers = { cookie, "content-type": "application/json" };
+  let count = 0;
+  async function both(body, status = 200) {
+    const method = body === undefined ? "GET" : "PUT";
+    const options = {
+      method,
+      headers,
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    };
+    const expected = await handlers[method](new Request(base + "/api/" + path, options));
+    const actual = await api(path, options);
+    const want = await expected.json();
+    const got = await actual.json();
+    assert.equal(expected.status, status, JSON.stringify(want));
+    assert.equal(actual.status, status, JSON.stringify(got));
+    assert.deepEqual(got, want);
+    count++;
+    return got;
+  }
+  assert.equal((await api(path)).status, 401);
+  await both();
+  const models = [{ name: "  Mo?e* ", protocol: " OPENAI " }];
+  const params = { temperature: 0.3 };
+  for (const input of [
+    "{",
+    null,
+    {},
+    { foo: true },
+    { default: [{}] },
+    { override: [{ models: [], params: {} }] },
+    { filter: [{ models, params: ["constructor.x"] }] },
+    { default: [{ models, params: { "a.prototype": 1 } }] },
+    { override: [{ models, params, unknown: true }] },
+    ...[
+      { path: "a", op: "eq" },
+      { path: "a", op: "in", value: 42 },
+      { path: "a", op: "missing", value: null },
+      { path: ".", op: "exists" },
+      { path: "x", op: "invalid" },
+    ].map((c) => ({ override: [{ models, params, when: [c] }] })),
+  ])
+    await both(input, 400);
+  const rules = await both({
+    default: [
+      { models, params: { temperature: 1, "metadata.enabled": true, "metadata.mode": "default" } },
+    ],
+    defaultRaw: [{ models, params: { "metadata.list": "[1,2,3]", "metadata.n": "null" } }],
+    "default-raw": [{ models, params: { "metadata.str": "plain-text" } }],
+    override: [
+      { models: [{ name: "*", protocol: "claude" }], params: { temperature: 4 } },
+      {
+        models,
+        params: {
+          " metadata.nested.1.x ": 7,
+          temperature: 0.25,
+          "generationConfig.thinkingConfig.thinkingLevel": "HIGH",
+        },
+        when: [
+          { op: "eq", path: "metadata.list", value: [1, 2, 3] },
+          { op: "exists", path: "metadata.n" },
+          { op: "in", path: "metadata.mode", value: ["direct", "local"] },
+          { op: "neq", path: "missing", value: true },
+          { op: "missing", path: "metadata.absent" },
+        ],
+      },
+    ],
+    filter: [
+      {
+        models,
+        params: ["metadata.list.1", "metadata.enabled", "missing.x"],
+        when: [{ op: "eq", path: "temperature", value: 0.25 }],
+      },
+    ],
+  });
+  assert.deepEqual(await both(), rules);
+  const received = [];
+  const mock = createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    received.push(JSON.parse(raw));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(
+      JSON.stringify({
+        model: "model",
+        choices: [{ message: { role: "assistant", content: "ok" } }],
+      })
+    );
+  });
+  mock.listen(0, "127.0.0.1");
+  await once(mock, "listening");
+  try {
+    async function create(path, data) {
+      const r = await api(path, { method: "POST", headers, body: JSON.stringify(data) });
+      const v = await r.json();
+      assert(r.ok, path + " " + JSON.stringify(v).slice(0, 120));
+      return v;
+    }
+    const { node } = await create("provider-nodes", {
+      name: "Payload",
+      prefix: "rules",
+      apiType: "chat",
+      baseUrl: "http://127.0.0.1:" + mock.address().port + "/v1",
+    });
+    await create("providers", { provider: node.id, name: "Payload", apiKey: "local-fixture" });
+    const { key } = await create("keys", {
+      name: "Payload",
+      allowedModels: ["rules/model", "rules/other"],
+    });
+    const chat = (body) =>
+      fetch(base + "/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + key },
+        body: JSON.stringify(body),
+      });
+    for (const [model, mode] of [
+      ["model", "direct"],
+      ["model", "other"],
+      ["other", "local"],
+    ]) {
+      const input = {
+        model,
+        messages: [{ role: "user", content: mode }],
+        temperature: 0.7,
+        metadata: { mode },
+        generationConfig: { thinkingConfig: { thinkingBudget: 30 } },
+      };
+      const response = await chat({ ...input, model: "rules/" + model });
+      assert.equal(response.status, 200, await response.text());
+      const expected = applyPayloadRules(input, model, "openai", rules).payload;
+      const actual = received.shift();
+      // The provider receives serialized JSON. Array holes become null on the wire.
+      assert.deepEqual(actual, JSON.parse(JSON.stringify(expected)));
+    }
+    await both({ override: [{ models, params: { model: "restricted" } }] });
+    assert.equal(
+      (await chat({ model: "rules/model", messages: [{ role: "user", content: "forbidden" }] }))
+        .status,
+      403
+    );
+    assert.equal(received.length, 0);
+    await both({ filter: [] });
+    await both();
+  } finally {
+    mock.closeAllConnections();
+    mock.close();
+  }
+  console.log(
+    count + " payload settings responses, 3 outbound bodies and model restrictions passed"
+  );
+}

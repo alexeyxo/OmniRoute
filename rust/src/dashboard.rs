@@ -121,7 +121,10 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         .collect();
     let custom = values(&tx, "customModels")?;
     let overrides = values(&tx, "modelCompatOverrides")?;
-    let settings = values(&tx, "settings")?;
+    let mut settings = values(&tx, "settings")?;
+    if native && !settings.contains_key("payloadRules") {
+        settings.insert("payloadRules".into(), crate::payload::file_config());
+    }
     let reset =
         |kind: &str| crate::resilience::reset_ms(crate::resilience::profile(&settings, kind));
     let mut providers = vec![];

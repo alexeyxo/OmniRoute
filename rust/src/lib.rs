@@ -43,6 +43,7 @@ mod native;
 mod oauth;
 mod operations;
 mod pace;
+mod payload;
 mod preferences;
 mod presets;
 mod price_sync;

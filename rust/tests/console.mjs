@@ -197,6 +197,8 @@ try {
   await checkRadar({ base, api, cookie, data, reference });
   const { checkCompression } = await import("./compression.mjs");
   await checkCompression({ base, api, cookie, data, refDb });
+  const { checkPayload } = await import("./payload.mjs");
+  await checkPayload({ base, api, cookie });
   const { checkDatabase } = await import("./database.mjs");
   await checkDatabase({ base, api, cookie, data, reference });
 } finally {

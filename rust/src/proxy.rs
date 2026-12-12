@@ -471,6 +471,18 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         if app.server.is_some() {
             preferences::apply(&snapshot.settings, &mut payload, path);
             if matches!(path, "chat/completions" | "messages" | "responses")
+                && let Some(rules) = snapshot.settings.get("payloadRules")
+            {
+                crate::payload::apply(rules, &mut payload, &t.model, &provider.id, protocol);
+                if let Some(key) = &policy
+                    && let Some(model) = payload["model"].as_str()
+                    && model != t.model
+                    && !key.allows(&format!("{}/{}", provider.alias, model))
+                {
+                    return error(StatusCode::FORBIDDEN, "Model not allowed");
+                }
+            }
+            if matches!(path, "chat/completions" | "messages" | "responses")
                 && let Some(config) = snapshot
                     .filters
                     .get(&provider.id)
