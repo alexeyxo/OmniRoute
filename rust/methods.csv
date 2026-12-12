@@ -406,7 +406,7 @@ route,original,registered,missing,excluded
 /api/relay/tokens,GET POST,,GET POST,
 /api/resilience/connections,GET,,GET,
 /api/resilience/cooldowns,GET POST,GET POST,,
-/api/resilience/model-cooldowns,DELETE GET,,DELETE GET,
+/api/resilience/model-cooldowns,DELETE GET,DELETE GET,,
 /api/resilience/reset,POST,POST,,
 /api/resilience,GET PATCH,GET PATCH,,
 /api/restart,POST,POST,,

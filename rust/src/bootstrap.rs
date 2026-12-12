@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use std::{env, fs, io::Write, path::Path};
 const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 pub struct Server {
+    pub model_locks: tokio::sync::Mutex<crate::resilience::model_locks::Locks>,
     pub handoffs: crate::handoff::Pending,
     pub devices: crate::oauth::Devices,
     pub vacuum_lock: std::sync::Arc<tokio::sync::Mutex<()>>,
@@ -205,6 +206,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         sync_lock: Default::default(),
         task_stats: Default::default(),
         pace: Default::default(),
+        model_locks: Default::default(),
         cli: Default::default(),
         managed: Default::default(),
         scheduler: Default::default(),

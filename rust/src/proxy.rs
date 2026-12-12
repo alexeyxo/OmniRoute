@@ -383,6 +383,8 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     };
     let mut last = None;
     let mut group_end = 0;
+    let mut locked = false;
+    let model_endpoint = matches!(endpoint, "chat/completions" | "messages" | "responses");
     for pos in 0..targets.len() {
         if app.server.is_some() && pos >= group_end {
             let first = &targets[pos];
@@ -401,6 +403,17 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         }
         let t = &targets[pos];
         let provider = &providers[t.index];
+        if model_endpoint
+            && let (Some(server), Some(connection)) = (&app.server, &provider.connection)
+            && server
+                .model_locks
+                .lock()
+                .await
+                .active(&provider.id, connection, &t.model)
+        {
+            locked = true;
+            continue;
+        }
         if app.shared.is_some()
             && app.server.is_none()
             && !matches!(endpoint, "messages" | "chat/completions" | "responses")
@@ -622,6 +635,23 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             Ok(r) => relay(r),
         };
         let status = result.status();
+        let (result, missing) = if model_endpoint
+            && matches!(status.as_u16(), 400 | 401 | 404)
+            && let (Some(server), Some(connection)) = (&app.server, &provider.connection)
+            && !result.headers().contains_key(header::CONTENT_ENCODING)
+        {
+            let (response, missing) = inspect_model_error(result).await;
+            if missing {
+                server
+                    .model_locks
+                    .lock()
+                    .await
+                    .missing(&provider.id, connection, &t.model);
+            }
+            (response, missing)
+        } else {
+            (result, false)
+        };
         if app.server.is_some()
             && let Some(conn) = &provider.connection
         {
@@ -652,10 +682,11 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         if snapshot.combos.iter().any(|c| c.name == requested) {
             *app.counters.lock().await.used.entry(t.clone()).or_default() += 1;
         }
-        let retry = matches!(
-            status.as_u16(),
-            401 | 403 | 408 | 409 | 425 | 429 | 500..=599
-        );
+        let retry = missing
+            || matches!(
+                status.as_u16(),
+                401 | 403 | 408 | 409 | 425 | 429 | 500..=599
+            );
         let call_id = uuid::Uuid::new_v4().to_string();
         let result = if let Some(connection) = &provider.connection {
             let attempt = usage::Attempt {
@@ -728,7 +759,39 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         }
         last = Some(result);
     }
-    last.unwrap_or_else(unsupported)
+    last.unwrap_or_else(|| {
+        if locked {
+            error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Model temporarily unavailable",
+            )
+        } else {
+            unsupported()
+        }
+    })
+}
+
+// Inspect small error responses only. Replay the exact bytes, including the
+// unconsumed tail when a chunked error turns out to exceed the inspection cap.
+async fn inspect_model_error(response: Response) -> (Response, bool) {
+    use futures_util::StreamExt;
+    let (parts, body) = response.into_parts();
+    let mut stream = body.into_data_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        match chunk {
+            Ok(data) if bytes.len() + data.len() <= 128 * 1024 => bytes.extend_from_slice(&data),
+            other => {
+                let first = futures_util::stream::iter([Ok(Bytes::from(bytes)), other]);
+                return (
+                    Response::from_parts(parts, Body::from_stream(first.chain(stream))),
+                    false,
+                );
+            }
+        }
+    }
+    let missing = resilience::model_locks::model_not_found(parts.status, &bytes);
+    (Response::from_parts(parts, Body::from(bytes)), missing)
 }
 async fn named_embedding(response: Response, provider: &str, requested: &str) -> Response {
     if response.headers().contains_key(header::CONTENT_ENCODING) {
@@ -766,4 +829,30 @@ fn relay(r: reqwest::Response) -> Response {
         }
     }
     builder.body(Body::from_stream(r.bytes_stream())).unwrap()
+}
+
+#[tokio::test]
+async fn chunked_model_error_is_forwarded_without_truncation() {
+    let data = [
+        Bytes::from(vec![1; 64000]),
+        Bytes::from(vec![2; 70000]),
+        Bytes::from(vec![3; 4000]),
+    ];
+    let expected = data.concat();
+    let stream = futures_util::stream::iter(data.map(Ok::<_, std::io::Error>));
+    let response = Response::builder()
+        .status(404)
+        .header("x-request-id", "fixture")
+        .body(Body::from_stream(stream))
+        .unwrap();
+    let (response, missing) = inspect_model_error(response).await;
+    assert!(!missing);
+    assert_eq!(response.status(), 404);
+    assert_eq!(response.headers()["x-request-id"], "fixture");
+    assert_eq!(
+        axum::body::to_bytes(response.into_body(), expected.len())
+            .await
+            .unwrap(),
+        expected
+    );
 }

@@ -85,7 +85,23 @@ export async function checkPayload({ base, api, cookie }) {
   const mock = createServer(async (req, res) => {
     let raw = "";
     for await (const chunk of req) raw += chunk;
-    received.push(JSON.parse(raw));
+    const body = JSON.parse(raw);
+    received.push(body);
+    const message = body.messages[0].content;
+    if (
+      [
+        "File file-1 not found",
+        "No endpoints found that support the requested tools",
+        "Model not found",
+        "Model model is not supported",
+      ].includes(message)
+    ) {
+      res.writeHead(message.endsWith("supported") ? 400 : 404, {
+        "content-type": "application/json",
+      });
+      res.end(JSON.stringify({ error: { message } }));
+      return;
+    }
     res.writeHead(200, { "content-type": "application/json" });
     res.end(
       JSON.stringify({
@@ -109,7 +125,11 @@ export async function checkPayload({ base, api, cookie }) {
       apiType: "chat",
       baseUrl: "http://127.0.0.1:" + mock.address().port + "/v1",
     });
-    await create("providers", { provider: node.id, name: "Payload", apiKey: "local-fixture" });
+    const { connection } = await create("providers", {
+      provider: node.id,
+      name: "Payload",
+      apiKey: "local-fixture",
+    });
     const { key } = await create("keys", {
       name: "Payload",
       allowedModels: ["rules/model", "rules/other"],
@@ -148,6 +168,16 @@ export async function checkPayload({ base, api, cookie }) {
     assert.equal(received.length, 0);
     await both({ filter: [] });
     await both();
+    const { checkModelLocks } = await import("./model-locks.mjs");
+    await checkModelLocks({
+      base,
+      api,
+      headers,
+      chat,
+      provider: node.id,
+      connectionId: connection.id,
+      received,
+    });
   } finally {
     mock.closeAllConnections();
     mock.close();

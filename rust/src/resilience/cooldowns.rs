@@ -4,7 +4,7 @@ use axum::body::Bytes;
 fn bad(message: &str) -> Response {
     (StatusCode::BAD_REQUEST,Json(json!({"error":{"message":message,"type":"invalid_request_error","code":"bad_request"}}))).into_response()
 }
-fn received(value: &Value) -> &'static str {
+pub(super) fn received(value: &Value) -> &'static str {
     match value {
         Value::Object(_) => "object",
         Value::Array(_) => "array",

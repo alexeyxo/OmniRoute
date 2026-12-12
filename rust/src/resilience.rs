@@ -1,4 +1,5 @@
 mod cooldowns;
+pub(crate) mod model_locks;
 use super::*;
 use axum::{extract::Query, http::Method};
 use native::rows;
@@ -144,6 +145,10 @@ pub(super) fn apply_profile(db: &Connection, patch: &Value) -> Result<Value> {
 
 pub fn routes() -> Router<App> {
     Router::new()
+        .route(
+            "/api/resilience/model-cooldowns",
+            get(model_locks::handle).delete(model_locks::handle),
+        )
         .route("/api/resilience", get(state).patch(state))
         .route(
             "/api/resilience/cooldowns",
