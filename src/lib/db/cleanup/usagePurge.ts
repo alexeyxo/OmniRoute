@@ -47,11 +47,19 @@ export function deleteAllFromTable(table: string): number {
   return getDbInstance().prepare(`DELETE FROM ${table}`).run().changes;
 }
 
+// ISO timestamps use "T", SQLite datetime() uses a space. Lexical ordering
+// would also remove same-day rows at or after the cutoff in a mixed database.
+function beforeCutoff(target: DeleteByPeriodTarget): string {
+  return target.cutoff === "iso"
+    ? `julianday(${target.column}) < julianday(?)`
+    : `${target.column} < ?`;
+}
+
 export function deleteFromTableBefore(target: DeleteByPeriodTarget, cutoffIso: string): number {
   if (!tableExists(target.table)) return 0;
 
   return getDbInstance()
-    .prepare(`DELETE FROM ${target.table} WHERE ${target.column} < ?`)
+    .prepare(`DELETE FROM ${target.table} WHERE ${beforeCutoff(target)}`)
     .run(cutoffValue(target, cutoffIso)).changes;
 }
 
@@ -84,7 +92,7 @@ export async function deleteFromTableBeforeInBatches(
     `DELETE FROM ${target.table}
      WHERE rowid IN (
        SELECT rowid FROM ${target.table}
-       WHERE ${target.column} < ?
+       WHERE ${beforeCutoff(target)}
        LIMIT ?
      )`
   );
@@ -94,11 +102,11 @@ export async function deleteFromTableBeforeInBatches(
   const pickBatch =
     target.table === "call_logs"
       ? db.prepare<{ rowid: number; artifact_relpath: string | null }>(
-          `SELECT rowid, artifact_relpath FROM call_logs WHERE ${target.column} < ? LIMIT ?`
+          `SELECT rowid, artifact_relpath FROM call_logs WHERE ${beforeCutoff(target)} LIMIT ?`
         )
       : null;
   const removePicked = db.prepare(
-    `DELETE FROM ${target.table} WHERE ${target.column} < ? AND rowid IN (SELECT value FROM json_each(?))`
+    `DELETE FROM ${target.table} WHERE ${beforeCutoff(target)} AND rowid IN (SELECT value FROM json_each(?))`
   );
   const cutoff = cutoffValue(target, cutoffIso);
   let deleted = 0;
@@ -191,7 +199,7 @@ export function collectCallLogArtifactsBefore(cutoffIso: string): string[] {
 
   const rows = getDbInstance()
     .prepare(
-      "SELECT artifact_relpath FROM call_logs WHERE timestamp < ? AND artifact_relpath IS NOT NULL"
+      "SELECT artifact_relpath FROM call_logs WHERE julianday(timestamp) < julianday(?) AND artifact_relpath IS NOT NULL"
     )
     .all(cutoffIso) as Array<{ artifact_relpath?: string | null }>;
 

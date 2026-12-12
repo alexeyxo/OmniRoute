@@ -80,6 +80,8 @@ try {
   const refDb = getDbInstance();
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   try {
+    const { checkPurge } = await import("./purge.mjs");
+    await checkPurge({ base, api, cookie, dbs, data, reference });
     const { checkHistory } = await import("./history.mjs");
     await checkHistory({ base, api, cookie, dbs });
     const { checkTeams } = await import("./teams.mjs");

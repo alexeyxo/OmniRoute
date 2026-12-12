@@ -88,6 +88,21 @@ test("resetUsageHistory: 'all' wipes usage_history, daily_usage_summary, and hou
     const { resetUsageHistory } = await import("../../src/lib/db/cleanup.ts");
 
     const db = getDbInstance();
+    const { deleteFromTableBefore, collectCallLogArtifactsBefore } =
+      await import("../../src/lib/db/cleanup/usagePurge.ts");
+    // Legacy SQLite datetimes and ISO instants can coexist in an imported DB.
+    const cutoff = "2026-04-02T12:00:00.000Z";
+    db.exec(`INSERT INTO call_logs(id, timestamp, artifact_relpath) VALUES
+      ('older', '2026-04-02 11:59:59', 'day/older.json'),
+      ('retain', '2026-04-02 12:00:00', 'day/retain.json'),
+      ('newer', '2026-04-02 13:00:00', 'day/newer.json')`);
+    assert.deepEqual(collectCallLogArtifactsBefore(cutoff), ["day/older.json"]);
+    assert.equal(
+      deleteFromTableBefore({ table: "call_logs", column: "timestamp", cutoff: "iso" }, cutoff),
+      1
+    );
+    assert.equal(countRows(db, "call_logs"), 2);
+    db.exec("DELETE FROM call_logs");
 
     const now = Date.now();
     const oldIso = new Date(now - 2 * 24 * 60 * 60 * 1000).toISOString(); // 2 days ago

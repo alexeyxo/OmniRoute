@@ -1,3 +1,4 @@
+mod purge;
 use super::*;
 use axum::{extract::Query, http::Method};
 use std::collections::BTreeMap;
@@ -8,7 +9,15 @@ pub fn routes() -> Router<App> {
             "/api/settings/payload-rules",
             get(payload::handle).put(payload::handle),
         )
-        .route("/api/settings/purge-logs", post(preferences))
+        .route(
+            "/api/settings/purge-usage-history",
+            post(purge::reset::handle),
+        )
+        .route("/api/settings/purge-logs", post(purge::handle))
+        .route("/api/settings/purge-call-logs", post(purge::handle))
+        .route("/api/settings/purge-request-history", post(purge::handle))
+        .route("/api/settings/purge-detailed-logs", post(purge::handle))
+        .route("/api/settings/purge-quota-snapshots", post(purge::handle))
         .route(
             "/api/settings/combo-defaults",
             get(preferences).patch(preferences),
@@ -90,7 +99,7 @@ async fn preferences(
     body: axum::body::Bytes,
 ) -> Response {
     let group = uri.path().rsplit('/').next().unwrap();
-    let data = if method == Method::GET || group == "purge-logs" {
+    let data = if method == Method::GET {
         Settings::new()
     } else {
         let raw: Value = if body.is_empty() && group == "proxy" {
@@ -136,15 +145,6 @@ async fn preferences(
                 "settings"
             };
             let old = dashboard::values(&tx, ns)?;
-            if group == "purge-logs" {
-                let days = database::retention(&tx)?;
-                let n = tx.execute(
-                    "DELETE FROM call_logs WHERE unixepoch(timestamp)<unixepoch()-?*86400",
-                    [days],
-                )?;
-                tx.commit()?;
-                return Ok(Json(json!({"deleted":n})).into_response());
-            }
             if group == "model-aliases" {
                 let mut custom = decoded(old.get("modelAliases"));
                 if !custom.is_object() {
