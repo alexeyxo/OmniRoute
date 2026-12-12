@@ -296,6 +296,11 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         };
         req.extensions_mut().insert(jobs::Owner(owner));
     }
+    let agent_card = method == Method::GET
+        && matches!(
+            path.as_str(),
+            "/.well-known/agent.json" | "/.well-known/agent-card.json"
+        );
     let audit = !api && method != Method::GET;
     let mut response = next.run(req).await;
     if api && let Some(origin) = origin {
@@ -338,6 +343,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     response
         .headers_mut()
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
+    if agent_card && response.status().is_success() {
+        return response;
+    }
     let cache = if response
         .headers()
         .get(header::CONTENT_TYPE)

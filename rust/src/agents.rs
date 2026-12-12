@@ -1,4 +1,6 @@
+mod discovery;
 mod execution;
+mod insights;
 use super::*;
 use crate::native::rows;
 use axum::{body::to_bytes, extract::Query, http::Method};
@@ -6,12 +8,11 @@ use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-fn card(port: u16) -> Value {
-    json!({"name":"OmniRoute AI Gateway","description":"Route messages to configured models","url":format!("http://127.0.0.1:{port}/a2a"),"version":env!("CARGO_PKG_VERSION"),"capabilities":{"streaming":true,"pushNotifications":false},"defaultInputModes":["text"],"defaultOutputModes":["text"],"skills":[{"id":"smart-routing","name":"Smart Request Routing","description":"Chat via a model or combo selected in metadata","tags":["chat"]},{"id":"quota-management","name":"Quota Management","description":"View quotas, rank availability and find free combos","tags":["quota"]}]})
-}
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
         .route("/a2a", post(a2a))
+        .route("/.well-known/agent.json", get(discovery::serve))
+        .route("/.well-known/agent-card.json", get(discovery::serve))
         .route(
             "/api/tunnels/cloudflared",
             get(tunnel::handle).post(tunnel::handle),
@@ -23,7 +24,6 @@ pub fn routes() -> Router<App> {
         .route("/api/skills/executions", get(read).post(skills::execute))
         .route("/api/skills/{id}", axum::routing::put(read).delete(read));
     for path in [
-        "/.well-known/agent.json",
         "/api/a2a/status",
         "/api/a2a/tasks",
         "/api/a2a/tasks/{id}",
@@ -208,9 +208,8 @@ async fn read(
             .and_then(|s| s.parse::<u32>().ok())
             .unwrap_or(0);
         let data = match path {
-            "/.well-known/agent.json" => card(port),
             "/api/a2a/status" => {
-                let agent = card(port);
+                let agent = discovery::card(&format!("http://127.0.0.1:{port}"), false);
                 let tasks = task_stats(db, active_streams)?;
                 json!({"status":"ok","agent":agent,"tasks":tasks,"skills":agent["skills"],"capabilities":agent["capabilities"]})
             }
@@ -529,6 +528,7 @@ pub(super) async fn execute(app: App, request: Value, snapshot: Arc<Snapshot>) -
     }
 }
 async fn a2a(
+    headers: axum::http::HeaderMap,
     State(app): State<App>,
     policy: Option<axum::Extension<keys::Policy>>,
     Json(req): Json<Value>,
@@ -571,13 +571,24 @@ async fn a2a(
                 Err(e) => internal(e),
             }
         }
-        Some("message/send" | "message/stream") => {
+        Some("message/send" | "message/stream" | "SendMessage" | "SendStreamingMessage") => {
+            if matches!(
+                args["skill"].as_str(),
+                Some("cost-analysis" | "health-report")
+            ) && (policy.is_some() || !auth::valid(&app, &headers))
+            {
+                return rpc_error(id, -32603, "Skill execution failed");
+            }
             execution::start(
                 app,
                 id,
                 args,
                 policy.map(|p| p.0),
-                req["method"] == "message/stream",
+                matches!(
+                    req["method"].as_str(),
+                    Some("message/stream" | "SendStreamingMessage")
+                ),
+                req["method"] == "SendMessage",
             )
             .await
         }

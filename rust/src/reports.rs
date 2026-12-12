@@ -44,7 +44,7 @@ pub fn routes() -> Router<App> {
 }
 const SOURCE: &str = "FROM usage_history u LEFT JOIN native_cost n ON n.usage_id=u.id LEFT JOIN provider_connections c ON c.id=u.connection_id WHERE unixepoch(timestamp)>=?1";
 const TOTALS: &str = "count(*) requests, coalesce(sum(tokens_input),0) prompt_tokens, coalesce(sum(tokens_output),0) completion_tokens,coalesce(sum(tokens_input+tokens_output),0) total_tokens,total(cost) cost,total(cost) total_cost";
-fn stats(db: &Connection, range: &str, history: bool) -> Result<Value> {
+pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value> {
     let days = match range {
         "1d" => 1,
         "7d" => 7,
@@ -177,6 +177,52 @@ pub async fn history(app: App) -> Response {
         .await
         .unwrap_or_else(internal)
 }
+pub(crate) fn telemetry(db: &Connection, window_ms: u32) -> Result<Value> {
+    let samples = rows(
+        db,
+        "SELECT latency_ms,ttft_ms FROM usage_history WHERE julianday(timestamp)>=julianday('now')-?/86400000.0 ORDER BY id DESC LIMIT 1000",
+        [window_ms],
+    )?;
+    let dist = |mut values: Vec<u64>| {
+        values.sort_unstable();
+        let n = values.len();
+        let p = |k: usize| {
+            values
+                .get((n * k).div_ceil(100).saturating_sub(1))
+                .copied()
+                .unwrap_or(0)
+        };
+        json!({"count":n,"p50":p(50),"p95":p(95),"p99":p(99),"avg":(values.iter().map(|v|*v as f64).sum::<f64>()/n.max(1) as f64).round() as u64})
+    };
+    let mut total = dist(
+        samples
+            .iter()
+            .filter_map(|r| r["latencyMs"].as_u64())
+            .collect(),
+    );
+    total.as_object_mut().unwrap().remove("avg");
+    let mut phases = json!({});
+    for key in ["connect", "stream"] {
+        let times = samples
+            .iter()
+            .filter_map(|r| {
+                let first = r["ttftMs"].as_u64()?;
+                Some(if key == "connect" {
+                    first
+                } else {
+                    r["latencyMs"].as_u64()?.saturating_sub(first)
+                })
+            })
+            .collect::<Vec<_>>();
+        if !times.is_empty() {
+            let mut metrics = dist(times);
+            metrics.as_object_mut().unwrap().remove("p99");
+            phases[key] = metrics;
+        }
+    }
+    total["phaseBreakdown"] = phases;
+    Ok(total)
+}
 async fn report(
     State(app): State<App>,
     uri: axum::http::Uri,
@@ -223,52 +269,7 @@ async fn report(
                 }
                 json!({"score":score,"totalRequests":total,"providers":providers,"windowSize":100,"ttlMs":3600000})
             }
-            "/api/telemetry/summary" => {
-                let samples = rows(
-                    db,
-                    "SELECT latency_ms,ttft_ms FROM usage_history WHERE julianday(timestamp)>=julianday('now')-?/86400000.0 ORDER BY id DESC LIMIT 1000",
-                    [number("windowMs", 300000)],
-                )?;
-                let dist = |mut values: Vec<u64>| {
-                    values.sort_unstable();
-                    let n = values.len();
-                    let p = |k: usize| {
-                        values
-                            .get((n * k).div_ceil(100).saturating_sub(1))
-                            .copied()
-                            .unwrap_or(0)
-                    };
-                    json!({"count":n,"p50":p(50),"p95":p(95),"p99":p(99),"avg":(values.iter().map(|v|*v as f64).sum::<f64>()/n.max(1) as f64).round() as u64})
-                };
-                let mut total = dist(
-                    samples
-                        .iter()
-                        .filter_map(|r| r["latencyMs"].as_u64())
-                        .collect(),
-                );
-                total.as_object_mut().unwrap().remove("avg");
-                let mut phases = json!({});
-                for key in ["connect", "stream"] {
-                    let times = samples
-                        .iter()
-                        .filter_map(|r| {
-                            let first = r["ttftMs"].as_u64()?;
-                            Some(if key == "connect" {
-                                first
-                            } else {
-                                r["latencyMs"].as_u64()?.saturating_sub(first)
-                            })
-                        })
-                        .collect::<Vec<_>>();
-                    if !times.is_empty() {
-                        let mut metrics = dist(times);
-                        metrics.as_object_mut().unwrap().remove("p99");
-                        phases[key] = metrics;
-                    }
-                }
-                total["phaseBreakdown"] = phases;
-                total
-            }
+            "/api/telemetry/summary" => telemetry(db, number("windowMs", 300000))?,
             "/api/usage/call-logs" => calls::list(db, &q, limit)?,
             "/api/usage/request-logs" | "/api/usage/logs" => json!(rows(
                 db,

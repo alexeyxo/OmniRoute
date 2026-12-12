@@ -1,6 +1,6 @@
 route,original,registered,missing,excluded
 /dashboard/providers/services/[name]/embed/[[...path]],DELETE GET HEAD OPTIONS PATCH POST PUT,,DELETE GET HEAD OPTIONS PATCH POST PUT,
-/.well-known/agent-card.json,GET,,GET,
+/.well-known/agent-card.json,GET,GET,,
 /.well-known/agent.json,GET,GET,,
 /a2a,OPTIONS POST,OPTIONS POST,,
 /api/[...omnirouteApiCatchAll],DELETE GET HEAD OPTIONS PATCH POST PUT,,DELETE GET HEAD OPTIONS PATCH POST PUT,

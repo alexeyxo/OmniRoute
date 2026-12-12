@@ -86,14 +86,21 @@ fn number(cfg: &Settings, key: &str, default: u64) -> u64 {
         .filter(|n| *n > 0)
         .unwrap_or(default)
 }
-fn hit(data: Bytes, replay: bool) -> Response {
+// Internal attribution for an exact replay, without a billable call ID.
+#[derive(Clone)]
+pub(crate) struct CachedProvider(pub String);
+fn hit(data: Bytes, replay: bool, provider: &config::Provider) -> Response {
     let mut res = Response::builder().header("content-type", "application/json");
     res = if replay {
         res.header("x-omniroute-idempotent", "true")
     } else {
         res.header("x-omniroute-cache", "HIT")
     };
-    res.body(Body::from(data)).unwrap()
+    let mut response = res.body(Body::from(data)).unwrap();
+    response
+        .extensions_mut()
+        .insert(CachedProvider(provider.id.clone()));
+    response
 }
 impl RequestCache {
     pub fn relay_session(&self, h: &HeaderMap) -> Option<String> {
@@ -184,7 +191,7 @@ impl RequestCache {
                         "Idempotency key already used for another request",
                     ));
                 }
-                return Err(hit(r.data.clone(), true));
+                return Err(hit(r.data.clone(), true, provider));
             }
         }
         if persist {
@@ -200,7 +207,7 @@ impl RequestCache {
                             .remember(id, signature, data.clone(), window(settings))
                             .await;
                     }
-                    return Err(hit(data, false));
+                    return Err(hit(data, false, provider));
                 }
                 Ok(None) => (),
                 Err(e) => eprintln!("Cache lookup failed: {e}"),

@@ -145,7 +145,7 @@ struct Job {
     id: String,
     policy: Option<keys::Policy>,
     data: Value,
-    quota: bool,
+    skill: &'static str,
     done: bool,
 }
 // Closing the HTTP request also ends the upstream future and terminalizes the DB row.
@@ -165,13 +165,31 @@ impl Drop for Job {
 impl Job {
     async fn execute(&self) -> Result<(String, Value)> {
         let messages = &self.data["messages"];
-        if self.quota {
+        if self.skill != "smart-routing" {
             let query = messages
                 .as_array()
                 .and_then(|m| m.last())
                 .and_then(|v| v["content"].as_str())
                 .unwrap_or("");
-            return quota(&self.app, query, self.policy.clone()).await;
+            let meta = self.data["metadata"].clone();
+            let lower = query.to_lowercase();
+            return match self.skill {
+                "list-capabilities" => Ok(discovery::catalog()),
+                "provider-discovery" => {
+                    self.app
+                        .store
+                        .run(move |db| discovery::providers(db, &lower, &meta))
+                        .await
+                }
+                "health-report" => insights::health(&self.app).await,
+                "cost-analysis" => {
+                    self.app
+                        .store
+                        .run(move |db| insights::cost(db, &lower, &meta))
+                        .await
+                }
+                _ => quota(&self.app, query, self.policy.clone()).await,
+            };
         }
         let model = self.data["model"].as_str().unwrap();
         let v = mcp::agent_chat(
@@ -292,10 +310,15 @@ pub(super) async fn start(
     args: &Value,
     policy: Option<keys::Policy>,
     stream: bool,
+    v1: bool,
 ) -> Response {
     let skill = match args["skill"].as_str().unwrap_or("smart-routing") {
         "smart-routing" => "smart-routing",
         "quota-management" => "quota-management",
+        "provider-discovery" => "provider-discovery",
+        "list-capabilities" => "list-capabilities",
+        "health-report" => "health-report",
+        "cost-analysis" => "cost-analysis",
         _ => return rpc_error(id, -32601, "Unknown skill"),
     };
     let Some(messages) = messages(args) else {
@@ -319,12 +342,36 @@ pub(super) async fn start(
         id: task_id.clone(),
         policy,
         data,
-        quota: skill == "quota-management",
+        skill,
         done: false,
     };
     if !stream {
         return match job.run().await {
             Ok(v) if v["state"] == "failed" => rpc_error(id, -32603, "Skill execution failed"),
+            Ok(v) if v1 => {
+                let text = v["artifacts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|a| a["content"].as_str())
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let message =
+                    json!({"role":"ROLE_AGENT","parts":[{"text":text,"mediaType":"text/plain"}]});
+                let state = format!(
+                    "TASK_STATE_{}",
+                    v["state"].as_str().unwrap_or("failed").to_uppercase()
+                );
+                let mut task = json!({"id":v["id"],"status":{"state":state,"message":message},"artifacts":[message]});
+                if let Some(context) = args["message"]["contextId"]
+                    .as_str()
+                    .filter(|s| !s.is_empty())
+                {
+                    task["contextId"] = json!(context)
+                }
+                rpc(id, json!({"task":task}))
+            }
             Ok(v) => rpc(id, v),
             Err(e) => internal(e),
         };

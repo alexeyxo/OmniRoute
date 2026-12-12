@@ -44,10 +44,17 @@ pub(crate) async fn agent_chat(
     }
     let response = proxy::forward(State(app.clone()), request).await;
     let info = response.extensions().get::<RouteInfo>().cloned();
-    let cached = response.headers().contains_key("x-omniroute-cache");
+    let origin = response
+        .extensions()
+        .get::<crate::cache::CachedProvider>()
+        .cloned();
+    let cached = origin.is_some() || response.headers().contains_key("x-omniroute-cache");
     let v = read(response).await?;
     let mut route = json!({"combo":null,"cached":cached,"cost":0.0,"fallbacksTriggered":0,"provider":v["provider"],"routingExplanation":if cached{"Cached response"}else{"Primary route"}});
     let mut result = json!({"content":v["choices"][0]["message"]["content"],"model":v["model"].as_str().unwrap_or(model),"tokens":{"prompt":v["usage"]["prompt_tokens"],"completion":v["usage"]["completion_tokens"]}});
+    if let Some(origin) = origin {
+        route["provider"] = json!(origin.0);
+    }
     if let Some(r) = info {
         route["provider"] = json!(r.provider);
         route["requestId"] = json!(r.call_id);
