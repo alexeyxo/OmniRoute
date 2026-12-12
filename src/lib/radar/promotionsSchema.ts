@@ -71,7 +71,7 @@ const AmountSchema = z.union([
     .transform(() => ({ kind: "other" as const })),
 ]);
 
-const PromotionSchema = z
+export const PromotionSchema = z
   .object({
     id: PromotionIdSchema,
     provider: PromotionIdSchema,
@@ -140,7 +140,7 @@ const PromotionSchema = z
 
 export type RadarPromotion = z.infer<typeof PromotionSchema>;
 
-const FeedEnvelopeSchema = z.object({
+export const FeedEnvelopeSchema = z.object({
   schemaVersion: PositiveInt,
   version: z.string().regex(/^\d{4}\.\d{2}\.\d{2}\.\d+$/),
   generatedAt: IsoDate,

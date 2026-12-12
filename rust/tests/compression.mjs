@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
-export async function checkCompression({ base, api, cookie, data, reference }) {
+export async function checkCompression({ base, api, cookie, data, refDb }) {
   let checks = 0;
   const compare = async (path, method = "GET", body, status = 200, id) => {
     const opts = {
@@ -63,14 +63,14 @@ export async function checkCompression({ base, api, cookie, data, reference }) {
     config + "/run-telemetry",
   ])
     await compare(path);
-  for (const dir of [data, reference]) {
-    const db = new DatabaseSync(join(dir, "storage.sqlite"));
-    try {
+  const native = new DatabaseSync(join(data, "storage.sqlite"));
+  try {
+    for (const db of [native, refDb]) {
       db.exec(`INSERT INTO compression_run_telemetry(timestamp,tokens_before,tokens_after,output_styles,output_tokens)
       VALUES(1,120,70,'[{"id":"short"},{"id":"table"}]',10),(2,5,10,'broken',9)`);
-    } finally {
-      db.close();
     }
+  } finally {
+    native.close();
   }
   await compare(config + "/run-telemetry");
   await compare(access, "PUT", { enabled: false, maxTextChars: 900 });

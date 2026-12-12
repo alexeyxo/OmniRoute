@@ -46,6 +46,7 @@ mod price_sync;
 mod provider_options;
 mod providers;
 mod proxy;
+mod radar;
 mod registered;
 mod reports;
 mod resilience;

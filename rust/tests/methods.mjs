@@ -110,9 +110,10 @@ try {
             "access-control-request-method": verbs.includes("POST") ? "POST" : "GET",
           },
         });
+        const localPreflight = route === "/a2a" || route.startsWith("/api/radar/");
         if (
-          pre.status === (route === "/a2a" ? 204 : 200) &&
-          pre.headers.get("access-control-allow-origin") === (route === "/a2a" ? null : origin) &&
+          pre.status === (localPreflight ? 204 : 200) &&
+          pre.headers.get("access-control-allow-origin") === (localPreflight ? null : origin) &&
           pre.headers.has("access-control-allow-methods")
         )
           allow.push("OPTIONS");

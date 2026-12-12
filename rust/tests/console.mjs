@@ -73,7 +73,9 @@ try {
   const baseline = await GET();
   assert.equal(baseline.status, 200);
   const { getCallLogFilterOptions } = await import("../../src/lib/usage/callLogFilterOptions.ts");
-  const dbs = [data, reference].map((d) => new DatabaseSync(join(d, "storage.sqlite")));
+  const { getDbInstance } = await import("../../src/lib/db/core.ts");
+  const refDb = getDbInstance();
+  const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   try {
     for (const db of dbs) {
       db.exec(`INSERT INTO call_logs (id,timestamp,model,requested_model,provider,account,connection_id,api_key_id,api_key_name)
@@ -109,7 +111,7 @@ try {
     const filters = await get("usage/call-logs/filters");
     assert.deepEqual(filters, { ...(await getCallLogFilterOptions()), configuredKeys: [] });
   } finally {
-    for (const db of dbs) db.close();
+    dbs[0].close();
   }
   console.log("CSRF, client keys, network info and log filter options passed");
   assert.deepEqual(await get("resilience"), await baseline.json());
@@ -184,8 +186,10 @@ try {
     }
   }
   console.log("Provider parameter filters and discovery aliases match TypeScript");
+  const { checkRadar } = await import("./radar.mjs");
+  await checkRadar({ base, api, cookie, data, reference });
   const { checkCompression } = await import("./compression.mjs");
-  await checkCompression({ base, api, cookie, data, reference });
+  await checkCompression({ base, api, cookie, data, refDb });
 } finally {
   server.kill("SIGTERM");
   await exit;

@@ -36,6 +36,8 @@ case "${1:-dev}" in
     node --import tsx/esm rust/dashboard-schemas.mjs --check
     node --import tsx/esm rust/catalog.mjs --check
     cargo build --locked --example routes
+    node rust/compression.mjs --check
+    node rust/radar.mjs --check
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node rust/tests/console.mjs

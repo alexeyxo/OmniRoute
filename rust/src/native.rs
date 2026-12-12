@@ -32,6 +32,7 @@ pub fn routes() -> Router<App> {
         .merge(workbench::routes())
         .merge(compat::routes())
         .merge(registered::routes())
+        .merge(radar::routes())
         .merge(operations::routes())
         .merge(egress::routes())
         .merge(search::routes())
@@ -125,6 +126,14 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             .allows(client)
         {
             return error(StatusCode::FORBIDDEN, "IP is not allowed");
+        }
+    }
+    if path.starts_with("/api/radar/") {
+        if method == Method::OPTIONS {
+            return next.run(req).await;
+        }
+        if radar::disabled() {
+            return radar::failure(StatusCode::NOT_FOUND, "Not found");
         }
     }
     if api && method == Method::OPTIONS {
