@@ -1,0 +1,243 @@
+// Run the same HTTP contract against isolated production servers, one at a time.
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { accessSync } from "node:fs";
+
+const binary = resolve("target/release/omniroute");
+const server = resolve(".build/next/standalone/server.js");
+const random = () => randomBytes(32).toString("hex");
+const password = random();
+const mode = process.argv[2] || "load";
+assert(["smoke", "load", "stress", "soak"].includes(mode));
+const results = [];
+let hits = 0,
+  wrong = 0;
+const mock = createServer(async (req, res) => {
+  if (req.url === "/v1/models") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(
+      JSON.stringify({
+        object: "list",
+        data: [{ id: "synthetic", object: "model", owned_by: "bench" }],
+      })
+    );
+  }
+  if (req.url !== "/v1/chat/completions" || req.method !== "POST") {
+    res.writeHead(404);
+    return res.end();
+  }
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  const { model, messages, stream } = JSON.parse(raw);
+  if (model !== "synthetic" || req.headers.authorization !== "Bearer test-only") wrong++;
+  hits++;
+  if (!messages?.length) {
+    wrong++;
+    res.writeHead(400);
+    return res.end();
+  }
+  const last = messages.at(-1).content;
+  const prompt = Array.isArray(last) ? last.map((c) => c.text).join("") : last;
+  const content = "ok-" + prompt;
+  const meta = { id: "chatcmpl-1", created: 1700000000, model };
+  const usage = { prompt_tokens: 8, completion_tokens: 2, total_tokens: 10 };
+  if (!stream) {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(
+      JSON.stringify({
+        ...meta,
+        object: "chat.completion",
+        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+        usage,
+      })
+    );
+  }
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+  for (const [i, delta] of [
+    { role: "assistant", content: "ok-" },
+    { content: content.slice(3) },
+    {},
+  ].entries()) {
+    res.write(
+      "data: " +
+        JSON.stringify({
+          ...meta,
+          object: "chat.completion.chunk",
+          choices: [{ index: 0, delta, finish_reason: i === 2 ? "stop" : null }],
+          ...(i === 2 ? { usage } : {}),
+        }) +
+        "\n\n"
+    );
+  }
+  res.end("data: [DONE]\n\n");
+});
+async function listen(server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return server.address().port;
+}
+const upstream = await listen(mock);
+async function bench(name) {
+  const tmp = await realpath(await mkdtemp(join(tmpdir(), "omni-perf-")));
+  const probe = createServer();
+  const port = await listen(probe);
+  await new Promise((done) => probe.close(done));
+  const base = "http://127.0.0.1:" + port;
+  const env = {
+    PATH: process.env.PATH,
+    HOME: tmp,
+    TMPDIR: tmp,
+    API_HOST: "127.0.0.1",
+    DATA_DIR: join(tmp, "data"),
+    API_PORT: String(port),
+    PORT: String(port),
+    HOSTNAME: "127.0.0.1",
+    INITIAL_PASSWORD: password,
+    JWT_SECRET: random(),
+    STORAGE_ENCRYPTION_KEY: random(),
+    REQUIRE_API_KEY: "false",
+    NEXT_TELEMETRY_DISABLED: "1",
+    DISABLE_SQLITE_AUTO_BACKUP: "true",
+    NODE_ENV: "production",
+  };
+  const ts = name === "ts";
+  const child = spawn(ts ? process.execPath : binary, ts ? [server] : ["--server"], {
+    cwd: tmp,
+    env,
+    stdio: process.env.BENCH_DEBUG ? "inherit" : "ignore",
+  });
+  const done = once(child, "exit");
+  try {
+    let ready = false;
+    for (let i = 0; i < 120; i++) {
+      if (child.exitCode !== null) break;
+      const r = await fetch(base + "/api/settings/require-login", {
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => null);
+      if (r?.ok) {
+        ready = true;
+        break;
+      }
+      await delay(150);
+    }
+    assert(ready, name + " not ready");
+    let cookie = "";
+
+    async function post(path, data) {
+      const r = await fetch(base + path, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!r.ok)
+        throw Error(name + " " + path + " " + r.status + " " + (await r.text()).slice(0, 180));
+
+      if (!cookie) cookie = r.headers.get("set-cookie").split(";")[0];
+      assert.equal(r.headers.get("x-omniroute-backend") === "rust", !ts);
+      return r.json();
+    }
+    await post("/api/auth/login", { password });
+    const { node } = await post("/api/provider-nodes", {
+      name: "Bench",
+      prefix: "bench",
+      apiType: "chat",
+      baseUrl: "http://127.0.0.1:" + upstream + "/v1",
+    });
+    const { connection } = await post("/api/providers", {
+      provider: node.id,
+      name: "Mock",
+      apiKey: "test-only",
+    });
+    async function profile(scenario, clients, phase) {
+      const result = join(tmp, "metrics.json");
+      const before = hits;
+      const runner = spawn(
+        process.env.K6_BIN || "k6",
+        ["run", "--quiet", "--no-usage-report", "k6/compare.js"],
+        {
+          env: {
+            PATH: process.env.PATH,
+            HOME: tmp,
+            MODE: phase === "warmup" ? "smoke" : phase,
+            PHASE: random().slice(0, 8),
+            COUNT: String(clients * 3),
+            CLIENTS: String(clients),
+            BASE: base,
+            COOKIE: cookie,
+            CASE: scenario,
+            RESULT: result,
+          },
+          stdio: "inherit",
+        }
+      );
+      const [exit] = await once(runner, "exit");
+      assert.equal(exit, 0, name + " " + scenario + " " + clients + " " + phase);
+      const metrics = JSON.parse(await readFile(result, "utf8"));
+      const requests = metrics.http_reqs.count;
+      assert(requests > 0);
+      if (phase !== "load" && phase !== "stress" && phase !== "soak")
+        assert.equal(requests, clients * 3);
+      assert.equal(metrics.checks.passes, requests);
+      assert.equal(metrics.checks.fails, 0);
+      assert.equal(metrics.http_req_failed.rate, 0);
+      assert.equal(wrong, 0);
+      assert.equal(hits - before, scenario === "settings" ? 0 : requests);
+      const round = (v) => Number(v.toFixed(3));
+      const row = {
+        name,
+        scenario,
+        clients: phase === "stress" ? "1-32" : clients,
+        requests,
+        failed: metrics.checks.fails,
+        upstream: hits - before,
+        rps: round(metrics.http_reqs.rate),
+        medianMs: round(metrics.verified_ms.med),
+        p95Ms: round(metrics.verified_ms["p(95)"]),
+        meanBytes: round(metrics.verified_bytes.count / requests),
+      };
+      if (phase === mode) {
+        results.push(row);
+        console.log(JSON.stringify(row));
+      }
+    }
+    // Warm up once under the factory limits. Only the disposable mock connection
+    // gets unrestricted throughput during the measured windows.
+    await profile("chat", 1, "warmup");
+    await post("/api/rate-limits", { connectionId: connection.id, enabled: false });
+    const limits = await fetch(base + "/api/rate-limits", { headers: { cookie } });
+    assert.equal(
+      (await limits.json()).connections.find((c) => c.connectionId === connection.id)?.enabled,
+      false
+    );
+    for (const scenario of ["chat", "sse", "settings"]) {
+      for (const clients of mode === "stress" ? [1] : [1, 8]) {
+        if (mode !== "smoke") await profile(scenario, clients, "smoke");
+        await profile(scenario, clients, mode);
+      }
+    }
+  } finally {
+    if (child.exitCode === null && !child.signalCode) {
+      child.kill();
+      const timer = setTimeout(() => child.kill("SIGKILL"), 3500);
+      await done;
+      clearTimeout(timer);
+    }
+    await rm(tmp, { force: true, recursive: true });
+  }
+}
+try {
+  accessSync(server);
+  accessSync(binary);
+  for (const name of ["ts", "rust"]) await bench(name);
+  await writeFile("target/perf-" + mode + ".json", JSON.stringify(results, null, 2) + "\n");
+} finally {
+  mock.closeAllConnections();
+  mock.close();
+}
