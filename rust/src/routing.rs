@@ -103,11 +103,26 @@ impl Routes {
             .position(|p| id == p.id || id == p.alias)
             .ok_or_else(|| anyhow::anyhow!("Unknown or inactive provider: {id}"))
     }
+    pub(crate) fn discovery_target<'a>(&self, id: &'a str) -> &'a str {
+        id.strip_prefix("claude/")
+            .filter(|inner| {
+                inner.split_once('/').is_some_and(|(alias, model)| {
+                    self.providers.iter().any(|p| {
+                        p.alias == alias
+                            && p.custom_listing
+                                .iter()
+                                .any(|(m, enabled)| *enabled && m == model)
+                    })
+                })
+            })
+            .unwrap_or(id)
+    }
     fn target(&self, id: &str, pin: Option<&str>) -> Result<Target> {
         ensure!(
             !id.trim().is_empty() && id.len() <= 512 && !id.chars().any(char::is_control),
             "Invalid model"
         );
+        let id = self.discovery_target(id);
         let (index, model) = if let Some((prefix, model)) = id.split_once('/') {
             let index = self.index(prefix)?;
             if let Some(pin) = pin {
@@ -330,4 +345,36 @@ fn deck_cycles_once_per_member() {
         assert_eq!(drawn.len(), 3)
     }
     assert_eq!(counters.draw("provider", &ids[..1]), 0);
+}
+
+#[test]
+fn claude_discovery_only_routes_published_compatible_aliases() {
+    let mut provider = crate::config::dashboard_provider(
+        "openai-compatible-chat-fixture".into(),
+        "synthetic".into(),
+        Some((
+            "edge".into(),
+            "http://127.0.0.1:1/v1".into(),
+            "openai-compatible".into(),
+        )),
+        vec!["vendor/chat".into(), "private".into()],
+    )
+    .unwrap()
+    .unwrap();
+    provider.custom_listing = vec![("vendor/chat".into(), true), ("private".into(), false)];
+    let routes = Routes {
+        providers: vec![provider],
+        aliases: BTreeMap::new(),
+        default: None,
+    };
+    let target = routes.target("claude/edge/vendor/chat", None).unwrap();
+    assert_eq!(target.index, 0);
+    assert_eq!(target.model, "vendor/chat");
+    assert!(routes.target("claude/edge/private", None).is_err());
+    assert!(routes.target("claude/edge/another", None).is_err());
+    assert!(
+        routes
+            .target("claude/edge/vendor/chat", Some("other"))
+            .is_err()
+    );
 }

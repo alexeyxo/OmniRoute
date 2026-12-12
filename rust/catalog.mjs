@@ -40,3 +40,27 @@ const output =
   }) + "\n";
 if (process.argv.includes("--check")) assert.equal(readFileSync(path, "utf8"), output);
 else writeFileSync(path, output);
+
+// Resolve registry aliases before fallbacks, just as the provider-scoped route does.
+const registry = await import("../open-sse/config/providerRegistry.ts");
+const audio = await import("../open-sse/config/audioRegistry.ts");
+const { REGISTRY, getRegistryEntry } = registry.default ?? registry;
+const { getSpeechProviderForConnection } = audio.default ?? audio;
+const { getProviderById, getProviderByAlias } = providers.default ?? providers;
+const index = {};
+const keys = new Set([
+  ...Object.keys(AI_PROVIDERS),
+  ...Object.keys(REGISTRY),
+  ...Object.values(REGISTRY).map((row) => row.alias),
+  ...Object.values(AI_PROVIDERS).map((row) => row.alias),
+]);
+for (const key of [...keys].filter(Boolean).sort()) {
+  const entry = getRegistryEntry(key) ?? getProviderById(key) ?? getProviderByAlias(key);
+  if (!entry?.id) continue;
+  const speech = getSpeechProviderForConnection(entry.id);
+  index[key] = { id: entry.id, alias: entry.alias || entry.id, speech: speech?.id };
+}
+const providerPath = new URL("./schema/catalog-providers.json", import.meta.url);
+const entryJson = JSON.stringify(index, null, 2) + "\n";
+if (process.argv.includes("--check")) assert.equal(readFileSync(providerPath, "utf8"), entryJson);
+else writeFileSync(providerPath, entryJson);

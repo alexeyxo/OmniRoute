@@ -1,3 +1,5 @@
+pub(crate) mod discovery;
+pub(crate) mod filters;
 use super::*;
 use axum::extract::Query;
 use rusqlite::params;

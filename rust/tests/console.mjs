@@ -100,6 +100,8 @@ try {
     await checkCompressionAnalytics({ base, api, cookie, dbs });
     const { checkBudgets } = await import("./budgets.mjs");
     await checkBudgets({ base, api, cookie, dbs });
+    const { checkModelDiscovery } = await import("./model-discovery.mjs");
+    await checkModelDiscovery({ api, base, cookie, dbs });
     const { checkTeams } = await import("./teams.mjs");
     await checkTeams({ base, api, cookie, dbs });
     for (const db of dbs) {

@@ -120,6 +120,13 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         .filter_map(|(k, v)| Some((k, v.as_str()?.to_owned())))
         .collect();
     let custom = values(&tx, "customModels")?;
+    let mut cc = BTreeMap::new();
+    let mut cc_enabled = false;
+    if native && !custom.is_empty() {
+        cc = values(&tx, "ccDiscoveryAliases")?;
+        cc_enabled=std::env::var("EXPOSE_CC_DISCOVERY_ALIASES").is_ok_and(|v|matches!(v.as_str(),"true"|"1"))
+            ||tx.query_row("SELECT EXISTS(SELECT 1 FROM key_value WHERE namespace='feature_flags' AND key='EXPOSE_CC_DISCOVERY_ALIASES' AND value IN ('true','1'))",[],|r|r.get::<_,bool>(0))?;
+    }
     let overrides = values(&tx, "modelCompatOverrides")?;
     let mut settings = values(&tx, "settings")?;
     if native && !settings.contains_key("payloadRules") {
@@ -181,6 +188,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
             .flatten()
             .filter_map(|m| m["id"].as_str().map(String::from))
             .collect();
+        let custom_node = native && node.is_some();
         let built = if oauth {
             crate::oauth::provider(&id, &key, models)
         } else {
@@ -208,6 +216,24 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         for (model, item) in &provider.compat {
             if item["isHidden"] == true {
                 provider.models.remove(model);
+            }
+        }
+        if custom_node && let Some(items) = custom.get(&provider.id).and_then(Value::as_array) {
+            let mirror = cc
+                .get(&format!("provider:{}", provider.id))
+                .and_then(Value::as_bool)
+                .unwrap_or(cc_enabled);
+            for entry in items {
+                if let Some(model) = entry["id"]
+                    .as_str()
+                    .filter(|m| provider.models.contains_key(*m))
+                {
+                    let enabled = cc
+                        .get(&format!("model:{}/{model}", provider.id))
+                        .and_then(Value::as_bool)
+                        .unwrap_or(mirror);
+                    provider.custom_listing.push((model.into(), enabled));
+                }
             }
         }
         if oauth && provider.id == "kiro" {

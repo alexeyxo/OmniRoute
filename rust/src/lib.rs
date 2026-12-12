@@ -157,32 +157,34 @@ async fn authenticate(State(app): State<App>, req: Request, next: Next) -> Respo
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
     r
 }
+fn visible_models(s: &Snapshot, policy: Option<&keys::Policy>) -> Vec<Value> {
+    let mut data = s.routes.catalog(&s.combos);
+    let mut seen = std::collections::HashSet::new();
+    data.retain(|row| {
+        let id = row["id"].as_str().unwrap_or_default();
+        seen.insert(id.to_owned())
+            && policy.is_none_or(|p| {
+                p.allows(id)
+                    && p.provider
+                        .as_ref()
+                        .is_none_or(|name| row["owned_by"] == *name)
+                    && (p.connections.is_empty()
+                        || row["owned_by"] == "combo"
+                        || s.routes.providers.iter().any(|provider| {
+                            row["owned_by"] == provider.id
+                                && provider
+                                    .connection
+                                    .as_ref()
+                                    .is_some_and(|c| p.connections.contains(c))
+                        }))
+            })
+    });
+    catalog::discovery::enrich(s, data, policy)
+}
 async fn models(State(app): State<App>, policy: Option<axum::Extension<keys::Policy>>) -> Response {
     match app.current().await {
-        Ok(s) => {
-            let mut data = s.routes.catalog(&s.combos);
-            let mut seen = std::collections::HashSet::new();
-            data.retain(|row| {
-                let id = row["id"].as_str().unwrap_or_default();
-                seen.insert(id.to_owned())
-                    && policy.as_ref().is_none_or(|p| {
-                        p.allows(id)
-                            && p.provider
-                                .as_ref()
-                                .is_none_or(|name| row["owned_by"] == *name)
-                            && (p.connections.is_empty()
-                                || row["owned_by"] == "combo"
-                                || s.routes.providers.iter().any(|provider| {
-                                    row["owned_by"] == provider.id
-                                        && provider
-                                            .connection
-                                            .as_ref()
-                                            .is_some_and(|c| p.connections.contains(c))
-                                }))
-                    })
-            });
-            Json(json!({"object":"list","data":data})).into_response()
-        }
+        Ok(s) => Json(json!({"object":"list","data":visible_models(&s,policy.as_deref())}))
+            .into_response(),
         Err(e) => internal(e),
     }
 }
@@ -344,7 +346,10 @@ fn router(state: App) -> Result<Router> {
                 .route(prefix, get(models))
                 .route(&format!("{prefix}/"), get(models))
         }
-        app = app.route(&format!("{prefix}/models"), get(models));
+        app = app.route(&format!("{prefix}/models"), get(catalog::filters::get_list));
+        if state.server.is_some() && !prefix.is_empty() {
+            app = catalog::discovery::routes(app, prefix);
+        }
         let alias = post(proxy::forward);
         let alias = if state.server.is_some() {
             alias.get(providers::media)

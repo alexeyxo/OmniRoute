@@ -241,6 +241,12 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         }
         Err(e) => return internal(e),
     };
+    if let Some(policy) = &policy {
+        let original = snapshot.routes.discovery_target(requested);
+        if original != requested && !policy.allows(original) {
+            return error(StatusCode::FORBIDDEN, "Model not allowed");
+        }
+    }
     let preferred = app
         .server
         .as_ref()
