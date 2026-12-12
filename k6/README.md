@@ -1,17 +1,17 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
-The requested profile measures chat completions, streamed chat and reading dashboard settings with one and eight concurrent clients. [The recorded data](results-v3.8.56.json) contains request counts, failures, upstream calls, throughput, latency and mean response length. Each row is one measured window.
+The requested profile measures chat completions, streamed chat and reading dashboard settings with one and eight concurrent clients. [The recorded data](results-v3.8.56.json) contains request counts, failures, upstream calls, throughput, latency and mean response length. Each row is one measured window. The [previous run](results-beb979cd.json) predates the calendar budgets, context measurement and admission queue. Both runs use the same profile.
 
 | Operation | Clients | TypeScript req/s | Rust req/s | Rust / TS | TS p95 ms | Rust p95 ms |
 |---|---:|---:|---:|---:|---:|---:|
-| Chat | 1 | 124.3 | 1,305.5 | 10.50× | 10.194 | 0.799 |
-| Chat | 8 | 125.4 | 2,227.2 | 17.76× | 72.034 | 5.345 |
-| SSE | 1 | 82.3 | 1,932.2 | 23.48× | 15.478 | 0.485 |
-| SSE | 8 | 87.7 | 3,386.9 | 38.62× | 106.479 | 4.817 |
-| Settings | 1 | 1,134.5 | 6,169.0 | 5.44× | 1.287 | 0.110 |
-| Settings | 8 | 1,504.3 | 26,450.4 | 17.58× | 6.657 | 0.338 |
+| Chat | 1 | 121.9 | 1,206.5 | 9.89× | 10.403 | 0.888 |
+| Chat | 8 | 126.2 | 2,054.2 | 16.27× | 72.274 | 5.954 |
+| SSE | 1 | 82.3 | 1,783.8 | 21.67× | 16.095 | 0.534 |
+| SSE | 8 | 86.7 | 3,164.4 | 36.52× | 103.411 | 5.260 |
+| Settings | 1 | 1,172.2 | 6,123.6 | 5.22× | 1.395 | 0.111 |
+| Settings | 8 | 1,484.6 | 28,257.4 | 19.03× | 6.505 | 0.307 |
 
-All 890,654 measured requests passed. Each of the 185,467 chat and SSE requests reached the loopback provider exactly once. No settings request reached it. The comparison uses the local Next.js production build based on release v3.8.56 with the earlier batch and team fixes, and the Rust release binary at `beb979cd`. The TypeScript build preceded the unrelated history-reset date fix. The machine was an Apple M3 Pro running macOS arm64, Node 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0.
+All 913,324 measured requests passed. Each of the 172,552 chat and SSE requests reached the loopback provider exactly once. No settings request reached it. The comparison uses the local Next.js production build based on release v3.8.56 with the earlier batch and team fixes, and the Rust release binary at `73719613`. The TypeScript build preceded the unrelated history-reset date fix. The machine was an Apple M3 Pro running macOS arm64, Node 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0.
 
 ## What the numbers measure
 
