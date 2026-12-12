@@ -1,4 +1,5 @@
 mod calls;
+mod history;
 use super::*;
 use crate::native::rows;
 use axum::extract::Query;
@@ -8,6 +9,8 @@ type QueryMap = BTreeMap<String, String>;
 
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
+        .route("/api/usage/model-latency-stats", get(history::latency))
+        .route("/api/usage/requests-by-provider-date", get(history::daily))
         .route("/api/logs/console", get(console))
         .route("/api/logs/detail", get(report).post(action))
         .route("/api/cache/stats", get(report).delete(action))

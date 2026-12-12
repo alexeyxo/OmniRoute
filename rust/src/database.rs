@@ -64,6 +64,17 @@ fn read(db: &Connection) -> Result<Value> {
     }
     Ok(config)
 }
+pub(super) fn usage_days(db: &Connection) -> Result<u64> {
+    Ok(dashboard::values(db, NS)?
+        .get("retention.usageHistory")
+        .and_then(Value::as_u64)
+        .filter(|n| (1..=36500).contains(n))
+        .unwrap_or_else(|| {
+            CONFIG["defaults"]["retention"]["usageHistory"]
+                .as_u64()
+                .unwrap_or(30)
+        }))
+}
 pub(super) fn retention(db: &Connection) -> Result<u32> {
     Ok(dashboard::values(db, NS)?
         .get("retention.callLogs")

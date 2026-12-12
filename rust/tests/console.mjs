@@ -78,6 +78,8 @@ try {
   const refDb = getDbInstance();
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   try {
+    const { checkHistory } = await import("./history.mjs");
+    await checkHistory({ base, api, cookie, dbs });
     for (const db of dbs) {
       db.exec(`INSERT INTO call_logs (id,timestamp,model,requested_model,provider,account,connection_id,api_key_id,api_key_name)
  VALUES ('fixture1',datetime('now'),'b','a','prov','old','abc','k1','demo'),('fixture2',datetime('now'),'a','-','test','dropped',null,null,null);
