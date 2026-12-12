@@ -508,6 +508,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "proxy_registry",
         "proxy_assignments",
         "domain_budgets",
+        "domain_budget_reset_logs",
         "domain_cost_history",
         "domain_fallback_chains",
         "registered_keys",

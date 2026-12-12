@@ -92,6 +92,8 @@ try {
     await checkPurge({ base, api, cookie, dbs, data, reference });
     const { checkHistory } = await import("./history.mjs");
     await checkHistory({ base, api, cookie, dbs });
+    const { checkBudgets } = await import("./budgets.mjs");
+    await checkBudgets({ base, api, cookie, dbs });
     const { checkTeams } = await import("./teams.mjs");
     await checkTeams({ base, api, cookie, dbs });
     for (const db of dbs) {

@@ -148,6 +148,18 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     }
     for (table, fields) in [
         (
+            "domain_budgets",
+            &[
+                "weekly_limit_usd REAL DEFAULT 0",
+                "reset_interval TEXT DEFAULT 'daily'",
+                "reset_time TEXT DEFAULT '00:00'",
+                "budget_reset_at INTEGER",
+                "last_budget_reset_at INTEGER",
+                "warning_emitted_at INTEGER",
+                "warning_period_start INTEGER",
+            ][..],
+        ),
+        (
             "usage_history",
             &[
                 "billing_team_id TEXT",

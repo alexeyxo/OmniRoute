@@ -111,7 +111,8 @@ impl Attempt {
             let price = if self.native {
                 crate::billing::charge(
                     &db,
-                    id.as_deref(),
+                    id.as_deref()
+                        .filter(|_| !crate::billing::flat_rate(&self.provider)),
                     &self.alias,
                     &self.model,
                     tokens.input,

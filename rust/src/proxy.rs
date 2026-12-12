@@ -359,6 +359,12 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             return bad("Summary account unavailable");
         }
     }
+    if let Some(denial) = policy.as_ref().and_then(|p| p.budget_denial.as_ref()) {
+        targets.retain(|t| billing::flat_rate(&providers[t.index].id));
+        if targets.is_empty() {
+            return denial.response(true);
+        }
+    }
     let handoff =
         if pin.is_none() && matches!(*endpoint, "chat/completions" | "messages" | "responses") {
             handoff::Relay::load(&app, &snapshot, requested, session)

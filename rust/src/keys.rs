@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub(crate) budget_denial: Option<billing::Denial>,
     pub billing_team: Option<String>,
     pub provider: Option<String>,
     pub id: String,
@@ -93,7 +94,7 @@ pub fn authorize(
     session: Option<String>,
     count: bool,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
-    authorize_identity(db, Identity::Secret(key), session, count, &mut None)
+    authorize_identity(db, Identity::Secret(key), session, count, &mut None, false)
 }
 
 // This entry point accepts only the owner loaded from the persistent batch record.
@@ -102,7 +103,7 @@ pub(super) fn batch_policy(
     db: &Connection,
     id: String,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
-    authorize_identity(db, Identity::StoredOwner(id), None, true, &mut None)
+    authorize_identity(db, Identity::StoredOwner(id), None, true, &mut None, false)
 }
 pub(crate) fn authorize_client(
     db: &Connection,
@@ -112,7 +113,14 @@ pub(crate) fn authorize_client(
     anthropic: bool,
 ) -> Result<Result<Policy, Response>> {
     let mut rejected = None;
-    let policy = authorize_identity(db, Identity::Secret(key), session, count, &mut rejected)?;
+    let policy = authorize_identity(
+        db,
+        Identity::Secret(key),
+        session,
+        count,
+        &mut rejected,
+        true,
+    )?;
     Ok(policy.map_err(|status| match rejected {
         Some(budget) => teams::denied(&budget, anthropic),
         None => error(status, "API key rejected or request limit reached"),
@@ -128,6 +136,7 @@ fn authorize_identity(
     session: Option<String>,
     count: bool,
     rejected: &mut Option<Value>,
+    client: bool,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
     let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
     let v = match &identity {
@@ -177,8 +186,14 @@ fn authorize_identity(
         tx.commit()?;
         return Ok(Err(StatusCode::BAD_REQUEST));
     }
-    if count && billing::summary(&tx, &id)?["budgetCheck"]["allowed"] == false {
-        return Ok(Err(StatusCode::PAYMENT_REQUIRED));
+    let budget_denial = if count {
+        billing::blocked(&tx, &id)?
+    } else {
+        None
+    };
+    if !client && budget_denial.is_some() {
+        tx.commit()?;
+        return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
     }
     if count {
         tx.execute(
@@ -204,6 +219,7 @@ fn authorize_identity(
     }
     tx.commit()?;
     Ok(Ok(Policy {
+        budget_denial,
         billing_team,
         provider: None,
         id,

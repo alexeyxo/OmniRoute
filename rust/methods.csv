@@ -670,7 +670,7 @@ route,original,registered,missing,excluded
 /api/usage/[connectionId],GET,GET,,
 /api/usage/analytics,GET,GET,,
 /api/usage/availability,GET,,GET,
-/api/usage/budget/bulk,GET,,GET,
+/api/usage/budget/bulk,GET,GET,,
 /api/usage/budget,GET POST,GET POST,,
 /api/usage/by-run,GET,,GET,
 /api/usage/cache-health,GET,,GET,

@@ -51,31 +51,28 @@ pub fn charge(
     input: u64,
     output: u64,
 ) -> Result<f64> {
-    let cost = estimate(db, provider, model, input, output)?.unwrap_or_default();
+    let price = estimate(db, provider, model, input, output)?;
+    let cost = price.unwrap_or_default();
     if let Some(key) = key {
+        if price.is_none() && (input > 0 || output > 0) {
+            budget::unpriced(db, key)?;
+        }
         db.execute("INSERT INTO domain_cost_history(api_key_id,cost,timestamp) VALUES(?,?,unixepoch('subsec')*1000)",params![key,cost])?;
     }
     Ok(cost)
 }
-pub fn summary(db: &Connection, id: &str) -> Result<Value> {
-    let budget = native::rows(db, "SELECT * FROM domain_budgets WHERE api_key_id=?", [id])?
-        .pop()
-        .unwrap_or_default();
-    let (day,month,n):(f64,f64,u64)=db.query_row("SELECT total(cost) FILTER(WHERE timestamp>=1000*unixepoch('now','start of day')),total(cost),count(*) FROM domain_cost_history WHERE api_key_id=? AND timestamp>=1000*unixepoch('now','start of month')",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?)))?;
-    let daily = budget["dailyLimitUsd"].as_f64().unwrap_or_default();
-    let monthly = budget["monthlyLimitUsd"].as_f64().unwrap_or_default();
-    let allowed = (daily <= 0. || day < daily) && (monthly <= 0. || month < monthly);
-    let warning = daily > 0. && day >= daily * budget["warningThreshold"].as_f64().unwrap_or(0.8);
-    Ok(
-        json!({"dailyTotal":day,"monthlyTotal":month,"totalEntries":n,"budget":budget,"budgetCheck":{"allowed":allowed,"dailyUsed":day,"dailyLimit":daily,"warningReached":warning}}),
-    )
-}
+mod budget;
+pub(crate) use budget::{Denial, blocked, flat_rate};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/pricing", get(handle).patch(handle).delete(handle))
         .route("/api/pricing/defaults", get(handle))
         .route("/api/pricing/models", get(handle))
-        .route("/api/usage/budget", get(handle).post(handle))
+        .route(
+            "/api/usage/budget",
+            get(budget::handle).post(budget::handle),
+        )
+        .route("/api/usage/budget/bulk", get(budget::bulk))
         .route(
             "/api/fallback/chains",
             get(handle).post(handle).delete(handle),
@@ -101,38 +98,11 @@ async fn handle(
             .cloned()
             .or_else(|| data[name].as_str().map(String::from))
     };
-    let id = field("apiKeyId");
     let provider = field("provider");
     let model = field("model");
     let handle = move |db: &rusqlite::Connection| -> Result<Response> {
         let tx = db.unchecked_transaction()?;
         let result = match uri.path() {
-            "/api/usage/budget" => {
-                let Some(id) = id else {
-                    return Ok((
-                        StatusCode::BAD_REQUEST,
-                        Json(json!({"error":"apiKeyId query param is required"})),
-                    )
-                        .into_response());
-                };
-                if method == Method::GET {
-                    summary(&tx, &id)?
-                } else {
-                    let Some(daily) = data["dailyLimitUsd"].as_f64() else {
-                        return Ok(bad("Missing daily limit"));
-                    };
-                    let monthly = data["monthlyLimitUsd"].as_f64().unwrap_or(0.);
-                    let warning = data["warningThreshold"].as_f64().unwrap_or(0.8);
-                    if daily < 0. || monthly < 0. || !(0.0..=1.0).contains(&warning) {
-                        return Ok(bad("Invalid budget"));
-                    }
-                    tx.execute(
-                        "INSERT OR REPLACE INTO domain_budgets VALUES(?,?,?,?)",
-                        params![id, daily, monthly, warning],
-                    )?;
-                    json!({"success":true,"apiKeyId":id,"dailyLimitUsd":daily})
-                }
-            }
             "/api/fallback/chains" => {
                 if method == Method::GET {
                     let mut v = json!({});

@@ -264,6 +264,18 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
                 .await
             {
                 Ok(Ok(policy)) => {
+                    if let Some(denial) = &policy.budget_denial
+                        && ![
+                            "/chat/completions",
+                            "/messages",
+                            "/responses",
+                            "/completions",
+                        ]
+                        .iter()
+                        .any(|endpoint| path.ends_with(endpoint))
+                    {
+                        return denial.response(false);
+                    }
                     req.extensions_mut().insert(policy);
                 }
                 Ok(Err(response)) => return response,

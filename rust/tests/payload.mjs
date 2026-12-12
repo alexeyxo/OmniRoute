@@ -181,6 +181,8 @@ export async function checkPayload({ base, api, cookie }) {
     });
     const { teamAdmission } = await import("./teams.mjs");
     await teamAdmission({ api, base, headers, create, received });
+    const { checkBudgetAdmission } = await import("./budgets.mjs");
+    await checkBudgetAdmission({ api, base, headers, create, received });
   } finally {
     mock.closeAllConnections();
     mock.close();
