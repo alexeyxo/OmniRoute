@@ -13,6 +13,7 @@ pub fn routes() -> Router<App> {
         .route("/api/restart", post(lifecycle))
         .merge(cli::routes())
         .merge(console::routes())
+        .merge(compression::routes())
         .route(
             "/api/sync/cloud",
             get(cloud_sync::handle).post(cloud_sync::handle),

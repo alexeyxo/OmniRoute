@@ -23,6 +23,7 @@ mod catalog;
 mod cli;
 mod cloud_sync;
 mod compat;
+mod compression;
 mod config;
 mod connections;
 mod console;

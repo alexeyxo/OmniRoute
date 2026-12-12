@@ -7,7 +7,18 @@ static SCHEMAS: LazyLock<Value> = LazyLock::new(|| {
         .expect("embedded dashboard schemas")
 });
 
-fn parse(v: Value, s: &Value) -> Result<Value> {
+pub(super) fn parse(v: Value, s: &Value) -> Result<Value> {
+    if let Some(expected) = s.get("const") {
+        ensure!(&v == expected, "Invalid literal");
+    }
+    if let Some(choices) = s["oneOf"].as_array() {
+        let mut matches = choices
+            .iter()
+            .filter_map(|item| parse(v.clone(), item).ok());
+        let out = matches.next().context("No matching variant")?;
+        ensure!(matches.next().is_none(), "Ambiguous variant");
+        return Ok(out);
+    }
     if s.as_object().is_some_and(|schema| schema.is_empty()) {
         return Ok(v);
     }

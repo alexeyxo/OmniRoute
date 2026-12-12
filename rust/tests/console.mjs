@@ -133,6 +133,8 @@ try {
     assert.deepEqual(await get("resilience"), await (await GET()).json());
   }
   console.log("Resilience GET and consecutive PATCH responses match TypeScript");
+  const { checkCompression } = await import("./compression.mjs");
+  await checkCompression({ base, api, cookie, data, reference });
 } finally {
   server.kill("SIGTERM");
   await exit;

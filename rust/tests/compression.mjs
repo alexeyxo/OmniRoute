@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+
+export async function checkCompression({ base, api, cookie, data, reference }) {
+  let checks = 0;
+  const compare = async (path, method = "GET", body, status = 200, id) => {
+    const opts = {
+      method,
+      headers: { cookie, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    };
+    const template = id ? path.replace("/" + id, "/[id]") : path;
+    const handlers = await import("../../src/app/api/" + template + "/route.ts");
+    const want = await handlers[method](new Request(base + "/api/" + path, opts), {
+      params: Promise.resolve({ id }),
+    });
+    const got = await api(path, opts);
+    const expected = await want.json(),
+      actual = await got.json();
+    assert.equal(
+      want.status,
+      status,
+      "TS " + method + " " + path + " " + JSON.stringify(expected).slice(0, 180)
+    );
+    assert.equal(
+      got.status,
+      want.status,
+      "Rust " + method + " " + path + " " + JSON.stringify(actual).slice(0, 180)
+    );
+    // These databases have independent clocks and UUID generators.
+    for (const response of [expected, actual]) {
+      const entries = response.combos ?? response.assignments ?? [response];
+      for (const entry of entries) {
+        for (const k of ["createdAt", "updatedAt"])
+          if (k in entry) {
+            assert(Number.isFinite(Date.parse(entry[k])));
+            entry[k] = "time";
+          }
+        if (response.assignments) {
+          assert.match(entry.id, /^[0-9a-f-]{36}$/);
+          entry.id = "uuid";
+        }
+      }
+    }
+    assert.deepEqual(actual, expected);
+    checks++;
+  };
+  const config = "settings/compression",
+    access = config + "/mcp-accessibility",
+    root = "context/combos",
+    def = root + "/default";
+  for (const path of [
+    config,
+    "context/caveman/config",
+    access,
+    "compression/rules",
+    config + "/rules",
+    "compression/engines",
+    "compression/language-packs",
+    root,
+    def,
+    config + "/run-telemetry",
+  ])
+    await compare(path);
+  for (const dir of [data, reference]) {
+    const db = new DatabaseSync(join(dir, "storage.sqlite"));
+    try {
+      db.exec(`INSERT INTO compression_run_telemetry(timestamp,tokens_before,tokens_after,output_styles,output_tokens)
+      VALUES(1,120,70,'[{"id":"short"},{"id":"table"}]',10),(2,5,10,'broken',9)`);
+    } finally {
+      db.close();
+    }
+  }
+  await compare(config + "/run-telemetry");
+  await compare(access, "PUT", { enabled: false, maxTextChars: 900 });
+  await compare(access, "PUT", { collapseThreshold: 8, maxTextChars: 20 });
+  await compare(access);
+  await compare(config, "PUT", { enabled: true, cacheMinutes: 10 });
+  await compare(def);
+  await compare("context/caveman/config", "PUT", {
+    engines: { caveman: { enabled: false }, rtk: { enabled: true, level: "standard" } },
+  });
+  await compare(config);
+  await compare(def);
+  for (const method of ["PUT", "POST"]) await compare(def, method, {}, 410);
+  const id = "compact",
+    path = root + "/" + id;
+  await compare(
+    root,
+    "POST",
+    { id, name: "  Compact  ", languagePacks: ["en", "ru", "en"], pipeline: [{ engine: "lite" }] },
+    201
+  );
+  await compare(path, "GET", undefined, 200, id);
+  await compare(path, "PUT", { description: "code", isDefault: true }, 200, id);
+  await compare(root);
+  await compare(path, "DELETE", undefined, 404, id);
+  await compare(
+    path + "/assignments",
+    "PUT",
+    { routingComboIds: [" route-b ", "route-a", "route-a"] },
+    200,
+    id
+  );
+  await compare(path + "/assignments", "GET", undefined, 200, id);
+  await compare(
+    root + "/default-caveman/assignments",
+    "PUT",
+    { routingComboIds: ["route-b"] },
+    200,
+    "default-caveman"
+  );
+  await compare(path + "/assignments", "GET", undefined, 200, id);
+  await compare(root + "/default-caveman", "PUT", { isDefault: true }, 200, "default-caveman");
+  await compare(path, "DELETE", undefined, 200, id);
+  await compare(path, "GET", undefined, 404, id);
+  await compare(path + "/assignments", "GET", undefined, 404, id);
+  await compare(root);
+  console.log(checks, "compression responses match TypeScript");
+}
