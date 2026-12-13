@@ -99,27 +99,33 @@ impl<'de> Visitor<'de> for ExtraKeys {
         Ok(keys)
     }
 }
-pub(super) fn input(body: &[u8]) -> std::result::Result<Value, Response> {
+pub(super) fn settings_input(body: &[u8], rtk_only: bool) -> std::result::Result<Value, Response> {
+    let (rules, order) = if rtk_only {
+        (schema(), &CATALOG["rtkFields"])
+    } else {
+        (&CATALOG["schemas"]["settings"], &CATALOG["settingsFields"])
+    };
     let patch: Value = serde_json::from_slice(body)
         .map_err(|_| fail(StatusCode::BAD_REQUEST, "Invalid JSON body"))?;
-    if let Err(message) = validation::field(schema(), Some(&patch)) {
+    if let Err(message) = validation::field(rules, Some(&patch)) {
         return Err(validation::invalid(vec![
             json!({"field":"","message":message}),
         ]));
     }
     let mut issues = vec![];
-    let props = &schema()["properties"];
-    for key in CATALOG["rtkFields"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(Value::as_str)
-    {
+    let props = &rules["properties"];
+    for key in order.as_array().unwrap().iter().filter_map(Value::as_str) {
         let Some(v) = patch.get(key) else { continue };
         let rule = &props[key];
+        // Unions are checked by parse below, not by the scalar diagnostics.
+        if !rule["type"].is_string() {
+            continue;
+        }
         if let Err(message) = validation::field(rule, Some(v)) {
             issues.push(json!({"field":key,"message":message}));
-        } else if let Some(list) = v.as_array() {
+        } else if rule["items"]["type"].is_string()
+            && let Some(list) = v.as_array()
+        {
             for (i, item) in list.iter().enumerate() {
                 if let Err(message) = validation::field(&rule["items"], Some(item)) {
                     issues.push(json!({"field":format!("{key}.{i}"),"message":message}));
@@ -150,5 +156,9 @@ pub(super) fn input(body: &[u8]) -> std::result::Result<Value, Response> {
     if !issues.is_empty() {
         return Err(validation::invalid(issues));
     }
-    Ok(json!({"rtkConfig":patch}))
+    if rtk_only {
+        return Ok(json!({"rtkConfig":patch}));
+    }
+    validation::parse(patch, rules)
+        .map_err(|e| validation::invalid(vec![json!({"field":"body","message":e.to_string()})]))
 }

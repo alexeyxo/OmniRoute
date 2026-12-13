@@ -354,6 +354,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     }
     let admin_concurrency = path == "/api/admin/concurrency";
     let analytics_cache = path == "/api/provider-stats";
+    let compression_stats = path == "/api/monitoring/compression";
     let catalog_raw =
         method == Method::GET && path.starts_with("/api/agent-skills/") && path.ends_with("/raw");
     let agent_card = method == Method::GET
@@ -408,6 +409,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
     if (agent_card
         || catalog_raw
+        || compression_stats
         || (analytics_cache && response.headers().contains_key("x-analytics-cache")))
         && response.status().is_success()
     {

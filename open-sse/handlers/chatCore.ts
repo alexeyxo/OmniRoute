@@ -1924,7 +1924,10 @@ async function handleChatCoreInner({
           geminiPromptCacheMode: isScopedGeminiCacheTarget ? geminiPromptCacheMode : null,
           connectionCacheOverride,
         };
-        const compressionConfig = resolveCacheAwareConfig(config, compressionInputBody, cacheCtx);
+        const cacheAware = resolveCacheAwareConfig(config, compressionInputBody, cacheCtx);
+        const compressionConfig = noLogEnabled && cacheAware.memoizeCompressionResults
+          ? { ...cacheAware, memoizeCompressionResults: false }
+          : cacheAware;
         // #18787: keep the upstream cacheable prefix untouched until a stable
         // live-zone baseline exists; subsequent requests can still compress new tool outputs.
         protectOpenCodePrefix = mustKeepOpenCodeHistoryVerbatim(compressionInputBody, cacheCtx);

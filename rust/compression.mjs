@@ -117,6 +117,7 @@ try {
     defaults,
     seed,
     accessibility: await getMcpAccessibilityConfig(),
+    settingsFields: Object.keys(schemas.settings.properties),
     rtkFields: Object.keys(schemas.settings.properties.rtkConfig.properties),
     schemas,
     engines: { engines },

@@ -12,10 +12,12 @@ static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../schema/compression.json")).expect("compression catalog")
 });
 mod analytics;
+pub(crate) mod memo;
 mod rtk;
 pub(crate) use rtk::apply as apply_rtk;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()
+        .route("/api/monitoring/compression", get(memo::stats))
         .route("/api/analytics/compression", get(analytics::summary))
         .route("/api/context/analytics", get(analytics::summary))
         .route("/api/context/analytics/engine", get(analytics::engine))
@@ -282,10 +284,10 @@ async fn settings(State(app): State<App>, uri: Uri, method: Method, body: Bytes)
             let tx = db.unchecked_transaction()?;
             let mut config = read_config(&tx, key)?;
             if method == Method::PUT {
-                let mut patch = match if rtk {
-                    rtk::input(&body)
+                let mut patch = match if access {
+                    input("accessibility", &body)
                 } else {
-                    input(if access { "accessibility" } else { "settings" }, &body)
+                    rtk::settings_input(&body, rtk)
                 } {
                     Ok(v) => v,
                     Err(r) => return Ok(r),

@@ -165,6 +165,14 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .and_then(|(_, s)| s.split_once('/'))
         .map(|(id, _)| id);
     let policy = req.extensions().get::<keys::Policy>().cloned();
+    let no_log = policy.as_ref().is_some_and(|p| p.no_log)
+        || req
+            .headers()
+            .get("x-omniroute-no-log")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| {
+                matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
+            });
     let cache = if app.server.is_some()
         && matches!(
             *endpoint,
@@ -197,10 +205,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
     let mut tags = app
         .server
         .as_ref()
-        .filter(|_| {
-            matches!(*endpoint, "chat/completions" | "messages")
-                && !policy.as_ref().is_some_and(|p| p.no_log)
-        })
+        .filter(|_| matches!(*endpoint, "chat/completions" | "messages") && !no_log)
         .map(|s| signatures::Context::new(s.signatures.clone(), req.headers()));
     let background = ["x-task-type", "x-request-priority", "x-initiator"]
         .iter()
@@ -665,7 +670,8 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 &compression_header,
                 &provider.id,
                 &t.model,
-                policy.as_ref().is_some_and(|p| p.no_log),
+                policy.as_ref().map(|p| p.id.as_str()),
+                no_log,
             )
             .await;
         }
@@ -948,7 +954,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             resilience::observe(&app, conn.clone(), status, retry_after).await;
         }
         if let Some(entry) = egress
-            && !policy.as_ref().is_some_and(|p| p.no_log)
+            && !no_log
         {
             egress::log(
                 &app,
@@ -979,10 +985,8 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             );
         let call_id = uuid::Uuid::new_v4().to_string();
         let result = if let Some(connection) = &provider.connection {
-            let measure = model_endpoint
-                && status == StatusCode::OK
-                && app.server.is_some()
-                && !policy.as_ref().is_some_and(|p| p.no_log);
+            let measure =
+                model_endpoint && status == StatusCode::OK && app.server.is_some() && !no_log;
             let attempt = usage::Attempt {
                 combo: trace.as_ref().and_then(|tr| tr.call_target(pos)),
                 _ticket: ticket,
@@ -1001,7 +1005,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 attempt: pos,
                 details: (app.server.is_some()
                     && snapshot.settings.get("call_log_pipeline_enabled") == Some(&json!(true))
-                    && !policy.as_ref().is_some_and(|p| p.no_log)
+                    && !no_log
                     && fields.is_empty())
                 .then(|| {
                     usage::Details::new(
@@ -1024,7 +1028,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                     _ => "openai",
                 }
                 .into(),
-                private: policy.as_ref().is_some_and(|p| p.no_log),
+                private: no_log,
                 path: format!("/v1/{endpoint}"),
                 requested: requested.to_owned(),
                 alias: provider.alias.clone(),
@@ -1049,7 +1053,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             } else {
                 result
             };
-            if provider.connection.is_some() && !policy.as_ref().is_some_and(|p| p.no_log) {
+            if provider.connection.is_some() && !no_log {
                 response.extensions_mut().insert(mcp::RouteInfo {
                     call_id,
                     attempt: pos,

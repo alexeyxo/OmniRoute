@@ -256,7 +256,7 @@ route,original,registered,missing,excluded
 /api/models,GET PUT,GET PUT,,
 /api/models/test-all,POST,,POST,
 /api/models/test,POST,,POST,
-/api/monitoring/compression,GET,,GET,
+/api/monitoring/compression,GET,GET,,
 /api/monitoring/health,DELETE GET,DELETE GET,,
 /api/monitoring/model-health,GET,GET,,
 /api/network/info,GET,GET,,

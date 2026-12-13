@@ -225,6 +225,42 @@
     "collapseKeepTail": 5,
     "minLengthToProcess": 2000
   },
+  "settingsFields": [
+    "enabled",
+    "memoizeCompressionResults",
+    "defaultMode",
+    "autoTriggerMode",
+    "autoTriggerTokens",
+    "cacheMinutes",
+    "preserveSystemPrompt",
+    "preserveSystemPromptMode",
+    "mcpDescriptionCompressionEnabled",
+    "comboOverrides",
+    "compressionComboId",
+    "stackedPipeline",
+    "cavemanConfig",
+    "cavemanOutputMode",
+    "outputStyles",
+    "rtkConfig",
+    "codexResponsesConfig",
+    "languageConfig",
+    "aggressive",
+    "ultra",
+    "lite",
+    "headroom",
+    "sessionDedup",
+    "ccr",
+    "contextBudget",
+    "contextEditing",
+    "omniglyph",
+    "liveZone",
+    "engines",
+    "enginesExplicit",
+    "activeComboId",
+    "ultraEngine",
+    "ultraSlmPrewarm",
+    "exclusions"
+  ],
   "rtkFields": [
     "enabled",
     "intensity",
@@ -1576,6 +1612,9 @@
       "type": "object",
       "properties": {
         "enabled": {
+          "type": "boolean"
+        },
+        "memoizeCompressionResults": {
           "type": "boolean"
         },
         "defaultMode": {

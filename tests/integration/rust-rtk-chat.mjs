@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { applyRtkCompression } from "../../open-sse/services/compression/engines/rtk/index.ts";
-import { selectCompressionPlan } from "../../open-sse/services/compression/strategySelector.ts";
+import {
+  applyCompression,
+  selectCompressionPlan,
+} from "../../open-sse/services/compression/strategySelector.ts";
 
 export async function chatChecks(base, cookie) {
   const sent = [];
@@ -203,8 +206,73 @@ export async function chatChecks(base, cookie) {
         enabled,
         true
       );
+    const { GET: monitor } = await import("../../src/app/api/monitoring/compression/route.ts");
+    const path = "/api/monitoring/compression";
+    assert.equal((await fetch(base + path)).status, 401);
+    async function snapshot(hits, misses) {
+      const rust = await fetch(base + path, { headers: { cookie } });
+      const ts = await monitor();
+      assert.equal(rust.status, 200);
+      assert.equal(rust.headers.get("cache-control"), ts.headers.get("cache-control"));
+      const actual = await rust.json(),
+        expected = await ts.json();
+      assert.equal(new Date(actual.timestamp).toISOString(), actual.timestamp);
+      assert.deepEqual(actual.compression, expected.compression);
+      assert.equal(actual.compression.memo.hits, hits);
+      assert.equal(actual.compression.memo.misses, misses);
+    }
+    await snapshot(0, 0);
+    const first = await send("/api/keys", { name: "Memo A" });
+    const second = await send("/api/keys", { name: "Memo B" });
+    const privateKey = await send("/api/keys", { name: "Private", noLog: true });
+    let configuration = await settings({ memoizeCompressionResults: true });
+    const request = {
+      model: "localrtk/demo",
+      messages: result("bash", await fixture("diff-multi-file.diff"), "git diff"),
+    };
+    async function checkMemo(key, structural = true, noLog = false) {
+      const oracle = applyCompression(request, "rtk", {
+        config:
+          noLog || key?.noLog
+            ? { ...configuration, memoizeCompressionResults: false }
+            : configuration,
+        principalId: key?.id,
+        rtkStructuralRenderersEnabled: structural,
+      });
+      const response = await fetch(base + "/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "x-omniroute-compression": "engine:rtk",
+          "content-type": "application/json",
+          ...(noLog ? { "x-omniroute-no-log": "yes" } : {}),
+          ...(key ? { authorization: "Bearer " + key.key } : { cookie }),
+        },
+        body: JSON.stringify(request),
+      });
+      assert.equal(response.status, 200, (await response.text()).slice(0, 100));
+      assert.equal(sent.at(-1).messages.at(-1).content, oracle.body.messages.at(-1).content);
+      checks++;
+    }
+    await checkMemo();
+    await checkMemo({ ...privateKey, noLog: true });
+    await checkMemo(first, true, true);
+    await snapshot(0, 0);
+    await checkMemo(first);
+    await checkMemo(first);
+    await checkMemo(second);
+    await snapshot(1, 2);
     await flag(false);
-    await settings({ rtkConfig: config });
+    await checkMemo(first, false);
+    await snapshot(1, 3);
+    configuration = await settings({ rtkConfig: { ...enabled, maxCharsPerResult: 150 } });
+    await checkMemo(first, false);
+    await snapshot(1, 4);
+    configuration = await settings({ cacheMinutes: configuration.cacheMinutes === 4 ? 5 : 4 });
+    await checkMemo(first, false);
+    await snapshot(1, 5);
+    configuration = await settings({ memoizeCompressionResults: false, rtkConfig: config });
+    await checkMemo(first, false);
+    await snapshot(1, 5);
     await settings({ exclusions: ["de*"] });
     await compare(result(), "engine:rtk", false);
     await settings({ exclusions: [], engines: { rtk: { enabled: false } } });

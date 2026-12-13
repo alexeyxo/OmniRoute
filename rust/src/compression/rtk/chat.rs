@@ -182,13 +182,13 @@ fn excluded(config: &Value, provider: &str, model: &str) -> bool {
 }
 fn selected(
     db: &Connection,
+    settings: &Value,
     header: &str,
     provider: &str,
     model: &str,
     estimate: usize,
 ) -> Result<Option<Value>> {
-    let settings = read_config(db, "defaults")?;
-    if settings["enabled"] != true || excluded(&settings, provider, model) {
+    if settings["enabled"] != true || excluded(settings, provider, model) {
         return Ok(None);
     }
     let enabled = settings["engines"]["rtk"]["enabled"] == true;
@@ -249,6 +249,7 @@ pub(crate) async fn apply(
     header: &str,
     provider: &str,
     model: &str,
+    principal: Option<&str>,
     no_log: bool,
 ) -> Value {
     let Some(server) = &app.server else {
@@ -267,15 +268,16 @@ pub(crate) async fn apply(
         .encode_utf16()
         .count()
         .div_ceil(4);
-    let Ok(Some((mut cfg, flag))) = app
+    let Ok(Some((mut cfg, flag, settings))) = app
         .store
         .run(move |db| {
-            let Some(cfg) = selected(db, &header, &provider, &model, estimate)? else {
+            let settings = read_config(db, "defaults")?;
+            let Some(cfg) = selected(db, &settings, &header, &provider, &model, estimate)? else {
                 return Ok(None);
             };
             let flag = structural::may_run(&cfg)
                 && crate::flags::disabled_by_default(db, structural::FLAG)?;
-            Ok(Some((cfg, flag)))
+            Ok(Some((cfg, flag, settings)))
         })
         .await
     else {
@@ -285,9 +287,17 @@ pub(crate) async fn apply(
         cfg["rawOutputRetention"] = json!("never")
     }
     let data = server.data.clone();
+    let memo = principal
+        .filter(|id| settings["memoizeCompressionResults"] == true && !id.is_empty() && !no_log)
+        .map(|id| (server.compression_memo.clone(), id.to_owned()));
     let mut modified = body.clone();
     tokio::task::spawn_blocking(move || {
-        rewrite(&Engine::new(&data, &cfg, flag), &mut modified);
+        let apply = |body: &mut Value| rewrite(&Engine::new(&data, &cfg, flag), body);
+        if let Some((memo, principal)) = memo {
+            memo.run(&principal, (&settings, &cfg), flag, &mut modified, apply);
+        } else {
+            apply(&mut modified);
+        }
         modified
     })
     .await

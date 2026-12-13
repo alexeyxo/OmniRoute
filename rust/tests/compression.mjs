@@ -72,6 +72,16 @@ export async function checkCompression({ base, api, cookie, data, refDb }) {
     config + "/run-telemetry",
   ])
     await compare(path);
+  await compare(config, "PUT", { memoizeCompressionResults: "true" }, 400);
+  await compare(
+    config,
+    "PUT",
+    { cacheMinutes: 0, memoizeCompressionResults: 1, enabled: "no" },
+    400
+  );
+  await compare(config, "PUT", { memoizeCompressionResults: true });
+  await compare(config);
+  await compare(config, "PUT", { memoizeCompressionResults: false });
   const native = new DatabaseSync(join(data, "storage.sqlite"));
   try {
     for (const db of [native, refDb]) {
