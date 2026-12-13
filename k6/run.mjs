@@ -104,6 +104,9 @@ async function bench(name) {
     STORAGE_ENCRYPTION_KEY: random(),
     REQUIRE_API_KEY: "false",
     NEXT_TELEMETRY_DISABLED: "1",
+    // Keep background catalog traffic out of the loopback benchmark.
+    ARENA_ELO_SYNC_ENABLED: "false",
+    OPENROUTER_PROVIDER_STATS_ENABLED: "false",
     DISABLE_SQLITE_AUTO_BACKUP: "true",
     NODE_ENV: "production",
   };
