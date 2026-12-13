@@ -11,7 +11,7 @@ pub(super) fn secure(headers: &HeaderMap) -> bool {
             .and_then(|v| v.split(',').next())
             .is_some_and(|s| s.trim().eq_ignore_ascii_case("https"))
 }
-fn cookie_value<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(super) fn cookie_value<'a>(h: &'a HeaderMap, name: &str) -> Option<&'a str> {
     h.get("cookie")?.to_str().ok()?.split(';').find_map(|s| {
         let (k, v) = s.trim().split_once('=')?;
         (k == name && !v.is_empty()).then_some(v)
@@ -46,8 +46,12 @@ fn pending_cookie(token: &str, tls: bool) -> HeaderValue {
     .parse()
     .unwrap()
 }
-pub(super) fn challenge(app: &App, tls: bool) -> Result<Response> {
-    let jwt = signed(app, json!({"aud":AUD,"mfaPending":true}), 300)?;
+pub(super) fn challenge(app: &App, tls: bool, passkey: Option<&str>) -> Result<Response> {
+    let mut claims = json!({"aud":AUD,"mfaPending":true});
+    if let Some(id) = passkey {
+        claims["passkeyId"] = json!(id);
+    }
+    let jwt = signed(app, claims, 300)?;
     let mut response = reply(json!({"success":false,"mfaRequired":true}));
     response
         .headers_mut()

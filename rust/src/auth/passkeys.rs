@@ -16,7 +16,7 @@ pub(crate) fn remote_count(db: &Connection) -> Result<usize> {
         |r| r.get(0),
     )?)
 }
-pub(super) fn modes(
+pub(crate) fn modes(
     db: &Connection,
     settings: &Settings,
 ) -> Result<(&'static str, &'static str, Option<&'static str>)> {
@@ -42,7 +42,22 @@ fn session(app: &App, h: &HeaderMap) -> bool {
     sessions::claims(app, h, false)
         .is_some_and(|v| v["jti"].as_str().is_some_and(|s| !s.is_empty()))
 }
-fn read(db: &Connection, id: Option<&str>) -> Result<Vec<Value>> {
+pub(crate) fn available(db: &Connection, mode: &str) -> Result<bool> {
+    Ok(mode != "off"
+        && db.query_row("SELECT EXISTS(SELECT 1 FROM passkeys)", [], |r| {
+            r.get::<_, bool>(0)
+        })?)
+}
+pub(super) fn clean_name(name: &str) -> String {
+    let raw: String = name.chars().filter(|c| !c.is_ascii_control()).collect();
+    let clean = raw.trim();
+    if clean.is_empty() {
+        "Passkey".into()
+    } else {
+        clean.to_owned()
+    }
+}
+pub(super) fn read(db: &Connection, id: Option<&str>) -> Result<Vec<Value>> {
     let mut query = db.prepare(
         "SELECT id,name,rp_id,device_type,backed_up,created_at,last_used_at
         FROM passkeys WHERE ?1 IS NULL OR id=?1 ORDER BY created_at",
@@ -93,17 +108,13 @@ pub(super) async fn change(
         } else {
             return problem(400, "Invalid JSON body");
         };
-        let Some(name) = v["name"].as_str().filter(|s| s.chars().count() <= 64) else {
+        let Some(name) = v["name"]
+            .as_str()
+            .filter(|s| s.encode_utf16().count() <= 64)
+        else {
             return problem(400, "Invalid passkey name.");
         };
-        let raw: String = name.chars().filter(|c| !c.is_ascii_control()).collect();
-        let clean =
-            String::from_utf16_lossy(&raw.trim().encode_utf16().take(64).collect::<Vec<_>>());
-        Some(if clean.is_empty() {
-            "Passkey".into()
-        } else {
-            clean
-        })
+        Some(clean_name(name))
     } else {
         None
     };

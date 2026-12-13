@@ -175,6 +175,10 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     if summary && (cross || method == Method::OPTIONS) {
         return next.run(req).await;
     }
+    // These four handlers validate the WebAuthn origin and RP themselves.
+    if method == Method::POST && auth::ceremony::matches(&path) {
+        return next.run(req).await;
+    }
     let cloud = cloud_agents::matches(&path);
     if cross
         && !cloud
@@ -564,6 +568,7 @@ pub fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
     Ok(())
 }
 async fn settings(
+    peer: auth::Peer,
     headers: axum::http::HeaderMap,
     State(app): State<App>,
     method: Method,
@@ -586,11 +591,13 @@ async fn settings(
             let tx = db.unchecked_transaction()?;
             let mut old = dashboard::values(&tx, "settings")?;
             if method == Method::GET {
+                if short{
+                    return settings_view::login(&tx,&old,auth::valid(&state,&headers),auth::host_operator(auth::address(&peer),&headers));
+                }
                 return settings_view::render(
                     &tx,
                     old,
                     state.server.as_ref().unwrap(),
-                    short,
                     true,
                 );
             }
@@ -662,7 +669,7 @@ async fn settings(
             if short {
                 return Ok(Json(json!({"success":true})).into_response());
             }
-            settings_view::render(db, old, state.server.as_ref().unwrap(), false, false)
+            settings_view::render(db, old, state.server.as_ref().unwrap(), false)
         })
         .await
         .unwrap_or_else(internal)

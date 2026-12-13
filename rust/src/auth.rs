@@ -3,6 +3,7 @@ use super::*;
 use axum::http::{HeaderMap, header::SET_COOKIE};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
 mod attempts;
+pub(crate) mod ceremony;
 mod factor;
 mod mfa;
 pub(crate) mod passkeys;
@@ -16,7 +17,7 @@ use std::{
     net::{IpAddr, SocketAddr},
 };
 type Settings = BTreeMap<String, Value>;
-type Peer = Option<Extension<ConnectInfo<SocketAddr>>>;
+pub(crate) type Peer = Option<Extension<ConnectInfo<SocketAddr>>>;
 
 fn secret(app: &App) -> Option<String> {
     if let Some(s) = &app.server {
@@ -140,6 +141,10 @@ pub(crate) fn security_routes() -> Router<App> {
         .route("/api/auth/mfa/enable", post(mfa::post))
         .route("/api/auth/mfa/disable", post(mfa::post))
         .route("/api/auth/mfa/verify", post(mfa::post))
+        .route("/api/auth/passkey/login/options", post(ceremony::handle))
+        .route("/api/auth/passkey/login/verify", post(ceremony::handle))
+        .route("/api/auth/passkey/register/options", post(ceremony::handle))
+        .route("/api/auth/passkey/register/verify", post(ceremony::handle))
         .route("/api/auth/passkey/credentials", get(passkeys::list))
         .route(
             "/api/auth/passkey/credentials/{id}",
@@ -185,7 +190,7 @@ fn audit(
         params![
             action,
             if ok { "admin" } else { "anonymous" },
-            if ok { "success" } else { "failed" },
+            if action == "auth.passkey.login.mfa_required" { "pending" } else if ok { "success" } else { "failed" },
             peer.map(|ip| ip.to_string()),
             metadata.to_string(),
             uuid::Uuid::new_v4().to_string()
@@ -209,11 +214,11 @@ fn locked(seconds: u64, login: bool) -> Response {
         .insert(header::RETRY_AFTER, seconds.to_string().parse().unwrap());
     r
 }
-fn address(peer: &Peer) -> Option<IpAddr> {
+pub(crate) fn address(peer: &Peer) -> Option<IpAddr> {
     peer.as_ref()
         .map(|Extension(ConnectInfo(socket))| socket.ip().to_canonical())
 }
-fn host_operator(ip: Option<IpAddr>, headers: &HeaderMap) -> bool {
+pub(crate) fn host_operator(ip: Option<IpAddr>, headers: &HeaderMap) -> bool {
     ip.is_some_and(|ip| ip.is_loopback())
         && headers
             .get(header::HOST)
@@ -325,7 +330,7 @@ pub async fn login(
                 if native {
                     audit(db, "auth.login.mfa_required", true, ip, json!({}))?;
                 }
-                return Ok((false, sessions::challenge(&state, tls)?));
+                return Ok((false, sessions::challenge(&state, tls, None)?));
             }
             Ok((true, cookie(&sessions::token(&state, None)?, tls)))
         })

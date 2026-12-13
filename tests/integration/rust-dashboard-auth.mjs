@@ -97,6 +97,12 @@ try {
     "mfa/enable": await import("../../src/app/api/auth/mfa/enable/route.ts"),
     "mfa/disable": await import("../../src/app/api/auth/mfa/disable/route.ts"),
     "mfa/verify": await import("../../src/app/api/auth/mfa/verify/route.ts"),
+    "passkey/register/options":
+      await import("../../src/app/api/auth/passkey/register/options/route.ts"),
+    "passkey/register/verify":
+      await import("../../src/app/api/auth/passkey/register/verify/route.ts"),
+    "passkey/login/options": await import("../../src/app/api/auth/passkey/login/options/route.ts"),
+    "passkey/login/verify": await import("../../src/app/api/auth/passkey/login/verify/route.ts"),
     "passkey/credentials": await import("../../src/app/api/auth/passkey/credentials/route.ts"),
     item: await import("../../src/app/api/auth/passkey/credentials/[id]/route.ts"),
   };
@@ -109,6 +115,8 @@ try {
   });
   routes.login.authRouteInternals.getCookieStore = jarStore;
   routes["mfa/verify"].mfaVerifyRouteInternals.getCookieStore = jarStore;
+  (await import("../../src/lib/auth/passkeyHttp.ts")).passkeyRouteInternals.getCookieStore =
+    jarStore;
   const first = await login();
   assert.equal(first.status, 200);
   const session = cookie(first, "auth_token");
@@ -132,11 +140,13 @@ try {
   async function pair(path, method = "GET", body, status = 200, auth = session) {
     const item = path.startsWith("passkey/credentials/");
     const id = path.split("/").at(-1);
-    const headers = options(method, body, auth);
+    const ceremony = /^passkey\/(login|register)\//.test(path);
+    const extra = ceremony ? { origin, host: new URL(origin).host } : {};
+    const headers = options(method, body, auth, extra);
     const ts = await routes[item ? "item" : path][method](new Request(pathOf(path), headers), {
       params: Promise.resolve({ id }),
     });
-    const rs = await request(path, method, body, auth);
+    const rs = await request(path, method, body, auth, ceremony ? { origin } : {});
     const title = method + " " + path;
     assert.equal(ts.status, status, title + " TS");
     assert.equal(rs.status, status, title + " Rust");
@@ -144,6 +154,10 @@ try {
     if (ts.headers.get("cache-control") === "no-store")
       assert.equal(rs.headers.get("cache-control"), "no-store", title);
     for (const v of [left, right]) {
+      if (ceremony && status === 200 && path.endsWith("/options")) {
+        assert.match(v.challenge, /^[a-zA-Z0-9_-]{43}$/);
+        v.challenge = true;
+      }
       if (v.requestId) {
         assert.match(v.requestId, /^[a-f0-9-]{36}$/);
         delete v.requestId;
@@ -174,6 +188,38 @@ try {
     pairs++;
     return { rs, data: left };
   }
+
+  const register = "passkey/register/options";
+  const discover = "passkey/login/options";
+  await pair(register, "POST", {}, 401, "");
+  await pair(register, "POST", {}, 400);
+  await pair(discover, "POST", "{", 400, "");
+  await pair(discover, "POST", {}, 400, ""); // IP origins are not WebAuthn domains
+  origin = origin.replace("127.0.0.1", "localhost");
+  await pair(discover, "POST", {}, 404, "");
+  await pair("passkey/register/verify", "POST", {}, 400);
+  await pair("passkey/login/verify", "POST", {}, 400, "");
+  await pair(register, "POST", { currentPassword: "wrong" }, 401);
+  await pair(register, "POST", { currentPassword: password });
+  if (process.argv.includes("--webauthn")) {
+    const { webAuthn } = await import("./rust-webauthn.mjs");
+    await webAuthn({
+      origin,
+      session,
+      password,
+      db,
+      ref,
+      jar,
+      routes,
+      request,
+      setting,
+      options,
+      cookie,
+      checkSession,
+      totp,
+    });
+  }
+  origin = origin.replace("localhost", "127.0.0.1");
 
   // A failed sign-out must not claim that copies of the session are revoked.
   db.exec(`CREATE TRIGGER block_revocation BEFORE INSERT ON key_value
@@ -345,6 +391,9 @@ try {
   await pair(collection + "/other", "DELETE", undefined, 409);
   assert.equal((await login({ "x-forwarded-for": "192.0.2.1" })).status, 403);
   setting("passkeyMode", "on");
+  origin = origin.replace("127.0.0.1", "localhost");
+  await pair(discover, "POST", {}, 200, "");
+  origin = origin.replace("localhost", "127.0.0.1");
   await pair(collection + "/other", "DELETE");
   await pair(collection);
   const revoked = await new SignJWT({ authenticated: true })

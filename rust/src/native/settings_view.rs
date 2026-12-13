@@ -104,17 +104,27 @@ pub(super) fn conflict(current: u64) -> Response {
     )
 }
 
+pub(super) fn login(
+    db: &Connection,
+    stored: &Map,
+    authenticated: bool,
+    local: bool,
+) -> Result<Response> {
+    let (_, mode, reason) = auth::passkeys::modes(db, stored)?;
+    let enabled = |k: &str| stored.get(k) == Some(&Value::Bool(true));
+    Ok(Json(json!({"authenticated":authenticated,"requireLogin":stored.get("requireLogin")!=Some(&Value::Bool(false)),
+        "hasPassword":has_password(stored),"setupComplete":enabled("setupComplete"),"nodeVersion":"","nodeCompatible":true,
+        "oidcEnabled":enabled("oidcEnabled"),"oidcDisablePasswordLogin":reason==Some("oidc"),
+        "passkeyAvailable":auth::passkeys::available(db,mode)?,"passwordLoginAllowed":mode!="only"||local})).into_response())
+}
+
 pub(super) fn render(
     db: &Connection,
     mut stored: Map,
     server: &bootstrap::Server,
-    short: bool,
     read: bool,
 ) -> Result<Response> {
     let has = has_password(&stored);
-    if short {
-        return Ok(Json(json!({"requireLogin":stored.get("requireLogin")!=Some(&Value::Bool(false)),"hasPassword":has,"setupComplete":stored.get("setupComplete")==Some(&Value::Bool(true)),"nodeVersion":"","nodeCompatible":true})).into_response());
-    }
     let version = revision(&stored);
     stored.retain(|k, _| !private(k));
     let mut result = DEFAULTS.clone();
