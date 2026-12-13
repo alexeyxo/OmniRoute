@@ -35,8 +35,7 @@ pub fn router() -> Router<App> {
             "/api/models/alias",
             get(records).put(records).delete(records),
         )
-        .route("/api/memory", get(records).post(records))
-        .route("/api/memory/{id}", get(records).delete(records))
+        .merge(crate::memory::routes())
         .route("/api/model-combo-mappings", get(records).post(records))
         .route(
             "/api/model-combo-mappings/{id}",
@@ -339,18 +338,12 @@ fn manage(
             "mapping",
             "mappings",
         ),
-        "memory" => (
-            "SELECT * FROM memories WHERE (?1 IS NULL OR id=?1) AND (?2 IS NULL OR api_key_id=?2) AND (?3 IS NULL OR session_id=?3) AND (?4 IS NULL OR type=?4) ORDER BY created_at DESC LIMIT ?5 OFFSET ?6",
-            "memory",
-            "memories",
-        ),
         _ => return Ok(unsupported()),
     };
     if method == Method::DELETE
         && let Some(id) = id
     {
         let statement = match resource {
-            "memory" => "DELETE FROM memories WHERE id=?",
             "webhooks" => "DELETE FROM webhooks WHERE id=?",
             "model-combo-mappings" => "DELETE FROM model_combo_mappings WHERE id=?",
             _ => return Ok(unsupported()),
@@ -394,31 +387,6 @@ fn manage(
             return Ok(bad("Description too long"));
         }
         match resource {
-            "memory" if create => {
-                let kind = data["type"].as_str().unwrap_or("factual");
-                if !matches!(kind, "factual" | "semantic" | "episodic" | "procedural")
-                    || string("content").is_empty()
-                    || string("key").is_empty()
-                {
-                    return Ok(bad("Invalid memory"));
-                }
-                data["id"] = json!(key);
-                for (name, default) in [
-                    ("type", json!("factual")),
-                    ("metadata", json!({})),
-                    ("apiKeyId", json!("")),
-                    ("sessionId", json!("")),
-                    ("expiresAt", Value::Null),
-                ] {
-                    if data.get(name).is_none() {
-                        data[name] = default
-                    }
-                }
-                data["createdAt"] = json!(now);
-                data["updatedAt"] = json!(now);
-                db.execute("INSERT INTO memories(id,api_key_id,session_id,type,key,content,metadata,created_at,updated_at,expires_at) VALUES(?,?,?,?,?,?,?,?,?,?)",params![key,data["apiKeyId"].as_str().unwrap_or_default(),data["sessionId"].as_str(),data["type"].as_str(),data["key"].as_str(),data["content"].as_str(),data["metadata"].to_string(),now,now,data["expiresAt"].as_str()])?;
-                return Ok(Json(json!({"success":true,"id":data})).into_response());
-            }
             "model-combo-mappings" => {
                 let pattern = string("pattern").trim();
                 let combo = string("comboId");
@@ -459,32 +427,9 @@ fn manage(
         return Ok(unsupported());
     }
     let mut stmt = db.prepare(sql)?;
-    let mut rows = if resource == "memory" {
-        let limit = q
-            .get("limit")
-            .and_then(|s| s.parse::<u32>().ok())
-            .map(i64::from)
-            .unwrap_or(-1);
-        let offset = q
-            .get("offset")
-            .and_then(|s| s.parse::<u32>().ok())
-            .unwrap_or(0);
-        stmt.query_map(
-            params![
-                id,
-                q.get("apiKeyId"),
-                q.get("sessionId"),
-                q.get("type"),
-                limit,
-                offset
-            ],
-            |r| row_value(r, false),
-        )?
-        .collect::<rusqlite::Result<Vec<_>>>()?
-    } else {
-        stmt.query_map([&id], |r| row_value(r, raw))?
-            .collect::<rusqlite::Result<Vec<_>>>()?
-    };
+    let mut rows = stmt
+        .query_map([&id], |r| row_value(r, raw))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
     if id.is_some() {
         return Ok(if let Some(row) = rows.pop() {
             (status, Json(json!({(single):row}))).into_response()
@@ -499,15 +444,6 @@ fn manage(
                 row["secret"] = json!(format!("{}...", s.chars().take(10).collect::<String>()))
             }
         }
-    }
-    if resource == "memory" {
-        let mut counts = BTreeMap::new();
-        for row in &rows {
-            *counts
-                .entry(row["type"].as_str().unwrap_or_default())
-                .or_insert(0) += 1
-        }
-        result["stats"] = json!({"total":rows.len(),"byType":counts});
     }
     if resource == "provider-nodes" {
         result["ccCompatibleProviderEnabled"] =

@@ -3,6 +3,7 @@
  * Creates a test memory, verifies it can be listed, and cleans up.
  */
 
+import { randomUUID } from "node:crypto";
 import { createMemory, listMemories, deleteMemory } from "./store";
 import { MemoryType } from "./types";
 import { logger } from "../../../open-sse/utils/logger.ts";
@@ -15,11 +16,13 @@ export async function verifyExtractionPipeline(
   const start = Date.now();
   log.info("memory.verify.start", { apiKeyId });
 
+  // createMemory upserts by scope and key. Never borrow a key from a real row.
+  const probeKey = "__extraction_test__:" + randomUUID();
   let createdMemory: { id: string } | null = null;
 
   try {
     createdMemory = await createMemory({
-      key: "__extraction_test__",
+      key: probeKey,
       content: "pipeline verification test",
       type: MemoryType.FACTUAL,
       apiKeyId,
@@ -29,7 +32,7 @@ export async function verifyExtractionPipeline(
     });
 
     const result = await listMemories({ apiKeyId, page: 1, limit: 100 });
-    const found = result.data.some((m) => m.key === "__extraction_test__");
+    const found = result.data.some((m) => m.id === createdMemory?.id && m.key === probeKey);
 
     const latencyMs = Date.now() - start;
     const working = found;

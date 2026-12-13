@@ -34,3 +34,34 @@ const tasks = {
 const taskFile = new URL("./task-defaults.json", import.meta.url);
 if (process.argv.includes("--check")) assert.deepEqual(JSON.parse(readFileSync(taskFile)), tasks);
 else writeFileSync(taskFile, JSON.stringify(tasks, null, 2) + "\n");
+
+// Keep registry order and names in sync without embedding endpoints or credentials.
+import {
+  EMBEDDING_PROVIDERS,
+  getEmbeddingProvider,
+  deriveEmbeddingProviderForChatProvider,
+} from "../open-sse/config/embeddingRegistry.ts";
+import { RERANK_PROVIDERS } from "../open-sse/config/rerankRegistry.ts";
+import { REGISTRY } from "../open-sse/config/providerRegistry.ts";
+import { buildRerankProviderListing } from "../src/lib/memory/embedding/rerankListings.ts";
+const selectors = {
+  embeddings: Object.entries(EMBEDDING_PROVIDERS).map(([provider, entry]) => ({
+    provider,
+    hasKey: false,
+    models: entry.models.map((m) => ({
+      id: provider + "/" + m.id,
+      name: m.name,
+      dimensions: m.dimensions ?? null,
+    })),
+  })),
+  rerank: Object.entries(RERANK_PROVIDERS).map(([id, entry]) =>
+    buildRerankProviderListing(id, entry, false)
+  ),
+  fallback: Object.keys(REGISTRY).filter(
+    (id) => !getEmbeddingProvider(id) && deriveEmbeddingProviderForChatProvider(id, REGISTRY[id])
+  ),
+};
+const selectorsFile = new URL("./schema/memory-providers.json", import.meta.url);
+if (process.argv.includes("--check"))
+  assert.deepEqual(JSON.parse(readFileSync(selectorsFile)), selectors);
+else writeFileSync(selectorsFile, JSON.stringify(selectors, null, 2) + "\n");

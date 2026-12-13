@@ -1,0 +1,1073 @@
+{
+  "embeddings": [
+    {
+      "provider": "bedrock",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "bedrock/amazon.titan-embed-text-v2:0",
+          "name": "Titan Text Embeddings V2",
+          "dimensions": 1024
+        },
+        {
+          "id": "bedrock/amazon.titan-embed-text-v1",
+          "name": "Titan Text Embeddings G1",
+          "dimensions": 1536
+        },
+        {
+          "id": "bedrock/amazon.titan-embed-image-v1",
+          "name": "Titan Multimodal Embeddings G1",
+          "dimensions": 1024
+        },
+        {
+          "id": "bedrock/cohere.embed-v4:0",
+          "name": "Cohere Embed v4",
+          "dimensions": 1536
+        },
+        {
+          "id": "bedrock/cohere.embed-english-v3",
+          "name": "Cohere Embed English v3",
+          "dimensions": 1024
+        },
+        {
+          "id": "bedrock/cohere.embed-multilingual-v3",
+          "name": "Cohere Embed Multilingual v3",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "cohere",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "cohere/embed-v4.0",
+          "name": "Embed v4.0",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/embed-multilingual-v3.0",
+          "name": "Embed Multilingual v3.0",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/embed-multilingual-v3.0-images",
+          "name": "Embed Multilingual v3.0 Image",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/embed-multilingual-light-v3.0",
+          "name": "Embed Multilingual Light v3.0",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/embed-multilingual-light-v3.0-images",
+          "name": "Embed Multilingual Light v3.0 Image",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "nebius",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "nebius/Qwen/Qwen3-Embedding-8B",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": 4096
+        }
+      ]
+    },
+    {
+      "provider": "hcnsec",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "hcnsec/Qwen3-Embedding-8B",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "openai",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "openai/text-embedding-3-small",
+          "name": "Text Embedding 3 Small",
+          "dimensions": 1536
+        },
+        {
+          "id": "openai/text-embedding-3-large",
+          "name": "Text Embedding 3 Large",
+          "dimensions": 3072
+        },
+        {
+          "id": "openai/text-embedding-ada-002",
+          "name": "Text Embedding Ada 002",
+          "dimensions": 1536
+        }
+      ]
+    },
+    {
+      "provider": "github",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "github/text-embedding-3-small",
+          "name": "Text Embedding 3 Small (GitHub)",
+          "dimensions": 1536
+        },
+        {
+          "id": "github/text-embedding-ada-002",
+          "name": "Text Embedding Ada 002 (GitHub)",
+          "dimensions": 1536
+        }
+      ]
+    },
+    {
+      "provider": "vercel-ai-gateway",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "vercel-ai-gateway/text-embedding-3-small",
+          "name": "Text Embedding 3 Small",
+          "dimensions": 1536
+        },
+        {
+          "id": "vercel-ai-gateway/text-embedding-3-large",
+          "name": "Text Embedding 3 Large",
+          "dimensions": 3072
+        }
+      ]
+    },
+    {
+      "provider": "upstage",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "upstage/embedding-query",
+          "name": "Embedding Query",
+          "dimensions": 4096
+        },
+        {
+          "id": "upstage/embedding-passage",
+          "name": "Embedding Passage",
+          "dimensions": 4096
+        }
+      ]
+    },
+    {
+      "provider": "mistral",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "mistral/mistral-embed",
+          "name": "Mistral Embed",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "cloudflare-ai",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "cloudflare-ai/@cf/baai/bge-base-en-v1.5",
+          "name": "BGE Base EN v1.5",
+          "dimensions": 768
+        },
+        {
+          "id": "cloudflare-ai/@cf/baai/bge-large-en-v1.5",
+          "name": "BGE Large EN v1.5",
+          "dimensions": 1024
+        },
+        {
+          "id": "cloudflare-ai/@cf/baai/bge-m3",
+          "name": "BGE-M3",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "deapi",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "deapi/Bge_M3_FP16",
+          "name": "BGE-M3 (deAPI)",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "together",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "together/BAAI/bge-large-en-v1.5",
+          "name": "BGE Large EN v1.5",
+          "dimensions": 1024
+        },
+        {
+          "id": "together/togethercomputer/m2-bert-80M-8k-retrieval",
+          "name": "M2 BERT 80M 8K",
+          "dimensions": 768
+        }
+      ]
+    },
+    {
+      "provider": "fireworks",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "fireworks/nomic-ai/nomic-embed-text-v1.5",
+          "name": "Nomic Embed Text v1.5",
+          "dimensions": 768
+        },
+        {
+          "id": "fireworks/accounts/fireworks/models/qwen3-embedding-8b",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": 4096
+        }
+      ]
+    },
+    {
+      "provider": "nvidia",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "nvidia/nvidia/nv-embedqa-e5-v5",
+          "name": "NV EmbedQA E5 v5",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "deepinfra",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "deepinfra/Qwen/Qwen3-Embedding-8B",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": 4096
+        },
+        {
+          "id": "deepinfra/Qwen/Qwen3-Embedding-4B",
+          "name": "Qwen3 Embedding 4B",
+          "dimensions": 2560
+        },
+        {
+          "id": "deepinfra/Qwen/Qwen3-Embedding-0.6B",
+          "name": "Qwen3 Embedding 0.6B",
+          "dimensions": 1024
+        },
+        {
+          "id": "deepinfra/BAAI/bge-large-en-v1.5",
+          "name": "BGE Large EN v1.5",
+          "dimensions": 1024
+        },
+        {
+          "id": "deepinfra/BAAI/bge-base-en-v1.5",
+          "name": "BGE Base EN v1.5",
+          "dimensions": 768
+        },
+        {
+          "id": "deepinfra/BAAI/bge-m3",
+          "name": "BGE-M3",
+          "dimensions": 1024
+        },
+        {
+          "id": "deepinfra/intfloat/e5-large-v2",
+          "name": "E5 Large v2",
+          "dimensions": 1024
+        },
+        {
+          "id": "deepinfra/thenlper/gte-large",
+          "name": "GTE Large",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "openrouter/openai/text-embedding-3-small",
+          "name": "Text Embedding 3 Small (OpenRouter)",
+          "dimensions": 1536
+        },
+        {
+          "id": "openrouter/openai/text-embedding-3-large",
+          "name": "Text Embedding 3 Large (OpenRouter)",
+          "dimensions": 3072
+        },
+        {
+          "id": "openrouter/qwen/qwen3-embedding-8b",
+          "name": "Qwen3 Embedding 8B (OpenRouter)",
+          "dimensions": 4096
+        },
+        {
+          "id": "openrouter/qwen/qwen3-embedding-4b",
+          "name": "Qwen3 Embedding 4B (OpenRouter)",
+          "dimensions": 2560
+        },
+        {
+          "id": "openrouter/baai/bge-m3",
+          "name": "BGE-M3 (OpenRouter)",
+          "dimensions": 1024
+        },
+        {
+          "id": "openrouter/mistralai/mistral-embed-2312",
+          "name": "Mistral Embed (OpenRouter)",
+          "dimensions": 1024
+        },
+        {
+          "id": "openrouter/google/gemini-embedding-001",
+          "name": "Gemini Embedding 001 (OpenRouter)",
+          "dimensions": 3072
+        },
+        {
+          "id": "openrouter/google/gemini-embedding-2",
+          "name": "Gemini Embedding 2 (OpenRouter)",
+          "dimensions": 3072
+        },
+        {
+          "id": "openrouter/google/gemini-embedding-2-preview",
+          "name": "Gemini Embedding 2 Preview (OpenRouter)",
+          "dimensions": 3072
+        }
+      ]
+    },
+    {
+      "provider": "gemini",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "gemini/gemini-embedding-2",
+          "name": "Gemini Embedding 2",
+          "dimensions": 3072
+        },
+        {
+          "id": "gemini/gemini-embedding-2-preview",
+          "name": "Gemini Embedding 2 Preview",
+          "dimensions": 3072
+        },
+        {
+          "id": "gemini/gemini-embedding-001",
+          "name": "Gemini Embedding 001",
+          "dimensions": 768
+        }
+      ]
+    },
+    {
+      "provider": "voyage-ai",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "voyage-ai/voyage-4-large",
+          "name": "Voyage 4 Large",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-4",
+          "name": "Voyage 4",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-4-lite",
+          "name": "Voyage 4 Lite",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-3-large",
+          "name": "Voyage 3 Large",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-3.5",
+          "name": "Voyage 3.5",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-3.5-lite",
+          "name": "Voyage 3.5 Lite",
+          "dimensions": 512
+        },
+        {
+          "id": "voyage-ai/voyage-multilingual-2",
+          "name": "Voyage Multilingual 2",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-code-3",
+          "name": "Voyage Code 3",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-code-2",
+          "name": "Voyage Code 2",
+          "dimensions": 1536
+        },
+        {
+          "id": "voyage-ai/voyage-finance-2",
+          "name": "Voyage Finance 2",
+          "dimensions": 1024
+        },
+        {
+          "id": "voyage-ai/voyage-law-2",
+          "name": "Voyage Law 2",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "clova-studio",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "clova-studio/clova-embedding-v2",
+          "name": "CLOVA Embedding v2",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "jina-ai",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "jina-ai/jina-embeddings-v5-text-small",
+          "name": "Jina Embeddings v5 Text Small",
+          "dimensions": 1024
+        },
+        {
+          "id": "jina-ai/jina-embeddings-v5-text-nano",
+          "name": "Jina Embeddings v5 Text Nano",
+          "dimensions": 768
+        },
+        {
+          "id": "jina-ai/jina-embeddings-v5-omni-small",
+          "name": "Jina Embeddings v5 Omni Small",
+          "dimensions": 1024
+        },
+        {
+          "id": "jina-ai/jina-embeddings-v5-omni-nano",
+          "name": "Jina Embeddings v5 Omni Nano",
+          "dimensions": 768
+        },
+        {
+          "id": "jina-ai/jina-code-embeddings-1.5b",
+          "name": "Jina Code Embeddings 1.5B",
+          "dimensions": 1536
+        },
+        {
+          "id": "jina-ai/jina-code-embeddings-0.5b",
+          "name": "Jina Code Embeddings 0.5B",
+          "dimensions": 896
+        },
+        {
+          "id": "jina-ai/jina-embeddings-v4",
+          "name": "Jina Embeddings v4",
+          "dimensions": 2048
+        },
+        {
+          "id": "jina-ai/jina-clip-v2",
+          "name": "Jina CLIP v2",
+          "dimensions": 1024
+        },
+        {
+          "id": "jina-ai/jina-colbert-v2",
+          "name": "Jina ColBERT v2",
+          "dimensions": 128
+        }
+      ]
+    },
+    {
+      "provider": "lmstudio",
+      "hasKey": false,
+      "models": []
+    },
+    {
+      "provider": "llama-cpp",
+      "hasKey": false,
+      "models": []
+    },
+    {
+      "provider": "lemonade",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "lemonade/harrier-oss-v1-0.6b",
+          "name": "Harrier OSS v1 0.6B",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "ollama-local",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "ollama-local/embeddinggemma",
+          "name": "EmbeddingGemma",
+          "dimensions": null
+        },
+        {
+          "id": "ollama-local/nomic-embed-text",
+          "name": "Nomic Embed Text",
+          "dimensions": null
+        },
+        {
+          "id": "ollama-local/bge-m3",
+          "name": "BGE M3",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "infinity",
+      "hasKey": false,
+      "models": []
+    },
+    {
+      "provider": "mixedbread",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "mixedbread/mixedbread-ai/mxbai-embed-large-v1",
+          "name": "Mixedbread Embed Large v1",
+          "dimensions": 1024
+        },
+        {
+          "id": "mixedbread/mixedbread-ai/mxbai-embed-2d-large-v1",
+          "name": "Mixedbread Embed 2D Large v1",
+          "dimensions": 1024
+        }
+      ]
+    },
+    {
+      "provider": "nanogpt",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "nanogpt/text-embedding-3-small",
+          "name": "Text Embedding 3 Small",
+          "dimensions": 1536
+        },
+        {
+          "id": "nanogpt/text-embedding-3-large",
+          "name": "Text Embedding 3 Large",
+          "dimensions": 3072
+        }
+      ]
+    },
+    {
+      "provider": "nan",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "nan/qwen3-embedding",
+          "name": "Qwen3 Embedding",
+          "dimensions": 4096
+        }
+      ]
+    },
+    {
+      "provider": "digitalocean",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "digitalocean/qwen3-embedding-0.6b",
+          "name": "Qwen3 Embedding 0.6B",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "paraloncloud",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "paraloncloud/multilingual-e5-small",
+          "name": "Multilingual E5 Small",
+          "dimensions": 384
+        }
+      ]
+    }
+  ],
+  "rerank": [
+    {
+      "provider": "cohere",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "cohere/rerank-v4.0-pro",
+          "name": "Rerank v4.0 Pro",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/rerank-v4.0-fast",
+          "name": "Rerank v4.0 Fast",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/rerank-v3.5",
+          "name": "Rerank v3.5",
+          "dimensions": null
+        },
+        {
+          "id": "cohere/rerank-multilingual-v3.0",
+          "name": "Rerank Multilingual v3.0",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "together",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "together/Salesforce/Llama-Rank-V2",
+          "name": "Llama Rank V2",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "nvidia",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "nvidia/nvidia/nv-rerankqa-mistral-4b-v3",
+          "name": "NV RerankQA Mistral 4B v3",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "fireworks",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "fireworks/accounts/fireworks/models/nomic-rerank-v1",
+          "name": "Nomic Rerank v1",
+          "dimensions": null
+        },
+        {
+          "id": "fireworks/accounts/fireworks/models/qwen3-reranker-8b",
+          "name": "Qwen3 Reranker 8B",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "voyage-ai",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "voyage-ai/rerank-2.5",
+          "name": "Rerank 2.5",
+          "dimensions": null
+        },
+        {
+          "id": "voyage-ai/rerank-2.5-lite",
+          "name": "Rerank 2.5 Lite",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "jina-ai",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "jina-ai/jina-reranker-v3.5",
+          "name": "Jina Reranker v3.5",
+          "dimensions": null
+        },
+        {
+          "id": "jina-ai/jina-reranker-v3",
+          "name": "Jina Reranker v3",
+          "dimensions": null
+        },
+        {
+          "id": "jina-ai/jina-reranker-m0",
+          "name": "Jina Reranker m0",
+          "dimensions": null
+        },
+        {
+          "id": "jina-ai/jina-reranker-v2-base-multilingual",
+          "name": "Jina Reranker v2 Base Multilingual",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "siliconflow",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "siliconflow/Qwen/Qwen3-Reranker-8B",
+          "name": "Qwen3 Reranker 8B",
+          "dimensions": null
+        },
+        {
+          "id": "siliconflow/Qwen/Qwen3-Reranker-4B",
+          "name": "Qwen3 Reranker 4B",
+          "dimensions": null
+        },
+        {
+          "id": "siliconflow/Qwen/Qwen3-Reranker-0.6B",
+          "name": "Qwen3 Reranker 0.6B",
+          "dimensions": null
+        },
+        {
+          "id": "siliconflow/BAAI/bge-reranker-v2-m3",
+          "name": "BGE Reranker v2 m3",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "openrouter",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "openrouter/cohere/rerank-4-pro",
+          "name": "Cohere Rerank 4 Pro (via OpenRouter)",
+          "dimensions": null
+        },
+        {
+          "id": "openrouter/cohere/rerank-4-fast",
+          "name": "Cohere Rerank 4 Fast (via OpenRouter)",
+          "dimensions": null
+        },
+        {
+          "id": "openrouter/cohere/rerank-v3.5",
+          "name": "Cohere Rerank v3.5 (via OpenRouter)",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "deepinfra",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "deepinfra/Qwen/Qwen3-Reranker-8B",
+          "name": "Qwen3 Reranker 8B",
+          "dimensions": null
+        },
+        {
+          "id": "deepinfra/Qwen/Qwen3-Reranker-4B",
+          "name": "Qwen3 Reranker 4B",
+          "dimensions": null
+        },
+        {
+          "id": "deepinfra/Qwen/Qwen3-Reranker-0.6B",
+          "name": "Qwen3 Reranker 0.6B",
+          "dimensions": null
+        }
+      ]
+    },
+    {
+      "provider": "nan",
+      "hasKey": false,
+      "models": [
+        {
+          "id": "nan/rerank",
+          "name": "NaN Rerank",
+          "dimensions": null
+        }
+      ]
+    }
+  ],
+  "fallback": [
+    "aimlapi",
+    "ollama-cloud",
+    "synthetic",
+    "friendliai",
+    "sambanova",
+    "llamagate",
+    "glm",
+    "glmt",
+    "glm-cn",
+    "kilocode",
+    "workbuddy",
+    "ghe-copilot",
+    "ovhcloud",
+    "qoder",
+    "codestral",
+    "wandb",
+    "predibase",
+    "baichuan",
+    "yi",
+    "deepseek",
+    "dothoosh",
+    "dgrid",
+    "bai",
+    "qiniu",
+    "kimi",
+    "groq",
+    "inference-net",
+    "hetzner",
+    "grokified",
+    "llm7",
+    "cerebras",
+    "charm-hyper",
+    "nube",
+    "clinepass",
+    "sparkdesk",
+    "api-airforce",
+    "volcengine",
+    "volcengine-agent-plan",
+    "volcengine-coding-plan",
+    "freetheai",
+    "g4f-groq",
+    "g4f-gemini",
+    "g4f-pollinations",
+    "g4f-ollama",
+    "g4f-nvidia",
+    "tencent",
+    "coze",
+    "ai21",
+    "publicai",
+    "featherless-ai",
+    "huggingface",
+    "freeaiapikey",
+    "qwen-cloud",
+    "qwen-cloud-token-plan",
+    "modal",
+    "zenmux",
+    "kie",
+    "monsterapi",
+    "modelscope",
+    "sensenova",
+    "hyperbolic",
+    "lambda-ai",
+    "runcrate",
+    "iflytek",
+    "crof",
+    "moonshot",
+    "poe",
+    "bazaarlink",
+    "perplexity",
+    "minimax",
+    "minimax-cn",
+    "bytez",
+    "blackbox",
+    "uncloseai",
+    "nscale",
+    "cheaperinference",
+    "openvecta",
+    "openference",
+    "openference-api",
+    "orcarouter",
+    "stepfun",
+    "freemodel-dev",
+    "gitlawb",
+    "liquid",
+    "arcee-ai",
+    "agnes",
+    "agnes-cn",
+    "aihorde",
+    "ainative",
+    "aion",
+    "longcat",
+    "xai",
+    "xai-oauth",
+    "morph",
+    "siliconflow",
+    "novita",
+    "regolo",
+    "apmix",
+    "scaleway",
+    "bigmodel",
+    "galadriel",
+    "qianfan",
+    "meta-llama",
+    "nous-research",
+    "alibaba",
+    "alibaba-cn",
+    "doubao",
+    "kilo-gateway",
+    "chutes",
+    "chenzk",
+    "factory",
+    "reka",
+    "typhoon",
+    "inception",
+    "sarvam",
+    "writer",
+    "plamo",
+    "internlm",
+    "ant-ling",
+    "v0-vercel",
+    "dahl",
+    "baseten",
+    "cline",
+    "heroku",
+    "bluesminds",
+    "baidu",
+    "pollinations",
+    "venice",
+    "byteplus",
+    "cheapllm-shop",
+    "gizmo",
+    "kiosapi",
+    "plugsky",
+    "septor",
+    "meldport",
+    "lucidity",
+    "cherryin",
+    "neosantara",
+    "amazon-nova",
+    "shengsuanyun",
+    "nabh-cloud",
+    "libertai",
+    "apertis",
+    "modelverse",
+    "kymaapi",
+    "atria-asi",
+    "synap",
+    "bee-heossi",
+    "miapi",
+    "simplellm",
+    "aihubmix",
+    "infron",
+    "zro",
+    "wallaby",
+    "impossibl",
+    "gonkarouter",
+    "vectoree",
+    "routerplex",
+    "standardcompute",
+    "hpc-ai",
+    "the-grid",
+    "reflection-ai",
+    "cometapi",
+    "edenai-run",
+    "crusoecloud",
+    "gmi-serving",
+    "aiand",
+    "coralbricks",
+    "cortecs",
+    "tensormesh",
+    "runanywhere",
+    "bilibili-index-translate",
+    "hanzo",
+    "unisound",
+    "infini-ai",
+    "router9",
+    "inferbase",
+    "jamaibase",
+    "compactif",
+    "helicone",
+    "therouter",
+    "hostinger",
+    "inferenceapis",
+    "parasail",
+    "prisminference",
+    "openinfer",
+    "scx",
+    "crazyrouter",
+    "dreamprompting",
+    "rewind",
+    "siliconflow-cn",
+    "netwrck",
+    "amux",
+    "apimart",
+    "ifm",
+    "ospreyai",
+    "refuseless",
+    "cubence",
+    "fenno",
+    "packycode",
+    "closeai-proxy",
+    "dmxapi",
+    "88api",
+    "aicodewith",
+    "aigocode",
+    "aigc2d",
+    "aicoming-top",
+    "alltokens",
+    "openadapter",
+    "dit",
+    "tokenrouter",
+    "token-kiosk",
+    "grok-cli",
+    "codebuddy-cn",
+    "codebuddy-intl",
+    "pioneer",
+    "tinycms-web",
+    "sumopod",
+    "x5lab",
+    "kenari",
+    "navy",
+    "nara",
+    "xkiro",
+    "opper",
+    "requesty",
+    "sealion",
+    "routeway",
+    "zylo-api",
+    "unorouter",
+    "naga-ac",
+    "chatanywhere",
+    "poolside",
+    "fastrouter",
+    "anyapi",
+    "beatapi",
+    "electronhub",
+    "llmgateway",
+    "lyceum",
+    "llm-kiwi",
+    "literouter",
+    "greenpt",
+    "ainetcafe",
+    "onomeo",
+    "eurouter",
+    "unifically",
+    "piapi",
+    "getgoapi",
+    "laozhang",
+    "y-api",
+    "mnn-ai",
+    "meganova-ai",
+    "mixlayer",
+    "speka",
+    "tokenreply",
+    "yolo-auto",
+    "dxnt",
+    "cloudcode-one",
+    "ofoxai",
+    "zerolimitai",
+    "helyxai",
+    "auriko",
+    "poixe-ai",
+    "naga-ai",
+    "chat-oripe",
+    "freeinference",
+    "void-ai",
+    "helixmind",
+    "logfare",
+    "seekai",
+    "tokenmarket",
+    "tokenharbor",
+    "jembatanai",
+    "daoxe",
+    "gisoo",
+    "demonroute",
+    "empiriolabs",
+    "atlascloud",
+    "ttoken",
+    "cloudgpu",
+    "llmtr",
+    "martllm",
+    "scaledown",
+    "megabrain"
+  ]
+}

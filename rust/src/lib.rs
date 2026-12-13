@@ -43,6 +43,7 @@ mod kiro;
 mod log_export;
 mod maintenance;
 mod mcp;
+mod memory;
 mod native;
 mod oauth;
 mod operations;

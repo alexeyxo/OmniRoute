@@ -113,6 +113,8 @@ try {
     await checkDelivery({ base, api, cookie, dbs });
     const { checkJobRegistry } = await import("./job-registry.mjs");
     await checkJobRegistry({ base, api, cookie, dbs });
+    const { checkMemory } = await import("./memory.mjs");
+    await checkMemory({ base, api, cookie, dbs });
     const { checkReasoning } = await import("./reasoning.mjs");
     await checkReasoning({ base, api, cookie, dbs });
     const { checkGamification } = await import("./gamification.mjs");

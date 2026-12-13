@@ -413,3 +413,19 @@ test("getMemoryTokensUsed sums estimated tokens, optionally scoped to an api key
   assert.equal(store.getMemoryTokensUsed(), 3); // all memories
   assert.equal(store.getMemoryTokensUsed("missing-key"), 0);
 });
+
+test("memory health probes preserve an existing record with the legacy test key", async () => {
+  const { verifyExtractionPipeline } = await import("../../src/lib/memory/verify.ts");
+  insertMemoryRow({
+    id: "existing",
+    apiKeyId: "health-check",
+    key: "__extraction_test__",
+    content: "preserve me",
+  });
+  const rows = () =>
+    core.getDbInstance().prepare("SELECT id, key, content FROM memories ORDER BY id").all();
+  const before = rows();
+  const result = await verifyExtractionPipeline("health-check");
+  assert.equal(result.working, true);
+  assert.deepEqual(rows(), before);
+});
