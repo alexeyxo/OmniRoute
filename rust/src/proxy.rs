@@ -154,6 +154,16 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     } else {
         cache::RequestCache::default()
     };
+    let device = (!preview
+        && summary.is_none()
+        && policy.is_some()
+        && app.server.is_some()
+        && matches!(
+            *endpoint,
+            "chat/completions" | "messages" | "completions" | "responses"
+        )
+        && suffix.is_none())
+    .then(|| keys::devices::Device::from_headers(req.headers()));
     let session = cache.relay_session(req.headers());
     let mut tags = app
         .server
@@ -446,6 +456,9 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             Ok(None) => {}
             Err(e) => return internal(e),
         }
+    }
+    if let (Some(server), Some(p), Some(device)) = (&app.server, &policy, device) {
+        server.key_devices.record(&p.id, device);
     }
     let handoff =
         if pin.is_none() && matches!(*endpoint, "chat/completions" | "messages" | "responses") {

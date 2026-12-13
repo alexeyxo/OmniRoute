@@ -148,6 +148,12 @@ test("maskIp: masks an IPv6 address down to its first three groups", () => {
   assert.equal(maskIp("2001:db8:85a3:0:0:8a2e:370:7334"), "2001:db8:85a3:...");
 });
 
+test("maskIp: never exposes an embedded IPv4 address or an arbitrary header", () => {
+  assert.equal(maskIp("::ffff:192.0.2.75"), "192.0.x.x");
+  assert.equal(maskIp("192.0.2.75:4567"), "masked");
+  assert.equal(maskIp("invalid:header:value"), "masked");
+});
+
 test("maskIp: returns 'unknown' for missing/unknown input", () => {
   assert.equal(maskIp(null), "unknown");
   assert.equal(maskIp(undefined), "unknown");

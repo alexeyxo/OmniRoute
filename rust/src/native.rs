@@ -64,6 +64,7 @@ pub fn routes() -> Router<App> {
         .merge(oauth::routes())
         .merge(catalog::routes())
         .merge(keys::groups::routes())
+        .route("/api/keys/{id}/devices", get(keys::devices::list))
         .route("/api/keys", get(keys::manage).post(keys::manage))
         .route(
             "/api/keys/{id}",

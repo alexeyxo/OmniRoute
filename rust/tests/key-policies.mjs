@@ -55,6 +55,8 @@ try {
     await checkKeyGroups({ base, api, cookie, dbs });
   } finally {
     dbs[0].close();
+    const { flushPayloadTraffic } = await import("../../src/lib/db/proxyTraffic.ts");
+    flushPayloadTraffic();
     closeDbInstance();
   }
 } finally {

@@ -191,7 +191,7 @@ route,original,registered,missing,excluded
 /api/key-templates/[id],DELETE GET PATCH,,DELETE GET PATCH,
 /api/key-templates,GET POST,,GET POST,
 /api/keys/[id]/access,POST,,POST,
-/api/keys/[id]/devices,GET,,GET,
+/api/keys/[id]/devices,GET,GET,,
 /api/keys/[id]/regenerate,POST,,POST,
 /api/keys/[id]/reveal,GET,GET,,
 /api/keys/[id],DELETE GET PATCH,DELETE GET PATCH,,

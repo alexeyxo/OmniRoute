@@ -124,12 +124,43 @@ export async function checkKeyGroups({ dbs, base, api, cookie }) {
     dbs[0]
       .prepare("INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES('customModels',?,?)")
       .run(node.id, JSON.stringify([{ id: "gpt-4.1" }, { id: "gpt-4o1" }]));
-    async function probe(allowed) {
+    const { GET } = await import("../../src/app/api/keys/[id]/devices/route.ts");
+    const { trackDevice, extractIpFromHeaders } =
+      await import("../../open-sse/services/deviceTracker.ts");
+    async function compareDevices(id, expected) {
+      const path = "keys/" + id + "/devices";
+      const reference = await GET(new Request(base + "/api/" + path, { headers }), {
+        params: Promise.resolve({ id }),
+      });
+      const native = await api(path, { headers });
+      assert.equal(reference.status, expected === null ? 404 : 200);
+      assert.equal(native.status, reference.status);
+      const a = await reference.json(),
+        b = await native.json();
+      if (expected !== null) {
+        assert.equal(a.count, expected);
+        for (const [i, d] of a.devices.entries()) {
+          assert(Math.abs(d.lastSeen - b.devices[i].lastSeen) < 5000);
+          d.lastSeen = b.devices[i].lastSeen;
+        }
+      }
+      assert.deepEqual(b, a);
+    }
+    assert.equal((await api("keys/" + keyId + "/devices")).status, 401);
+    await compareDevices("absent", null);
+    await compareDevices(keyId, 0);
+    async function probe(allowed, extra = {}) {
       const forms = ["testgroup", node.id].flatMap((p) =>
         ["gpt-4.1", p + "/gpt-4.1"].map((m) => checkKeyModelAccess(keyId, m, p))
       );
       assert.equal(forms.some((x) => x.allowed) && !forms.some((x) => x.deniedBy), allowed);
-      const auth = { authorization: "Bearer " + key, "content-type": "application/json" };
+      const auth = {
+        "user-agent": "test-chat",
+        "x-real-ip": "192.0.2.10",
+        ...extra,
+        authorization: "Bearer " + key,
+        "content-type": "application/json",
+      };
       const models = await (await fetch(base + "/v1/models", { headers: auth })).json();
       assert.equal(
         models.data.some((m) => m.id === model),
@@ -147,11 +178,14 @@ export async function checkKeyGroups({ dbs, base, api, cookie }) {
       });
       assert.equal(result.status, allowed ? 200 : 403, (await result.text()).slice(0, 132));
       assert.equal(calls - before, allowed ? 1 : 0);
+      if (allowed) trackDevice(keyId, extractIpFromHeaders(auth), auth["user-agent"]);
     }
     await probe(true);
+    await compareDevices(keyId, 1);
     for (let i = 0; i < 2; i++) await both("POST", member, { keyId: " " + keyId + " " }, 201);
     assert.equal((await both("GET", member)).members.length, 1);
-    await probe(false);
+    await probe(false, { "user-agent": "denied-client" });
+    await compareDevices(keyId, 1);
     const grant = (
       await both(
         "POST",
@@ -179,7 +213,8 @@ export async function checkKeyGroups({ dbs, base, api, cookie }) {
     await both("DELETE", rules + "?permissionId=" + deny, undefined, 404);
     await probe(false);
     await both("DELETE", b + "/permissions?permissionId=" + deny);
-    await probe(true);
+    await probe(true, { "cf-connecting-ip": "2001:db8:5:1::4", "user-agent": "a".repeat(280) });
+    await compareDevices(keyId, 2);
     const blocked = (
       await both("POST", rules, { modelPattern: "*", provider: node.id, accessType: "deny" }, 201)
     ).permission.id;
@@ -190,13 +225,19 @@ export async function checkKeyGroups({ dbs, base, api, cookie }) {
     await both("DELETE", rules + "?permissionId=" + grant);
     await probe(false);
     await both("DELETE", member + "?keyId=" + keyId);
-    await probe(true);
+    await probe(true, { "x-real-ip": "", "x-forwarded-for": "198.51.100.24, 192.0.2.7" });
+    await compareDevices(keyId, 3);
+    await probe(true, { "x-real-ip": "::ffff:192.0.2.75" });
+    await compareDevices(keyId, 4);
+    console.log(
+      "7 paired device lists including masking, deduplication, and denied requests passed"
+    );
     await both("DELETE", a);
     await both("GET");
     await api("providers/" + connection.id, { method: "DELETE", headers });
     await api("provider-nodes/" + node.id, { method: "DELETE", headers });
     dbs[0].prepare("DELETE FROM key_value WHERE namespace='customModels' AND key=?").run(node.id);
-    console.log(count + " paired key-group responses and 9 catalog/chat access scenarios passed");
+    console.log(count + " paired key-group responses and 10 catalog/chat access scenarios passed");
   } finally {
     upstream.closeAllConnections();
     upstream.close();

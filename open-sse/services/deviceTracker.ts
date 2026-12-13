@@ -19,6 +19,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { isIPv6 } from "node:net";
 
 const DEFAULT_TTL_MS = 30 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 1000;
@@ -90,6 +91,9 @@ export function maskIp(ip: string | null | undefined): string {
   }
 
   if (ip.includes(":")) {
+    // A compressed IPv6 address can put an entire IPv4 tail in the first three groups.
+    if (ip.includes("%") || !isIPv6(ip)) return "masked";
+    if (ip.includes(".")) return maskIp(ip.slice(ip.lastIndexOf(":") + 1));
     const visibleGroups = ip.split(":").filter(Boolean).slice(0, 3).join(":");
     return visibleGroups ? `${visibleGroups}:...` : "unknown";
   }
@@ -124,7 +128,9 @@ function findOldestDevice(
   apiKeyId: string | null
 ): { apiKeyId: string; fingerprint: string; lastSeen: number } | null {
   let oldest: { apiKeyId: string; fingerprint: string; lastSeen: number } | null = null;
-  const entries = apiKeyId ? [[apiKeyId, devicesByApiKey.get(apiKeyId)] as const] : devicesByApiKey.entries();
+  const entries = apiKeyId
+    ? [[apiKeyId, devicesByApiKey.get(apiKeyId)] as const]
+    : devicesByApiKey.entries();
 
   for (const [entryApiKeyId, devices] of entries) {
     if (!devices) continue;

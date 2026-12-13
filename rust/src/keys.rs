@@ -1,3 +1,4 @@
+pub(crate) mod devices;
 pub(crate) mod groups;
 use super::*;
 use axum::{extract::Query, http::Method};

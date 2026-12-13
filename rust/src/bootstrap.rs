@@ -5,6 +5,7 @@ const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/mi
 pub struct Server {
     pub model_locks: tokio::sync::Mutex<crate::resilience::model_locks::Locks>,
     pub handoffs: crate::handoff::Pending,
+    pub key_devices: crate::keys::devices::Tracker,
     pub devices: crate::oauth::Devices,
     pub vacuum_lock: std::sync::Arc<tokio::sync::Mutex<()>>,
     pub job_timers: [std::sync::Arc<tokio::sync::Notify>; 2],
@@ -265,6 +266,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     db.execute_batch(crate::maintenance::SCHEMA)?;
     Ok(Server {
         handoffs: Default::default(),
+        key_devices: Default::default(),
         devices: Default::default(),
         vacuum_lock: Default::default(),
         job_timers: Default::default(),
