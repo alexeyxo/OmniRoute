@@ -134,6 +134,13 @@ pub fn forward(
 async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -> Response {
     let app = gateway.clone();
     let preview = req.extensions().get::<TranslatorPreview>().is_some();
+    let compression_header = req
+        .headers()
+        .get("x-omniroute-compression")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
     let summary = req.extensions().get::<handoff::SummaryRequest>().cloned();
     let path = req.uri().path().to_owned();
     let suffix = path.split_once("/responses/").map(|(_, v)| v);
@@ -647,6 +654,21 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         };
         let options = provider.compat.get(&t.model).unwrap_or(&Value::Null);
         let mut source = body.clone();
+        if !preview
+            && summary.is_none()
+            && !compression_header.is_empty()
+            && matches!(endpoint, "chat/completions" | "messages" | "responses")
+        {
+            source = compression::apply_rtk(
+                &app,
+                source,
+                &compression_header,
+                &provider.id,
+                &t.model,
+                policy.as_ref().is_some_and(|p| p.no_log),
+            )
+            .await;
+        }
         let responses_chat = endpoint == "responses" && path == "chat/completions";
         if responses_chat {
             source = match translate::responses::chat(source) {

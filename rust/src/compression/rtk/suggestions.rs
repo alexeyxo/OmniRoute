@@ -25,6 +25,9 @@ fn pattern(text: &str) -> String {
         .replace("<CODE>", "[A-Z][A-Z0-9]+")
 }
 fn normalize(line: &str) -> String {
+    normalize_for(line, true)
+}
+pub(super) fn normalize_for(line: &str, discover: bool) -> String {
     // Match the JS word boundaries (ASCII), with Unicode whitespace folding.
     static RULES: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
         [
@@ -50,7 +53,10 @@ fn normalize(line: &str) -> String {
         .collect()
     });
     let mut text = line.to_owned();
-    for (re, replacement) in RULES.iter() {
+    for (i, (re, replacement)) in RULES.iter().enumerate() {
+        if !discover && (5..9).contains(&i) {
+            continue;
+        }
         if let std::borrow::Cow::Owned(new) = re.replace_all(&text, *replacement) {
             text = new
         }

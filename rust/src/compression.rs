@@ -13,6 +13,7 @@ static CATALOG: LazyLock<Value> = LazyLock::new(|| {
 });
 mod analytics;
 mod rtk;
+pub(crate) use rtk::apply as apply_rtk;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()
         .route("/api/analytics/compression", get(analytics::summary))
@@ -34,6 +35,7 @@ pub fn routes() -> Router<App> {
             get(settings).put(settings),
         )
         .route("/api/settings/compression", get(settings).put(settings))
+        .route("/api/context/rtk/test", axum::routing::post(rtk::preview))
         .route("/api/context/rtk/discover", get(rtk::discover))
         .route("/api/context/rtk/learn", get(rtk::learn))
         .route("/api/context/rtk/raw-output/{id}", get(rtk::raw))

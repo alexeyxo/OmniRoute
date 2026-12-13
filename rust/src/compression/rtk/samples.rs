@@ -96,7 +96,7 @@ pub(in crate::compression) async fn raw(
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
-fn files(dir: &FsPath) -> Vec<(String, PathBuf)> {
+pub(super) fn files(dir: &FsPath) -> Vec<(String, PathBuf)> {
     let mut files = vec![];
     let entries = names(dir);
     let flat = entries.len() <= FLAT_GUARD;

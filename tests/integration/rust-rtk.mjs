@@ -109,6 +109,184 @@ try {
   };
   assert.equal((await fetch(root + "filters")).status, 401);
   assert.equal((await fetch(root + "import", { method: "POST", body: "{}" })).status, 401);
+  const { POST: runPreview } = await import("../../src/app/api/context/rtk/test/route.ts");
+  let previews = 0;
+  async function preview(body, status = 200, label = "") {
+    const url = root + "test";
+    const request = (cookie) =>
+      new Request(url, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+    const ts = await runPreview(request("auth_token=" + jwt));
+    const rust = await fetch(request(cookie));
+    previews++;
+    assert.equal(ts.status, status, "TS preview " + previews);
+    assert.equal(rust.status, status, "Rust preview " + previews);
+    const a = await rust.json(),
+      b = await ts.json();
+    if (a.rawOutputPointers || b.rawOutputPointers) {
+      const saved = [];
+      for (const [response, dir] of [
+        [a, data],
+        [b, reference],
+      ]) {
+        assert.equal(response.rawOutputPointers.length, 1);
+        const ptr = response.rawOutputPointers[0];
+        assert.match(ptr.id, /^[a-f0-9]{24}$/);
+        assert(ptr.path.startsWith(join(dir, "rtk", "raw-output", ptr.id.slice(0, 2)) + "/"));
+        const bytes = await readFile(ptr.path);
+        assert.equal(bytes.length, ptr.bytes);
+        assert.equal(createHash("sha256").update(bytes).digest("hex"), ptr.sha256);
+        assert(!bytes.toString().includes("synthetic"));
+        const meta = JSON.parse(await readFile(ptr.path.slice(0, -4) + ".meta.json"));
+        assert(!ptr.path.includes("synthetic"));
+        assert.equal(meta.command, "tool password=[REDACTED]");
+        assert.equal(typeof meta.timestamp, "number");
+        delete meta.timestamp;
+        saved.push({ meta, bytes });
+        delete ptr.id;
+        delete ptr.path;
+      }
+      assert.deepEqual(saved[0], saved[1]);
+    }
+    try {
+      assert.deepEqual(a, b);
+    } catch (error) {
+      console.error("Preview #" + previews + " " + label + " " + error.message.slice(0, 1300));
+      throw error;
+    }
+    return a;
+  }
+  assert.equal((await fetch(root + "test", { method: "POST", body: "{}" })).status, 401);
+  for (const invalid of [
+    "{",
+    null,
+    [],
+    {},
+    { text: "" },
+    { text: "x", z: 1, alpha: 2, config: { zz: 1, a: false } },
+    { text: 4, command: false, config: 1 },
+    {
+      text: "ok",
+      config: {
+        enabledFilters: [false],
+        intensity: "full",
+        deduplicateThreshold: 0,
+        unknown: true,
+      },
+    },
+    { text: "foo", extra: true },
+  ])
+    await preview(invalid, 400);
+  const dirFilters = join(original, "open-sse/services/compression/engines/rtk/filters");
+  const { readdir } = await import("node:fs/promises");
+  let fixtures = 0;
+  for (const name of (await readdir(dirFilters)).filter((n) => n.endsWith(".json")).sort()) {
+    const f = JSON.parse(await readFile(join(dirFilters, name), "utf8"));
+    for (const sample of f.tests ?? []) {
+      await preview({ text: sample.input, command: sample.command }, 200, name);
+      await preview({ text: sample.input }, 200, name + " inferred");
+      fixtures++;
+    }
+  }
+  assert(fixtures >= 56);
+  const long = Array.from({ length: 120 }, (_, i) =>
+    i === 51 ? "FATAL compiler timeout" : "line " + i + " abcdefghij"
+  ).join("\n");
+  const statusText =
+    "On branch main\nChanges not staged for commit:\n (use drop this)\n  modified: file.rs\n";
+  for (const body of [
+    { text: "a\nb\nc\n$ git status\n" + statusText },
+    { text: statusText, command: "echo 'go test && git log'; cd project && git status ||" },
+    { text: statusText, command: "(cd foo && go test) ; git status" },
+    { text: statusText, command: "git status", config: { enabledFilters: ["no"] } },
+    { text: statusText, command: "git status", config: { disabledFilters: ["git-status"] } },
+    { text: long, config: { maxCharsPerResult: 128 } },
+    { text: "Язык 🍏中文 data:image/png;base64,abcd== tail\r\n" },
+    { text: "one\r\none\r\none\r\n\r\n\n" },
+    { text: "step 121\nstep 222\nstep 333\nend", config: { enableGrouping: true } },
+    { text: "abc\nabc", config: { deduplicateThreshold: 2 } },
+    { text: "random".repeat(90), command: "tool" },
+    ...["minimal", "standard", "aggressive"].flatMap((intensity) =>
+      [long, "--- foo ---\n" + long + "\n=== bar ===\n" + long].flatMap((text) =>
+        [0, 140, 500].map((maxCharsPerResult) => ({
+          text,
+          command: "tool",
+          config: { intensity, maxLinesPerResult: 50, maxCharsPerResult },
+        }))
+      )
+    ),
+  ])
+    await preview(body, 200, body.command);
+  for (const [command, text] of [
+    [
+      "git diff",
+      "diff --git a/file.ts b/file.ts\n--- a/file.ts\n+++ b/file.ts\n@@ -1,2 +1,2 @@\n same\n-old\n+new\n",
+    ],
+    [
+      "terraform plan",
+      "Terraform will perform the following actions:\n  # app.foo will be created\nPlan: 1 to add, 2 to change, 0 to destroy",
+    ],
+    [
+      "jq",
+      JSON.stringify([
+        { zone: "a", arch: "arm", name: "x" },
+        { zone: "b", arch: "x86", name: "y" },
+      ]),
+    ],
+    ["npm test", "PASS tests/a.ts\nPASS tests/b.ts\nTests:  42 passed, 42 total\nTime: 4.20 s"],
+    ["npm test", "FAIL tests/a.ts\nTests: 1 failed, 42 passed, 43 total"],
+    [
+      "jq",
+      JSON.stringify([
+        { id: 1, name: "one", status: "up" },
+        { id: 2, name: "two", status: "down" },
+      ]),
+    ],
+  ])
+    await preview({ command, text, config: { enableRenderers: true } }, 200, command + " renderer");
+  const ticks = String.fromCharCode(96).repeat(3);
+  for (const code of [
+    "ts\n/** signature */\n// remove\nconst url='https://test'; // trailing\n\nconst x=1;",
+    "tsx\nconst thing=<p>hello</p>; // leave JSX",
+    "py\n\ndef abc():   \n\n    print(23)",
+    "\nconst name = 'literal';\n\n\n",
+  ]) {
+    await preview(
+      {
+        text: "before\n" + ticks + code + "\n" + ticks + "\nafter",
+        config: { applyToCodeBlocks: true, stripCodeComments: true },
+      },
+      200,
+      "code"
+    );
+  }
+  const retained =
+    "FATAL timeout\npassword=synthetic\n" +
+    "a long repetitive line of artificial output\n".repeat(61);
+  for (const [rawOutputRetention, text, save] of [
+    ["failures", retained, true],
+    ["failures", retained.slice(14), false],
+    ["always", retained.slice(14), true],
+    ["never", retained, false],
+  ]) {
+    const a = await preview(
+      {
+        text,
+        command: "tool password=synthetic",
+        config: { rawOutputRetention, rawOutputMaxBytes: 1024 },
+      },
+      200,
+      "retention"
+    );
+    assert.equal(Boolean(a.rawOutputPointers), save);
+  }
+  for (const dir of [reference, data])
+    await rm(join(dir, "rtk", "raw-output"), { recursive: true, force: true });
+  const { chatChecks } = await import("./rust-rtk-chat.mjs");
+  await chatChecks(base, cookie);
   const clean = await compare();
   assert.equal(clean.filters.length, 56);
   assert.deepEqual(clean.diagnostics, []);
@@ -209,6 +387,12 @@ try {
   await install(sample.replace("t=72ms", "wrong"), false, 400);
   for (const dir of [data, reference]) await assert.rejects(stat(file(dir)), { code: "ENOENT" });
   assert.equal((await install(sample)).backupCreated, false);
+  await preview({ text: "noise\na\nb\nc\nd\n", command: "git status" });
+  await preview({
+    text: "noise\nPASS\nexit code 0",
+    command: "git status",
+    config: { customFiltersEnabled: false },
+  });
   const catalog = await compare();
   assert.equal(catalog.filters.length, clean.filters.length + 3);
   assert.equal(catalog.filters[0].id, "alpha");
@@ -241,6 +425,28 @@ try {
     ["strip_lines_matching=['^\\s*$']", "hi\n\n", "hi"],
   ])
     assert((await check(prefix + pack("demo", "docker", field, [[input, expected]]))).passed);
+  await global(
+    "filters.json",
+    JSON.stringify({
+      id: "custom",
+      label: "custom",
+      category: "shell",
+      match: { commands: ["^mytool"] },
+      rules: {
+        stripAnsi: true,
+        filterStderr: true,
+        dropPatterns: ["^skip"],
+        collapsePatterns: ["^repeat"],
+        replace: [{ pattern: "duration: ([0-9]+)", replacement: "t=$1" }],
+        truncateLineAt: 15,
+      },
+    })
+  );
+  await preview(
+    { command: "mytool", text: "stderr: duration: 92\nrepeat\nrepeat\nskip\n\x1b[32mOK\x1b[0m\n" },
+    200,
+    "custom JSON"
+  );
   const minimal = {
     id: "short",
     label: "Short",
@@ -431,6 +637,7 @@ try {
   assert.match(attempts[1 - winner].body.error.message, /confirm overwrite/);
   assert.equal(await readFile(file(data), "utf8"), packs[winner]);
   await assert.rejects(stat(file(data) + ".bak"), { code: "ENOENT" });
+  console.log(previews + " paired RTK previews, " + fixtures + " builtin examples");
   console.log(n + " paired RTK HTTP checks passed, concurrent native install passed");
 } finally {
   process.chdir(original);

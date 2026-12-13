@@ -66,7 +66,12 @@ try {
   const { SEVERITY_ALTERNATION, STATUS_MARKER_WORDS } =
     await import("../open-sse/services/compression/engines/rtk/severityVocabulary.ts");
   // Only release data belongs in the binary. Never read the operator's custom packs here.
-  const builtin = loadRtkFilters({ customFiltersEnabled: false, refresh: true }).map(
+  const { rtkDetectorCatalog } =
+    await import("../open-sse/services/compression/engines/rtk/commandDetector.ts");
+  const { severityPatternStrings } =
+    await import("../open-sse/services/compression/engines/rtk/severityVocabulary.ts");
+  const definitions = loadRtkFilters({ customFiltersEnabled: false, refresh: true });
+  const builtin = definitions.map(
     ({ id, name, description, commandTypes, category, priority, source, sourceFormat }) => ({
       id,
       name,
@@ -87,8 +92,13 @@ try {
       )
     );
   }
+  const { rtkTestSchema } = await import("../src/app/api/context/rtk/test/route.ts");
   const rtkData = {
+    preview: ordered(rtkTestSchema),
     builtin,
+    detection: rtkDetectorCatalog(),
+    priorities: severityPatternStrings(),
+    definitions: definitions.map(({ tests, ...definition }) => definition),
     json: ordered(rtkFilterSchema),
     toml: ordered(rtkTomlFileSchema),
     severity: SEVERITY_ALTERNATION,

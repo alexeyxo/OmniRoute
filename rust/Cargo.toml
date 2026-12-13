@@ -45,3 +45,5 @@ flate2 = "1"
 if-addrs = "0.14"
 jsonschema = { version = "0.37", default-features = false }
 icu_collator = { version = "2", default-features = false, features = ["compiled_data"] }
+tree-sitter = "0.25"
+tree-sitter-typescript = "0.23"

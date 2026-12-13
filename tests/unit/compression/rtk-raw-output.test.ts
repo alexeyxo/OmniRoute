@@ -47,6 +47,23 @@ describe("RTK raw output retention", () => {
     assert.ok(!recovered.includes("sk-1234567890abcdefghijklmnop"));
   });
 
+  it("keeps sensitive command fields out of the filename and learning metadata", () => {
+    const tempData = fs.mkdtempSync(path.join(os.tmpdir(), "omniroute-rtk-command-"));
+    process.env.DATA_DIR = tempData;
+    try {
+      const pointer = maybePersistRtkRawOutput("done", {
+        command: "build token=fixture-marker",
+        retention: "always",
+      });
+      assert.ok(pointer);
+      assert(!path.basename(pointer.path).includes("fixture-marker"));
+      const meta = JSON.parse(fs.readFileSync(pointer.path.slice(0, -4) + ".meta.json", "utf8"));
+      assert.equal(meta.command, "build token=[REDACTED]");
+    } finally {
+      fs.rmSync(tempData, { recursive: true, force: true });
+    }
+  });
+
   it("keeps raw output disabled by default", () => {
     const redacted = redactRtkRawOutput("Authorization: Bearer secret-token-value");
     assert.equal(redacted.redacted, true);

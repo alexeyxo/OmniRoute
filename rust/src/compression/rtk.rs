@@ -1,4 +1,12 @@
 mod catalog;
+mod chat;
+mod detect;
+mod engine;
+mod render;
+mod retention;
+pub(crate) use chat::apply;
+mod truncate;
+pub(super) use engine::preview;
 mod document;
 mod rules;
 mod samples;
@@ -56,8 +64,14 @@ pub(super) fn normalize(stored: &Value) -> Value {
     out
 }
 
-// Zod lists unrecognized keys in wire order. serde_json::Value sorts them,
-// so revisit only an invalid object and skip its field values.
+// Zod diagnostics and tied JSON table columns use Object.keys order.
+// Keep the global serde_json::Value ordering unchanged for other APIs.
+struct Keys(Vec<String>);
+impl<'de> serde::Deserialize<'de> for Keys {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        d.deserialize_map(ExtraKeys).map(Self)
+    }
+}
 struct ExtraKeys;
 impl<'de> Visitor<'de> for ExtraKeys {
     type Value = Vec<String>;
@@ -71,10 +85,16 @@ impl<'de> Visitor<'de> for ExtraKeys {
         let mut keys = vec![];
         let mut seen = HashSet::new();
         while let Some((k, _)) = map.next_entry::<String, IgnoredAny>()? {
-            if schema()["properties"].get(&k).is_none() && seen.insert(k.clone()) {
+            if seen.insert(k.clone()) {
                 keys.push(k)
             }
         }
+        keys.sort_by_key(|s| {
+            s.parse::<u32>()
+                .ok()
+                .filter(|n| n.to_string() == *s)
+                .unwrap_or(u32::MAX)
+        });
         Ok(keys)
     }
 }
@@ -112,9 +132,10 @@ pub(super) fn input(body: &[u8]) -> std::result::Result<Value, Response> {
         .keys()
         .any(|k| props.get(k).is_none())
     {
-        let keys = serde_json::Deserializer::from_slice(body)
+        let mut keys = serde_json::Deserializer::from_slice(body)
             .deserialize_map(ExtraKeys)
             .map_err(|_| fail(StatusCode::BAD_REQUEST, "Invalid JSON body"))?;
+        keys.retain(|k| props.get(k).is_none());
         let suffix = if keys.len() == 1 { "" } else { "s" };
         let list = keys
             .iter()

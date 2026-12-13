@@ -176,7 +176,30 @@ try {
         const git = page.getByRole("checkbox", { name: "Git Status", exact: true });
         await git.waitFor({ timeout: 6000 });
         assert(await git.isChecked());
-        console.log("RTK filter catalog displayed Git Status as enabled");
+        await page.getByRole("radio", { name: "Advanced", exact: true }).click({ timeout: 5000 });
+        await page
+          .getByLabel("Filter Testing", { exact: true })
+          .fill(
+            "$ git status\nOn branch main\nChanges not staged for commit:\n  (use git add)\n  modified: file.rs",
+            { timeout: 6000 }
+          );
+        const [res] = await Promise.all([
+          page.waitForResponse(
+            (r) => r.url().endsWith("/api/context/rtk/test") && r.request().method() === "POST",
+            { timeout: 15000 }
+          ),
+          page.getByRole("button", { name: /^Run$/i }).click({ timeout: 5000 }),
+        ]);
+        assert.equal(res.status(), 200);
+        const preview = await res.json();
+        assert.equal(preview.detection.type, "git-status");
+        assert.equal(preview.compressed, true);
+        await page
+          .locator("pre")
+          .filter({ hasText: "git-status:keep" })
+          .first()
+          .waitFor({ timeout: 6000 });
+        console.log("RTK filter catalog and advanced Git Status preview passed");
       }
       if (path === "analytics/combo-health") {
         const title = page.getByRole("heading", { name: "browser-combo", exact: true });

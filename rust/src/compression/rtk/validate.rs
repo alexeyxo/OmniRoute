@@ -189,3 +189,60 @@ pub(super) fn json(entry: &Value) -> Result<(), String> {
     }])
     .unwrap())
 }
+
+#[derive(serde::Deserialize)]
+struct ConfigKeys {
+    config: Keys,
+}
+
+pub(super) fn preview(body: &Value, raw: &[u8]) -> Vec<Value> {
+    let mut issues = vec![];
+    field(&RTK["preview"], Some(body), &[], &mut issues);
+    issues
+        .into_iter()
+        .map(|mut issue| {
+            let path = issue
+                .path
+                .iter()
+                .map(|p| {
+                    p.as_str()
+                        .map(str::to_string)
+                        .unwrap_or_else(|| p.to_string())
+                })
+                .collect::<Vec<_>>()
+                .join(".");
+            if let Some(keys) = issue.keys.as_mut()
+                && keys.len() > 1
+            {
+                let order = if path == "config" {
+                    serde_json::from_slice::<ConfigKeys>(raw)
+                        .ok()
+                        .map(|v| v.config)
+                } else {
+                    serde_json::from_slice::<Keys>(raw).ok()
+                };
+                if let Some(Keys(mut order)) = order {
+                    let allowed = &RTK["preview"]["properties"];
+                    let allowed = if path == "config" {
+                        &allowed["config"]["properties"]
+                    } else {
+                        allowed
+                    };
+                    order.retain(|k| allowed.get(k).is_none());
+                    *keys = order;
+                    let names = keys
+                        .iter()
+                        .map(|k| json!(k).to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    issue.message = format!("Unrecognized keys: {names}");
+                }
+            }
+            let mut detail = json!({"field":path,"message":issue.message});
+            if let Some(keys) = issue.keys {
+                detail["keys"] = json!(keys)
+            }
+            detail
+        })
+        .collect()
+}

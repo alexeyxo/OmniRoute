@@ -491,3 +491,17 @@ export function detectCommandType(text: string, command?: string | null): Comman
 }
 
 export const detectCommandOutput = detectCommandType;
+
+// The native build snapshots the release patterns, including flags and tie-break order.
+export function rtkDetectorCatalog() {
+  const pattern = (re: RegExp) => ({ source: re.source, flags: re.flags });
+  return {
+    prefix: pattern(COMMAND_PREFIX_PATTERN),
+    detectors: DETECTORS.map(({ type, category, commandPatterns, contentPatterns }) => ({
+      type,
+      category,
+      command: commandPatterns.map(pattern),
+      content: contentPatterns.map(pattern),
+    })),
+  };
+}

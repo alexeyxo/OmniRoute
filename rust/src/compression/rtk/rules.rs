@@ -5,7 +5,7 @@ use fancy_regex::{Regex, RegexBuilder};
 // replacements. Filter input is data, never a shell command.
 const OUTPUT_LIMIT: usize = 8 * 1024 * 1024;
 const LIMIT: &str = "RTK inline test exceeds the processing limit";
-static UNSAFE: LazyLock<regex::Regex> = LazyLock::new(|| {
+pub(super) static UNSAFE: LazyLock<regex::Regex> = LazyLock::new(|| {
     regex::Regex::new(r"\([^()]*(?:[+*]|\{[0-9]+,\})[^()]*\)\s*(?:[+*]|\{[0-9]+,\})").unwrap()
 });
 static ANSI: LazyLock<regex::Regex> =
@@ -51,11 +51,13 @@ pub(super) struct Rules<'a> {
     keep: Vec<Regex>,
     replace: Vec<(Regex, &'a str)>,
     output: Vec<MatchOutput<'a>>,
+    collapse: Vec<Regex>,
 }
 
 impl<'a> Rules<'a> {
     pub(super) fn parse(id: &str, definition: &'a Value) -> Result<Self, String> {
-        if !entries(&definition["strip_lines_matching"]).is_empty()
+        if definition["json"] != true
+            && !entries(&definition["strip_lines_matching"]).is_empty()
             && !entries(&definition["keep_lines_matching"]).is_empty()
         {
             return Err(format!(
@@ -103,6 +105,7 @@ impl<'a> Rules<'a> {
         }
         Ok(Self {
             definition,
+            collapse: patterns("collapse")?,
             strip,
             keep,
             replace,
@@ -110,23 +113,52 @@ impl<'a> Rules<'a> {
         })
     }
     pub(super) fn run(&self, input: &str, budget: &mut usize) -> Result<String, String> {
+        self.apply(input, budget, &mut Vec::new(), &[])
+    }
+    pub(super) fn apply(
+        &self,
+        input: &str,
+        budget: &mut usize,
+        actions: &mut Vec<&'static str>,
+        priority: &[regex::Regex],
+    ) -> Result<String, String> {
         let d = self.definition;
         let mut lines: Vec<_> = input
-            .split_terminator('\n')
-            .map(|line| {
-                let line = line.strip_suffix('\r').unwrap_or(line);
-                if d["strip_ansi"] == true {
-                    ANSI.replace_all(line, "").into_owned()
-                } else {
-                    line.to_owned()
-                }
-            })
+            .replace("\r\n", "\n")
+            .split('\n')
+            .map(str::to_owned)
             .collect();
+        if d["json"] != true && lines.last().is_some_and(String::is_empty) {
+            lines.pop();
+        }
+        static STDERR: LazyLock<regex::Regex> =
+            LazyLock::new(|| regex::Regex::new(r"(?i)^\s*(?:stderr|err)\s*(?:\||:)\s*").unwrap());
+        for (key, name, pattern) in [
+            ("strip_ansi", "strip-ansi", &*ANSI),
+            ("stderr", "filter-stderr", &*STDERR),
+        ] {
+            if d[key] == true {
+                let mut changed = false;
+                for line in &mut lines {
+                    if let std::borrow::Cow::Owned(v) = pattern.replace_all(line, "") {
+                        changed = true;
+                        *line = v;
+                    }
+                }
+                if changed {
+                    actions.push(name);
+                }
+            }
+        }
         for (pattern, replacement) in &self.replace {
             let mut size = 0;
             for line in &mut lines {
                 spend(budget, line.len() + 1)?;
-                *line = substitute(pattern, line, replacement, budget)?;
+                let new = substitute(pattern, line, replacement, budget)?;
+                if new != *line && !actions.contains(&"replace") {
+                    actions.push("replace");
+                }
+                *line = new;
                 size += line.len() + 1;
                 if size > OUTPUT_LIMIT {
                     return Err(LIMIT.into());
@@ -146,18 +178,25 @@ impl<'a> Rules<'a> {
                         .unwrap_or(false)
                 {
                     spend(budget, rule.message.len())?;
+                    actions.push("match-output");
                     return Ok(rule.message.to_owned());
                 }
             }
         }
-        if !self.strip.is_empty() || !self.keep.is_empty() {
-            let keep = !self.keep.is_empty();
-            let patterns = if keep { &self.keep } else { &self.strip };
+        for (name, patterns) in [
+            ("strip", &self.strip),
+            ("keep", &self.keep),
+            ("collapse", &self.collapse),
+        ] {
+            if patterns.is_empty() {
+                continue;
+            }
             let mut selected = Vec::with_capacity(lines.len());
+            let mut seen = HashSet::new();
             let mut matched = false;
             for line in &lines {
                 spend(budget, (line.len() + 1).saturating_mul(patterns.len()))?;
-                let mut hit = keep && SEVERITY.is_match(line);
+                let mut hit = name == "keep" && SEVERITY.is_match(line);
                 for re in patterns {
                     if hit {
                         break;
@@ -165,21 +204,58 @@ impl<'a> Rules<'a> {
                     hit = re.is_match(line).map_err(|_| LIMIT)?;
                 }
                 matched |= hit;
-                selected.push(hit == keep || OUTCOME.is_match(line));
+                selected.push(
+                    OUTCOME.is_match(line)
+                        || match name {
+                            "keep" => hit,
+                            "collapse" => !hit || seen.insert(line.trim()),
+                            _ => !hit,
+                        },
+                );
             }
-            if !keep || matched {
-                let mut iter = selected.into_iter();
-                lines.retain(|_| iter.next().unwrap());
+            if name == "keep" && !matched {
+                continue;
             }
+            if name != "strip" || selected.contains(&false) {
+                actions.push(name)
+            }
+            let mut iter = selected.into_iter();
+            lines.retain(|_| iter.next().unwrap());
         }
         let limit = |k: &str| d[k].as_f64().map(|n| n as usize);
         if let Some(max) = limit("truncate_lines_at").filter(|n| *n > 0) {
             for line in &mut lines {
                 if line.chars().count() > max {
+                    if actions.last() != Some(&"truncate-line") {
+                        actions.push("truncate-line");
+                    }
                     let suffix = if max > 3 { "..." } else { "" };
                     *line = line.chars().take(max - suffix.len()).collect::<String>() + suffix;
                 }
             }
+        }
+        if d["deduplicate"] == true
+            && let Some(dedup) = engine::collapse(&lines.join("\n"), 3, false)
+        {
+            actions.push("deduplicate");
+            lines = dedup.split('\n').map(str::to_owned).collect();
+        }
+        if d["json"] == true {
+            let cap = truncate::Limits {
+                lines: limit("max_lines").unwrap_or_default(),
+                chars: 0,
+                head: limit("head_lines").unwrap_or(20),
+                tail: limit("tail_lines").unwrap_or(20),
+            };
+            let mut text = lines.join("\n");
+            if let Some(out) = cap.apply(&text, priority) {
+                actions.push("truncate");
+                text = out;
+            }
+            if text.trim().is_empty() && !string(&d["on_empty"]).is_empty() {
+                text = string(&d["on_empty"]).to_owned();
+            }
+            return Ok(text);
         }
         let head = limit("head_lines");
         let tail = limit("tail_lines");
@@ -187,12 +263,18 @@ impl<'a> Rules<'a> {
             let start = head.unwrap_or(0);
             let end = lines.len().saturating_sub(tail.unwrap_or(0));
             if start < end {
+                actions.push(match (head, tail) {
+                    (Some(_), Some(_)) => "rtk-head-tail",
+                    (Some(_), _) => "rtk-head",
+                    _ => "rtk-tail",
+                });
                 lines.splice(start..end, [format!("... ({} lines omitted)", end - start)]);
             }
         }
         if let Some(max) = limit("max_lines")
             && lines.len() > max
         {
+            actions.push("rtk-max-lines");
             let dropped = lines.len() - max;
             lines.truncate(max);
             lines.push(format!("... ({dropped} lines truncated)"));

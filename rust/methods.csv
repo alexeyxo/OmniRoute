@@ -127,7 +127,7 @@ route,original,registered,missing,excluded
 /api/context/rtk/import,POST,POST,,
 /api/context/rtk/learn,GET,GET,,
 /api/context/rtk/raw-output/[id],GET,GET,,
-/api/context/rtk/test,POST,,POST,
+/api/context/rtk/test,POST,POST,,
 /api/conversations/[id],GET,,GET,
 /api/conversations/[id]/tree,GET,,GET,
 /api/conversations,GET,,GET,

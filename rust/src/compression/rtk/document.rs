@@ -112,7 +112,7 @@ fn syntax_prefix(content: &str, offset: usize) -> &str {
     prefix
 }
 
-pub(super) fn parse(content: &str) -> Result<Value, String> {
+pub(super) fn parse(content: &str) -> Result<(Value, Value), String> {
     if content.len() > MAX_BYTES {
         return Err(format!("file exceeds the {MAX_BYTES}-byte limit"));
     }
@@ -182,8 +182,9 @@ pub(super) fn parse(content: &str) -> Result<Value, String> {
         }
     }
     warnings.extend(stderr);
-    Ok(
+    Ok((
         json!({"schemaVersion":1,"sha256":digest(content),"passed":passed,
         "filters":filters,"outcomes":outcomes,"filtersWithoutTests":untested,"warnings":warnings}),
-    )
+        data,
+    ))
 }

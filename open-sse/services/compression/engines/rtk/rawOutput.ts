@@ -106,7 +106,9 @@ export function maybePersistRtkRawOutput(
   const maxBytes = Math.max(1024, Math.floor(options.maxBytes ?? 1_048_576));
   const redaction = redactRtkRawOutput(safeUtf8Slice(raw, maxBytes));
   const now = Date.now();
-  const normalizedCommand = (options.command || "tool-output")
+  // The command is persisted twice, in the slug and in the learning sidecar.
+  const command = options.command == null ? null : redactRtkRawOutput(options.command).text;
+  const normalizedCommand = (command || "tool-output")
     .replace(/[^A-Za-z0-9_-]+/g, "_")
     .replace(/^_+/, "");
   let slugEnd = normalizedCommand.length;
@@ -137,7 +139,7 @@ export function maybePersistRtkRawOutput(
     fs.writeFileSync(
       metaPath,
       JSON.stringify({
-        command: options.command ?? null,
+        command,
         timestamp: now,
         failure,
         redacted: redaction.redacted,

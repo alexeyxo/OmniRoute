@@ -30,7 +30,7 @@ fn json_pack(content: &str) -> Result<Vec<Value>, String> {
             Ok(
                 json!({"id":entry["id"],"name":name,"description":string(&entry["description"]),
             "commandTypes":entries(types),"category":entry["category"],
-            "priority":entry["priority"].as_f64().unwrap_or(50.) as i64}),
+            "priority":entry["priority"].as_f64().unwrap_or(50.) as i64,"definition":entry}),
             )
         })
         .collect()
@@ -48,7 +48,7 @@ fn project_hash(dir: &Path, format: &str) -> Option<String> {
     hash.filter(|s| !s.is_empty()).map(str::to_owned)
 }
 
-fn catalog(project: &Path, data: &Path) -> Value {
+fn load(project: &Path, data: &Path, trust_project: bool) -> (Vec<Value>, Vec<Value>) {
     let mut filters = vec![];
     let mut diagnostics = vec![];
     // Custom files have precedence over lower layers even if their priority
@@ -64,7 +64,8 @@ fn catalog(project: &Path, data: &Path) -> Value {
                     "source":source,"format":format,"path":path,"level":"warning","message":message
                 }))
             };
-            let trusted = source == "global"
+            let trusted = trust_project
+                || source == "global"
                 || std::env::var("OMNIROUTE_RTK_TRUST_PROJECT_FILTERS").as_deref() == Ok("1");
             let hash = if trusted {
                 None
@@ -87,7 +88,7 @@ fn catalog(project: &Path, data: &Path) -> Value {
                 continue;
             }
             let parsed = if format == TOML {
-                document::parse(&content).and_then(|result| {
+                document::parse(&content).and_then(|(result, doc)| {
                     if result["passed"] != true {
                         return Err(FAILED.to_owned());
                     }
@@ -99,7 +100,8 @@ fn catalog(project: &Path, data: &Path) -> Value {
                         .map(|f| {
                             json!({
                                 "id":f["id"],"name":f["id"],"description":f["description"],
-                                "priority":50,"category":f["category"],"commandTypes":[]
+                                "priority":50,"category":f["category"],"commandTypes":[],
+                                "definition":doc["filters"][string(&f["id"])]
                             })
                         })
                         .collect())
@@ -124,6 +126,29 @@ fn catalog(project: &Path, data: &Path) -> Value {
                 Err(message) => warn(&format!("Invalid custom RTK filter skipped: {message}")),
             }
         }
+    }
+    (filters, diagnostics)
+}
+
+pub(super) fn custom(data: &Path, config: &Value) -> Vec<Value> {
+    if config["customFiltersEnabled"] == false {
+        return vec![];
+    }
+    let Ok(cwd) = std::env::current_dir() else {
+        return vec![];
+    };
+    load(
+        &cwd.join(".rtk"),
+        &data.join("rtk"),
+        config["trustProjectFilters"] == true,
+    )
+    .0
+}
+
+fn catalog(project: &Path, data: &Path) -> Value {
+    let (mut filters, diagnostics) = load(project, data, false);
+    for f in &mut filters {
+        f.as_object_mut().unwrap().remove("definition");
     }
     filters.extend_from_slice(entries(&RTK["builtin"]));
     json!({"filters":filters,"diagnostics":diagnostics})
@@ -214,7 +239,7 @@ fn failure() -> Response {
 }
 fn process(dir: &Path, request: Import) -> Response {
     let mut result = match document::parse(&request.content) {
-        Ok(v) => v,
+        Ok((v, _)) => v,
         Err(m) => return bad(&m),
     };
     if request.action == "install" {
