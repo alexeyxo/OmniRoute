@@ -1,0 +1,790 @@
+{
+  "providers": {
+    "bedrock": null,
+    "cohere": {
+      "baseUrl": "https://api.cohere.com/v2/embed",
+      "models": [
+        {
+          "rawId": "embed-v4.0",
+          "name": "Embed v4.0",
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "embed-multilingual-v3.0",
+          "name": "Embed Multilingual v3.0",
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "embed-multilingual-v3.0-images",
+          "name": "Embed Multilingual v3.0 Image",
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "embed-multilingual-light-v3.0",
+          "name": "Embed Multilingual Light v3.0",
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "embed-multilingual-light-v3.0-images",
+          "name": "Embed Multilingual Light v3.0 Image",
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "nebius": {
+      "baseUrl": "https://api.tokenfactory.nebius.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "Qwen/Qwen3-Embedding-8B",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "hcnsec": {
+      "baseUrl": "https://api.hcnsec.cn/v1/embeddings",
+      "models": [
+        {
+          "rawId": "Qwen3-Embedding-8B",
+          "name": "Qwen3 Embedding 8B",
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "openai": {
+      "baseUrl": "https://api.openai.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "text-embedding-3-small",
+          "name": "Text Embedding 3 Small",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "text-embedding-3-large",
+          "name": "Text Embedding 3 Large",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "text-embedding-ada-002",
+          "name": "Text Embedding Ada 002",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "github": {
+      "baseUrl": "https://api.githubcopilot.com/embeddings",
+      "models": [
+        {
+          "rawId": "text-embedding-3-small",
+          "name": "Text Embedding 3 Small (GitHub)",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "text-embedding-ada-002",
+          "name": "Text Embedding Ada 002 (GitHub)",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "vercel-ai-gateway": {
+      "baseUrl": "https://ai-gateway.vercel.sh/v1/embeddings",
+      "models": [
+        {
+          "rawId": "text-embedding-3-small",
+          "name": "Text Embedding 3 Small",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "text-embedding-3-large",
+          "name": "Text Embedding 3 Large",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "upstage": {
+      "baseUrl": "https://api.upstage.ai/v1/embeddings",
+      "models": [
+        {
+          "rawId": "embedding-query",
+          "name": "Embedding Query",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "embedding-passage",
+          "name": "Embedding Passage",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "mistral": {
+      "baseUrl": "https://api.mistral.ai/v1/embeddings",
+      "models": [
+        {
+          "rawId": "mistral-embed",
+          "name": "Mistral Embed",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "cloudflare-ai": {
+      "baseUrl": "https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1/embeddings",
+      "models": [
+        {
+          "rawId": "@cf/baai/bge-base-en-v1.5",
+          "name": "BGE Base EN v1.5",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "@cf/baai/bge-large-en-v1.5",
+          "name": "BGE Large EN v1.5",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "@cf/baai/bge-m3",
+          "name": "BGE-M3",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "deapi": {
+      "baseUrl": "https://oai.deapi.ai/v1/embeddings",
+      "models": [
+        {
+          "rawId": "Bge_M3_FP16",
+          "name": "BGE-M3 (deAPI)",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "together": {
+      "baseUrl": "https://api.together.xyz/v1/embeddings",
+      "models": [
+        {
+          "rawId": "BAAI/bge-large-en-v1.5",
+          "name": "BGE Large EN v1.5",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "togethercomputer/m2-bert-80M-8k-retrieval",
+          "name": "M2 BERT 80M 8K",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "fireworks": {
+      "baseUrl": "https://api.fireworks.ai/inference/v1/embeddings",
+      "models": [
+        {
+          "rawId": "nomic-ai/nomic-embed-text-v1.5",
+          "name": "Nomic Embed Text v1.5",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "accounts/fireworks/models/qwen3-embedding-8b",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "nvidia": {
+      "baseUrl": "https://integrate.api.nvidia.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "nvidia/nv-embedqa-e5-v5",
+          "name": "NV EmbedQA E5 v5",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "deepinfra": {
+      "baseUrl": "https://api.deepinfra.com/v1/openai/embeddings",
+      "models": [
+        {
+          "rawId": "Qwen/Qwen3-Embedding-8B",
+          "name": "Qwen3 Embedding 8B",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "Qwen/Qwen3-Embedding-4B",
+          "name": "Qwen3 Embedding 4B",
+          "dimensions": 2560,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "Qwen/Qwen3-Embedding-0.6B",
+          "name": "Qwen3 Embedding 0.6B",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "BAAI/bge-large-en-v1.5",
+          "name": "BGE Large EN v1.5",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "BAAI/bge-base-en-v1.5",
+          "name": "BGE Base EN v1.5",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "BAAI/bge-m3",
+          "name": "BGE-M3",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "intfloat/e5-large-v2",
+          "name": "E5 Large v2",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "thenlper/gte-large",
+          "name": "GTE Large",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "openrouter": {
+      "baseUrl": "https://openrouter.ai/api/v1/embeddings",
+      "models": [
+        {
+          "rawId": "openai/text-embedding-3-small",
+          "name": "Text Embedding 3 Small (OpenRouter)",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "openai/text-embedding-3-large",
+          "name": "Text Embedding 3 Large (OpenRouter)",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "qwen/qwen3-embedding-8b",
+          "name": "Qwen3 Embedding 8B (OpenRouter)",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "qwen/qwen3-embedding-4b",
+          "name": "Qwen3 Embedding 4B (OpenRouter)",
+          "dimensions": 2560,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "baai/bge-m3",
+          "name": "BGE-M3 (OpenRouter)",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "mistralai/mistral-embed-2312",
+          "name": "Mistral Embed (OpenRouter)",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "google/gemini-embedding-001",
+          "name": "Gemini Embedding 001 (OpenRouter)",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "google/gemini-embedding-2",
+          "name": "Gemini Embedding 2 (OpenRouter)",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "google/gemini-embedding-2-preview",
+          "name": "Gemini Embedding 2 Preview (OpenRouter)",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "gemini": {
+      "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai/embeddings",
+      "models": [
+        {
+          "rawId": "gemini-embedding-2",
+          "name": "Gemini Embedding 2",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text",
+            "image",
+            "audio",
+            "video",
+            "document"
+          ]
+        },
+        {
+          "rawId": "gemini-embedding-2-preview",
+          "name": "Gemini Embedding 2 Preview",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text",
+            "image",
+            "audio",
+            "video",
+            "document"
+          ]
+        },
+        {
+          "rawId": "gemini-embedding-001",
+          "name": "Gemini Embedding 001",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "voyage-ai": {
+      "baseUrl": "https://api.voyageai.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "voyage-4-large",
+          "name": "Voyage 4 Large",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-4",
+          "name": "Voyage 4",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-4-lite",
+          "name": "Voyage 4 Lite",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-3-large",
+          "name": "Voyage 3 Large",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-3.5",
+          "name": "Voyage 3.5",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-3.5-lite",
+          "name": "Voyage 3.5 Lite",
+          "dimensions": 512,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-multilingual-2",
+          "name": "Voyage Multilingual 2",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-code-3",
+          "name": "Voyage Code 3",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-code-2",
+          "name": "Voyage Code 2",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-finance-2",
+          "name": "Voyage Finance 2",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "voyage-law-2",
+          "name": "Voyage Law 2",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "clova-studio": {
+      "baseUrl": "https://clovastudio.stream.ntruss.com/v1/api-tools/embedding/v2",
+      "models": [
+        {
+          "rawId": "clova-embedding-v2",
+          "name": "CLOVA Embedding v2",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "jina-ai": {
+      "baseUrl": "https://api.jina.ai/v1/embeddings",
+      "models": [
+        {
+          "rawId": "jina-embeddings-v5-text-small",
+          "name": "Jina Embeddings v5 Text Small",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "jina-embeddings-v5-text-nano",
+          "name": "Jina Embeddings v5 Text Nano",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "jina-embeddings-v5-omni-small",
+          "name": "Jina Embeddings v5 Omni Small",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text",
+            "image",
+            "audio",
+            "video",
+            "document"
+          ]
+        },
+        {
+          "rawId": "jina-embeddings-v5-omni-nano",
+          "name": "Jina Embeddings v5 Omni Nano",
+          "dimensions": 768,
+          "supportedInputTypes": [
+            "text",
+            "image",
+            "audio",
+            "video",
+            "document"
+          ]
+        },
+        {
+          "rawId": "jina-code-embeddings-1.5b",
+          "name": "Jina Code Embeddings 1.5B",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "jina-code-embeddings-0.5b",
+          "name": "Jina Code Embeddings 0.5B",
+          "dimensions": 896,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "jina-embeddings-v4",
+          "name": "Jina Embeddings v4",
+          "dimensions": 2048,
+          "supportedInputTypes": [
+            "text",
+            "image",
+            "document"
+          ]
+        },
+        {
+          "rawId": "jina-clip-v2",
+          "name": "Jina CLIP v2",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text",
+            "image"
+          ]
+        },
+        {
+          "rawId": "jina-colbert-v2",
+          "name": "Jina ColBERT v2",
+          "dimensions": 128,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "lmstudio": {
+      "baseUrl": "http://localhost:1234/v1/embeddings",
+      "models": []
+    },
+    "llama-cpp": {
+      "baseUrl": "http://127.0.0.1:8080/v1/embeddings",
+      "models": []
+    },
+    "lemonade": {
+      "baseUrl": "http://localhost:13305/v1/embeddings",
+      "models": [
+        {
+          "rawId": "harrier-oss-v1-0.6b",
+          "name": "Harrier OSS v1 0.6B",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "ollama-local": {
+      "baseUrl": "http://localhost:11434/v1/embeddings",
+      "models": [
+        {
+          "rawId": "embeddinggemma",
+          "name": "EmbeddingGemma",
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "nomic-embed-text",
+          "name": "Nomic Embed Text",
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "bge-m3",
+          "name": "BGE M3",
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "infinity": {
+      "baseUrl": "http://localhost:3000/v1/embeddings",
+      "models": []
+    },
+    "mixedbread": {
+      "baseUrl": "https://api.mixedbread.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "mixedbread-ai/mxbai-embed-large-v1",
+          "name": "Mixedbread Embed Large v1",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "mixedbread-ai/mxbai-embed-2d-large-v1",
+          "name": "Mixedbread Embed 2D Large v1",
+          "dimensions": 1024,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "nanogpt": {
+      "baseUrl": "https://nano-gpt.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "text-embedding-3-small",
+          "name": "Text Embedding 3 Small",
+          "dimensions": 1536,
+          "supportedInputTypes": [
+            "text"
+          ]
+        },
+        {
+          "rawId": "text-embedding-3-large",
+          "name": "Text Embedding 3 Large",
+          "dimensions": 3072,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "nan": {
+      "baseUrl": "https://api.nan.builders/v1/embeddings",
+      "models": [
+        {
+          "rawId": "qwen3-embedding",
+          "name": "Qwen3 Embedding",
+          "dimensions": 4096,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "digitalocean": {
+      "baseUrl": "https://inference.do-ai.run/v1/embeddings",
+      "models": [
+        {
+          "rawId": "qwen3-embedding-0.6b",
+          "name": "Qwen3 Embedding 0.6B",
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    },
+    "paraloncloud": {
+      "baseUrl": "https://paraloncloud.com/v1/embeddings",
+      "models": [
+        {
+          "rawId": "multilingual-e5-small",
+          "name": "Multilingual E5 Small",
+          "dimensions": 384,
+          "supportedInputTypes": [
+            "text"
+          ]
+        }
+      ]
+    }
+  },
+  "aliases": {
+    "cf": "cloudflare-ai",
+    "jina": "jina-ai",
+    "voyage": "voyage-ai",
+    "lm-studio": "lmstudio",
+    "llamacpp": "llama-cpp",
+    "llama.cpp": "llama-cpp",
+    "paralon": "paraloncloud",
+    "gh": "github"
+  }
+}

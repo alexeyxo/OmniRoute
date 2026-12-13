@@ -90,3 +90,46 @@ const quickCatalog = {
 if (process.argv.includes("--check"))
   assert.deepEqual(JSON.parse(readFileSync(quickFile)), quickCatalog);
 else writeFileSync(quickFile, JSON.stringify(quickCatalog, null, 2) + "\n");
+
+// The semantic cache speaks the OpenAI embeddings protocol. Preserve aliases and
+// distinguish native-invoke providers from providers with an empty model list.
+const cacheProviders = Object.fromEntries(
+  Object.entries(EMBEDDING_PROVIDERS).map(([id, p]) => [
+    id,
+    p.nativeInvokeProtocol
+      ? null
+      : {
+          baseUrl: p.baseUrl,
+          models: p.models.map((m) => ({
+            rawId: m.id,
+            name: m.name || m.id,
+            dimensions: m.dimensions,
+            supportedInputTypes: m.modalities || ["text"],
+          })),
+        },
+  ])
+);
+const aliases = {};
+for (const id of [
+  ...Object.keys(REGISTRY),
+  "cf",
+  "jina",
+  "voyage",
+  "lm-studio",
+  "llamacpp",
+  "llama.cpp",
+  "paralon",
+  "gh",
+]) {
+  const resolved = getEmbeddingProvider(id);
+  if (!resolved || id in cacheProviders) continue;
+  const canonical = Object.keys(EMBEDDING_PROVIDERS).find(
+    (key) => EMBEDDING_PROVIDERS[key] === resolved
+  );
+  if (canonical) aliases[id] = canonical;
+}
+const cacheFile = new URL("./schema/cache-embeddings.json", import.meta.url);
+const cacheJson = JSON.stringify({ providers: cacheProviders, aliases }, null, 2) + "\n";
+if (process.argv.includes("--check"))
+  assert.deepEqual(JSON.parse(readFileSync(cacheFile)), JSON.parse(cacheJson));
+else writeFileSync(cacheFile, cacheJson);

@@ -1,3 +1,4 @@
+mod embedding_options;
 mod purge;
 use super::*;
 use axum::{extract::Query, http::Method};
@@ -5,6 +6,10 @@ use std::collections::BTreeMap;
 type Settings = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut r = Router::new()
+        .route(
+            "/api/settings/cache-config/embedding-options",
+            get(embedding_options::handle),
+        )
         .route(
             "/api/settings/payload-rules",
             get(payload::handle).put(payload::handle),

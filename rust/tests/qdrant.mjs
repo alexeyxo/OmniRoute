@@ -83,7 +83,28 @@ export async function checkQdrant({ api, base, cookie, dbs }) {
     count++;
     return b;
   }
+  const cachePath = "settings/cache-config/embedding-options";
+  async function cacheOptions() {
+    const { GET } =
+      await import("../../src/app/api/settings/cache-config/embedding-options/route.ts");
+    const response = await GET(
+      new Request(base + "/api/" + cachePath, { headers: { cookie: "auth_token=" + token } })
+    );
+    const rust = await api(cachePath, { headers: { cookie } });
+    assert.equal(response.status, 200);
+    assert.equal(rust.status, 200);
+    const a = await response.json(),
+      b = await rust.json();
+    assert.deepEqual(
+      b.providers.map((p) => p.id),
+      a.providers.map((p) => p.id)
+    );
+    for (const [i, provider] of a.providers.entries()) assert.deepEqual(b.providers[i], provider);
+    return b.providers;
+  }
   try {
+    assert.equal((await api(cachePath)).status, 401);
+    await cacheOptions();
     assert.equal((await api(prefix)).status, 401);
     await pair();
     await pair("/health");
@@ -128,6 +149,43 @@ export async function checkQdrant({ api, base, cookie, dbs }) {
       }
     }
     invalidateDbCache();
+    await cacheOptions();
+    for (const db of dbs) {
+      db.prepare(
+        "UPDATE provider_connections SET name='Local Vectors',provider_specific_data=? WHERE id=?"
+      ).run(
+        JSON.stringify({ baseUrl: "http://127.0.0.1:" + port + "/v1" }),
+        "qdrant-offline-" + id
+      );
+      const put = db.prepare("INSERT INTO key_value(namespace,key,value) VALUES(?,?,?)");
+      put.run(
+        "syncedAvailableModels",
+        id + ":one",
+        JSON.stringify([
+          { id: "a", apiFormat: "embeddings", dimensions: 8, inputTokenLimit: 80 },
+          { id: "chat", modelType: "chat" },
+        ])
+      );
+      put.run(
+        "customModels",
+        id,
+        JSON.stringify([
+          { id: "a", name: "Preferred" },
+          { id: "b", modelType: "embedding", supportedInputTypes: ["image"] },
+        ])
+      );
+    }
+    invalidateDbCache();
+    const local = (await cacheOptions()).find((p) => p.id === id);
+    assert.deepEqual(
+      local.models.map((m) => m.rawId),
+      ["a", "b"]
+    );
+    assert.equal(local.models[0].dimensions, 8);
+    assert.equal(local.models[0].name, "Preferred");
+    console.log(
+      "3 paired cache embedding selectors including registry aliases, local catalog and overrides passed"
+    );
     const catalog = await pair("/embedding-models");
     for (const provider of ["ollama-local", "cohere", "bedrock"])
       assert(
@@ -214,6 +272,9 @@ export async function checkQdrant({ api, base, cookie, dbs }) {
     server.close();
     assert(drained);
     for (const db of dbs) {
+      db.prepare(
+        "DELETE FROM key_value WHERE (namespace='syncedAvailableModels' AND key=?) OR (namespace='customModels' AND key=?)"
+      ).run(id + ":one", id);
       db.prepare("DELETE FROM provider_connections WHERE id LIKE 'qdrant-offline-%'").run();
       db.prepare("DELETE FROM provider_nodes WHERE id=?").run(id);
       db.prepare("DELETE FROM usage_history WHERE provider=?").run(id);
