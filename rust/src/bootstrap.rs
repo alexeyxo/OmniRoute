@@ -211,6 +211,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
                 "group TEXT",
                 "max_concurrent INTEGER",
                 "rate_limit_overrides_json TEXT",
+                "quota_window_thresholds_json TEXT",
             ][..],
         ),
         (

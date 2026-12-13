@@ -64,7 +64,7 @@ fn legacy_patch(settings: &mut Value, patch: &Value) {
     }
 }
 
-fn resolved(db: &Connection, patch: Option<&Value>) -> Result<Value> {
+pub(crate) fn resolved(db: &Connection, patch: Option<&Value>) -> Result<Value> {
     let stored = dashboard::values(db, "settings")?;
     let mut view = DEFAULTS.clone();
     if let Some(previous) = stored.get("resilienceSettings").filter(|v| v.is_object()) {

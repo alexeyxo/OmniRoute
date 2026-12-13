@@ -108,6 +108,41 @@ fn change(
     if method == Method::DELETE {
         tx.execute("DELETE FROM provider_connections WHERE id=?", [&id])?;
     } else {
+        if native && let Some(thresholds) = patch.get("quotaWindowThresholds") {
+            let existing: Option<String> = tx.query_row(
+                "SELECT quota_window_thresholds_json FROM provider_connections WHERE id=?",
+                [&id],
+                |r| r.get(0),
+            )?;
+            let mut merged = existing
+                .and_then(|v| serde_json::from_str::<serde_json::Map<String, Value>>(&v).ok())
+                .unwrap_or_default();
+            match thresholds {
+                Value::Null => merged.clear(),
+                Value::Object(fields) => {
+                    for (name, value) in fields {
+                        if !(1..=64).contains(&name.encode_utf16().count()) {
+                            return Ok(bad("Invalid quota window name"));
+                        }
+                        if value.is_null() {
+                            merged.remove(name);
+                            continue;
+                        }
+                        let Some(n) = value
+                            .as_f64()
+                            .or_else(|| value.as_str()?.trim().parse().ok())
+                            .filter(|n| (0.0..=100.).contains(n) && n.fract() == 0.)
+                        else {
+                            return Ok(bad("Invalid quota window threshold"));
+                        };
+                        merged.insert(name.clone(), json!(n as u8));
+                    }
+                }
+                _ => return Ok(bad("Invalid quota window thresholds")),
+            }
+            let saved = (!merged.is_empty()).then(|| Value::Object(merged).to_string());
+            tx.execute("UPDATE provider_connections SET quota_window_thresholds_json=?,updated_at=? WHERE id=?",params![saved,now,id])?;
+        }
         for &(name, column) in FIELDS {
             let Some(value) = patch.get(name) else {
                 continue;
