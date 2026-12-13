@@ -1322,6 +1322,7 @@ dependencies = [
  "jsonschema",
  "jsonwebtoken",
  "libc",
+ "pbkdf2",
  "rand 0.9.5",
  "regex",
  "reqwest",

@@ -47,6 +47,7 @@ async fn network(State(app): State<App>) -> Response {
 
 async fn client_keys(State(app): State<App>, headers: HeaderMap) -> Response {
     // Preserve the native key reveal opt-in. A client API key is never an operator session.
+    let secrets = app.shared.clone().unwrap();
     let reveal = auth::valid(&app, &headers)
         && env::var("ALLOW_API_KEY_REVEAL").as_deref() == Ok("true")
         && !["authorization", "x-api-key", "x-goog-api-key"]
@@ -58,8 +59,8 @@ async fn client_keys(State(app): State<App>, headers: HeaderMap) -> Response {
                 .prepare("SELECT * FROM api_keys WHERE source IS NOT 'system' ORDER BY created_at")?
                 .query_map([], |row| {
                     let mut key = keys::row(row)?;
-                    if reveal {
-                        key["rawKey"] = Value::String(row.get("key")?);
+                    if reveal && let Ok(token) = secrets.decode(row.get("key")?) {
+                        key["rawKey"] = Value::String(token);
                     }
                     Ok(key)
                 })?

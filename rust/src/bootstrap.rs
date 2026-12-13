@@ -221,6 +221,8 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         (
             "api_keys",
             &[
+                "key_hash TEXT",
+                "key_prefix TEXT",
                 "source TEXT DEFAULT 'manual'",
                 "allowed_quotas TEXT NOT NULL DEFAULT '[]'",
                 "allowed_models TEXT DEFAULT '[]'",
@@ -246,6 +248,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             }
         }
     }
+    tx.execute_batch("CREATE UNIQUE INDEX IF NOT EXISTS idx_native_key_hash ON api_keys(key_hash) WHERE key_hash IS NOT NULL")?;
     tx.execute_batch("CREATE INDEX IF NOT EXISTS idx_usage_history_billing_team_time ON usage_history(billing_team_id,timestamp)")?;
     tx.execute_batch("CREATE TABLE IF NOT EXISTS native_oauth(state TEXT PRIMARY KEY,provider TEXT NOT NULL,challenge TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS native_cost(usage_id INTEGER PRIMARY KEY REFERENCES usage_history(id) ON DELETE CASCADE,cost REAL);

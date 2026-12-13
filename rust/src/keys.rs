@@ -1,5 +1,6 @@
 pub(crate) mod devices;
 pub(crate) mod groups;
+pub(crate) mod secret;
 use super::*;
 use axum::{extract::Query, http::Method};
 use chrono::{Datelike, Timelike};
@@ -89,8 +90,21 @@ pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
     for f in ["noLog", "autoResolve"] {
         v[f] = json!(v[f] == 1 || v[f] == true)
     }
+    let fields = v.as_object_mut().unwrap();
+    fields.remove("keyHash");
+    let prefix = fields.remove("keyPrefix").unwrap_or_default();
     let key = v["key"].as_str().unwrap_or("");
-    v["key"] = if key.len() > 12 {
+    v["key"] = if key.starts_with("enc:") {
+        json!(format!(
+            "{}****",
+            prefix
+                .as_str()
+                .unwrap_or_default()
+                .chars()
+                .take(8)
+                .collect::<String>()
+        ))
+    } else if key.len() > 12 {
         json!(format!(
             "{}****{}",
             key.chars().take(8).collect::<String>(),
@@ -162,8 +176,9 @@ fn authorize_identity(
         }
         Identity::Secret(key) => tx
             .query_row(
-                "SELECT * FROM api_keys WHERE key=? AND is_active=1",
-                [key],
+                "SELECT * FROM api_keys WHERE is_active=1 AND
+                 (key_hash=? OR (key_hash IS NULL AND key=? AND key NOT LIKE 'enc:%'))",
+                params![secret::fingerprint(key), key],
                 row,
             )
             .optional()?,
@@ -256,6 +271,7 @@ pub async fn manage(
     uri: axum::http::Uri,
     bytes: axum::body::Bytes,
 ) -> Response {
+    let secrets = app.shared.clone().unwrap();
     let machine = app.server.as_ref().unwrap().machine.clone();
     let path = uri
         .path()
@@ -286,7 +302,7 @@ pub async fn manage(
                         })
                         .optional()?
                     {
-                        Some(key) => Json(json!({"key":key})).into_response(),
+                        Some(key) => ([(axum::http::header::CACHE_CONTROL,"no-store")],Json(json!({"key":secrets.decode(key)?}))).into_response(),
                         None => admin::missing(),
                     },
                 );
@@ -311,19 +327,20 @@ pub async fn manage(
             } else {
                 id.to_owned()
             };
-            let token = format!("sk-{}", hex::encode(rand::random::<[u8; 32]>()));
-            if create {
+            let token = if create {
                 let Some(name) = data["name"]
                     .as_str()
                     .filter(|n| !n.trim().is_empty() && n.len() <= 200)
                 else {
                     return Ok(bad("Name required"));
                 };
+                let issued=secret::Issued::new(&machine,&secrets)?;
                 tx.execute(
-                    "INSERT INTO api_keys(id,name,key,machine_id,created_at) VALUES(?,?,?,?,?)",
-                    params![id, name, token, machine, chrono::Utc::now().to_rfc3339()],
+                    "INSERT INTO api_keys(id,name,key,machine_id,created_at,key_hash,key_prefix) VALUES(?,?,?,?,?,?,?)",
+                    params![id, name, issued.encrypted, machine, chrono::Utc::now().to_rfc3339(),issued.hash,issued.prefix],
                 )?;
-            }
+                Some(issued.token)
+            }else{None};
             if method == Method::DELETE {
                 if tx.execute("DELETE FROM api_keys WHERE id=?", [&id])? == 0 {
                     return Ok(admin::missing());
@@ -387,9 +404,9 @@ pub async fn manage(
                 return Ok(admin::missing());
             };
             tx.commit()?;
-            if create {
+            if let Some(token)=token {
                 view["key"] = token.into();
-                return Ok((StatusCode::CREATED, Json(view)).into_response());
+                return Ok((StatusCode::CREATED,[(axum::http::header::CACHE_CONTROL,"no-store")],Json(view)).into_response());
             }
             Ok(Json(view).into_response())
         })

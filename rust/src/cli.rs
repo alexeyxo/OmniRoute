@@ -551,6 +551,9 @@ async fn handle(
         {
             return bad("Managed keys require the local OmniRoute URL");
         }
+        let Ok(key) = app.shared.as_ref().unwrap().decode(key) else {
+            return bad("Client key unavailable");
+        };
         data["apiKey"] = key.into();
     }
     let state = app.clone();

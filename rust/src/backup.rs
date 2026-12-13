@@ -207,6 +207,7 @@ async fn backups(
 ) -> Response {
     let server = app.server.as_ref().unwrap();
     let dir = server.data.join("backups");
+    let secrets = app.shared.clone().unwrap();
     let machine = server.machine.clone();
     app.store
         .run(move |db| {
@@ -214,7 +215,7 @@ async fn backups(
             if uri.path().ends_with("export-json") {
                 return Ok((
                     [("content-disposition", "attachment; filename=omniroute.json")],
-                    Json(portable(db)?),
+                    Json(portable(db, &secrets)?),
                 )
                     .into_response());
             }
@@ -235,7 +236,7 @@ async fn backups(
                             ("content-type", "application/zip"),
                             ("content-disposition", "attachment; filename=omniroute.zip"),
                         ],
-                        zip_archive(data?, portable(db)?)?,
+                        zip_archive(data?, portable(db, &secrets)?)?,
                     )
                         .into_response());
                 }
@@ -310,17 +311,40 @@ async fn backups(
         .unwrap_or_else(internal)
 }
 
-fn portable(db: &Connection) -> Result<Value> {
+// Validate before accepting indexed credentials from a backup. Legacy plaintext
+// rows get the same encryption and lookup fields as newly issued keys.
+fn normalize_key(row: &mut Value, secrets: &Secrets) -> Result<()> {
+    let stored = row["key"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("Missing API key"))?;
+    let raw = secrets.decode(stored.to_owned())?;
+    ensure!(
+        !raw.is_empty() && !raw.starts_with("enc:"),
+        "Invalid API key"
+    );
+    let hash = keys::secret::fingerprint(&raw);
+    ensure!(
+        row["keyHash"].is_null() || row["keyHash"] == hash,
+        "Invalid API key fingerprint"
+    );
+    if !stored.starts_with("enc:v1:") {
+        row["key"] = secrets.encode(&raw)?.into();
+    }
+    row["keyHash"] = hash.into();
+    row["keyPrefix"] = raw.chars().take(12).collect::<String>().into();
+    Ok(())
+}
+fn portable(db: &Connection, secrets: &Secrets) -> Result<Value> {
     let mut settings = dashboard::values(db, "settings")?;
     settings.retain(|key, value| portable_setting(key, value));
     let mut accounts = native::rows(db, "SELECT * FROM provider_connections", [])?;
-    let secrets = native::rows(
+    let account_secrets = native::rows(
         db,
         "SELECT id,api_key AS credential,access_token AS oauth_access,refresh_token AS oauth_refresh FROM provider_connections",
         [],
     )?;
     for account in &mut accounts {
-        if let Some(row) = secrets.iter().find(|s| s["id"] == account["id"]) {
+        if let Some(row) = account_secrets.iter().find(|s| s["id"] == account["id"]) {
             for (source, field) in [
                 ("credential", "apiKey"),
                 ("oauthAccess", "accessToken"),
@@ -332,7 +356,10 @@ fn portable(db: &Connection) -> Result<Value> {
             }
         }
     }
-    let keys = native::rows(db, "SELECT * FROM api_keys", [])?;
+    let mut keys = native::rows(db, "SELECT * FROM api_keys", [])?;
+    for key in &mut keys {
+        normalize_key(key, secrets)?;
+    }
     Ok(
         json!({"settings":settings,"providerConnections":accounts,"providerNodes":native::rows(db,"SELECT * FROM provider_nodes",[])?,"combos":dashboard::combo_rows(db)?,"apiKeys":keys,"_meta":{"exportedAt":chrono::Utc::now(),"version":"omniroute-rust-v1","credentials":"encrypted"}}),
     )
@@ -467,7 +494,13 @@ fn import_json(db: &Connection, data: &Value, secrets: &Secrets) -> Result<Value
                         "Invalid base URL"
                     );
                 }
-                count += insert_json(&tx, table, row, secrets)?;
+                if table == "api_keys" {
+                    let mut key = row.clone();
+                    normalize_key(&mut key, secrets)?;
+                    count += insert_json(&tx, table, &key, secrets)?;
+                } else {
+                    count += insert_json(&tx, table, row, secrets)?;
+                }
             }
         }
         output[field] = count.into();
@@ -598,6 +631,18 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
     dashboard::values(&tx, "settings")?;
     dashboard::combo_rows(&tx)?;
     log_export::check_import(&tx, secrets)?;
+    for mut key in native::rows(&tx, "SELECT id,key,key_hash,key_prefix FROM api_keys", [])? {
+        normalize_key(&mut key, secrets)?;
+        tx.execute(
+            "UPDATE api_keys SET key=?,key_hash=?,key_prefix=? WHERE id=?",
+            rusqlite::params![
+                key["key"].as_str(),
+                key["keyHash"].as_str(),
+                key["keyPrefix"].as_str(),
+                key["id"].as_str()
+            ],
+        )?;
+    }
     tx.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;
     job_registry::register(&tx)?;
     for row in native::rows(

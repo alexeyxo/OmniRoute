@@ -17,6 +17,7 @@ const env = {
   HOME: home,
   OMNIROUTE_CHAT_VIRTUAL_LANES: "0",
   EXPOSE_CC_DISCOVERY_ALIASES: "true",
+  API_KEY_SECRET: randomBytes(32).toString("hex"),
   JWT_SECRET: randomBytes(32).toString("hex"),
   STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
@@ -53,6 +54,8 @@ try {
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
     await checkKeyGroups({ base, api, cookie, dbs });
+    const { checkRotation } = await import("./key-rotation.mjs");
+    await checkRotation({ base, api, cookie, dbs });
   } finally {
     dbs[0].close();
     const { flushPayloadTraffic } = await import("../../src/lib/db/proxyTraffic.ts");

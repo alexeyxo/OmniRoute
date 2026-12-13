@@ -27,7 +27,7 @@ pub(super) fn full(db: &Connection, sqlite: &[u8]) -> Result<Response> {
     )?;
     let keys = native::rows(
         db,
-        "SELECT id,name,substr(key,1,8) prefix,machine_id,created_at FROM api_keys",
+        "SELECT id,name,substr(coalesce(key_prefix,key),1,8) prefix,machine_id,created_at FROM api_keys",
         [],
     )?;
     let manifest = json!({"exportedAt":now,"version":env!("CARGO_PKG_VERSION"),"format":"omniroute-full-backup-v1",

@@ -78,6 +78,7 @@ pub(crate) async fn run(app: App, data: Value) -> Response {
     let session = data["sessionId"].as_str().map(str::to_owned);
     let id = Uuid::new_v4().to_string();
     let start = std::time::Instant::now();
+    let secrets = app.shared.clone().unwrap();
     let begin = {
         let (owner, name, session, id, input) = (
             owner.to_string(),
@@ -100,7 +101,7 @@ pub(crate) async fn run(app: App, data: Value) -> Response {
             if !matches!(handler.as_str(), "web_search" | "file_read" | "file_write") {
                 return Ok(Err(StatusCode::NOT_IMPLEMENTED));
             }
-            let policy = match keys::authorize(db, token, session.clone(), true)? {
+            let policy = match keys::authorize(db, secrets.decode(token)?, session.clone(), true)? {
                 Ok(p) => p,
                 Err(status) => return Ok(Err(status)),
             };
