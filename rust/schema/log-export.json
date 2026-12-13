@@ -1,0 +1,498 @@
+{
+  "types": [
+    {
+      "id": "bigquery",
+      "label": "Google BigQuery",
+      "description": "Stream call logs into a BigQuery table with a service account. Batches are inserted hourly.",
+      "docsUrl": "https://cloud.google.com/bigquery/docs/streaming-data-into-bigquery",
+      "fields": [
+        {
+          "key": "projectId",
+          "labelFallback": "GCP project id",
+          "type": "text",
+          "required": true,
+          "placeholder": "my-gcp-project"
+        },
+        {
+          "key": "datasetId",
+          "labelFallback": "Dataset id",
+          "type": "text",
+          "required": true,
+          "placeholder": "omniroute"
+        },
+        {
+          "key": "tableId",
+          "labelFallback": "Table id",
+          "type": "text",
+          "required": true,
+          "placeholder": "call_logs"
+        },
+        {
+          "key": "location",
+          "labelFallback": "Dataset location",
+          "type": "text",
+          "required": true,
+          "defaultValue": "EU",
+          "helpFallback": "Only used when the dataset has to be created."
+        },
+        {
+          "key": "serviceAccountJson",
+          "labelFallback": "Service account key (JSON)",
+          "type": "textarea",
+          "required": true,
+          "secret": true,
+          "helpFallback": "Needs BigQuery Data Editor on the dataset. Stored encrypted, never returned."
+        },
+        {
+          "key": "autoCreate",
+          "labelFallback": "Create dataset/table and add usage evidence columns",
+          "helpFallback": "Adds only nullable usage_evidence and usage_estimated columns to existing tables, with an etag precondition. Other fields and settings are preserved.",
+          "type": "boolean"
+        },
+        {
+          "key": "partitionExpirationDays",
+          "labelFallback": "Partition retention (days)",
+          "type": "number",
+          "helpFallback": "0 keeps every partition. Applied when the table is created; clustering is always api_key_name, provider, model, status."
+        }
+      ]
+    },
+    {
+      "id": "otlp-http",
+      "label": "OTLP/HTTP traces",
+      "description": "Call logs to an OpenTelemetry backend, optionally mapped to Langfuse.",
+      "docsUrl": null,
+      "fields": [
+        {
+          "key": "endpoint",
+          "labelFallback": "Traces endpoint URL",
+          "type": "text",
+          "required": true,
+          "placeholder": "https://host/api/public/otel/v1/traces"
+        },
+        {
+          "key": "headers",
+          "labelFallback": "HTTP headers",
+          "type": "textarea",
+          "secret": true,
+          "helpFallback": "Name: value lines or JSON. Encrypted at rest; never returned."
+        },
+        {
+          "key": "serviceName",
+          "labelFallback": "Service name",
+          "type": "text",
+          "defaultValue": "omniroute"
+        },
+        {
+          "key": "requestHeaderAllowlist",
+          "labelFallback": "Captured client request headers",
+          "type": "textarea",
+          "defaultValue": "",
+          "helpFallback": "Opt-in; requires Export prompts and responses. Exact names or trailing prefix *, one per line or comma-separated. Credential headers are always excluded. Not collector HTTP headers."
+        },
+        {
+          "key": "langfuseMapping",
+          "labelFallback": "Langfuse attribute mapping",
+          "type": "boolean",
+          "defaultValue": false
+        },
+        {
+          "key": "identity",
+          "labelFallback": "User identity",
+          "type": "select",
+          "defaultValue": "pseudonymous",
+          "options": [
+            {
+              "value": "pseudonymous",
+              "labelFallback": "Pseudonymous (HMAC)"
+            },
+            {
+              "value": "keyName",
+              "labelFallback": "API key name"
+            },
+            {
+              "value": "none",
+              "labelFallback": "None"
+            }
+          ]
+        },
+        {
+          "key": "paths",
+          "labelFallback": "Allowed request paths",
+          "type": "textarea",
+          "defaultValue": "/v1/chat/completions\n/v1/responses\n/v1/messages",
+          "helpFallback": "Exact paths, one per line or comma-separated. Other rows are skipped."
+        },
+        {
+          "key": "timeoutMs",
+          "labelFallback": "Request timeout (ms)",
+          "type": "number",
+          "defaultValue": 30000
+        },
+        {
+          "key": "environment",
+          "labelFallback": "Langfuse environment (optional)",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "create": [
+    [
+      "name",
+      {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      true
+    ],
+    [
+      "type",
+      {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      true
+    ],
+    [
+      "enabled",
+      {
+        "default": false,
+        "type": "boolean"
+      },
+      false
+    ],
+    [
+      "config",
+      {
+        "default": {},
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      },
+      false
+    ],
+    [
+      "batchSize",
+      {
+        "default": 500,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      false
+    ],
+    [
+      "startFromCurrentPosition",
+      {
+        "default": false,
+        "type": "boolean"
+      },
+      false
+    ],
+    [
+      "includeBodies",
+      {
+        "default": false,
+        "type": "boolean"
+      },
+      false
+    ],
+    [
+      "maxBodyBytes",
+      {
+        "default": 262144,
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 5000000
+      },
+      false
+    ],
+    [
+      "maxRowsPerRun",
+      {
+        "default": 10000,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000
+      },
+      false
+    ]
+  ],
+  "update": [
+    [
+      "name",
+      {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      false
+    ],
+    [
+      "enabled",
+      {
+        "type": "boolean"
+      },
+      false
+    ],
+    [
+      "config",
+      {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      },
+      false
+    ],
+    [
+      "batchSize",
+      {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      false
+    ],
+    [
+      "includeBodies",
+      {
+        "type": "boolean"
+      },
+      false
+    ],
+    [
+      "maxBodyBytes",
+      {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 5000000
+      },
+      false
+    ],
+    [
+      "maxRowsPerRun",
+      {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000
+      },
+      false
+    ]
+  ],
+  "configs": {
+    "bigquery": {
+      "fields": [
+        [
+          "projectId",
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          true
+        ],
+        [
+          "datasetId",
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          true
+        ],
+        [
+          "tableId",
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          true
+        ],
+        [
+          "location",
+          {
+            "default": "EU",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          false
+        ],
+        [
+          "serviceAccountJson",
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          true
+        ],
+        [
+          "autoCreate",
+          {
+            "default": true,
+            "type": "boolean"
+          },
+          false
+        ],
+        [
+          "partitionExpirationDays",
+          {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
+          },
+          false
+        ]
+      ],
+      "secrets": [
+        "serviceAccountJson"
+      ]
+    },
+    "otlp-http": {
+      "fields": [
+        [
+          "endpoint",
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          true
+        ],
+        [
+          "headers",
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 65536
+              },
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          false
+        ],
+        [
+          "requestHeaderAllowlist",
+          {
+            "anyOf": [
+              {
+                "maxItems": 64,
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "string",
+                "maxLength": 16448
+              }
+            ]
+          },
+          false
+        ],
+        [
+          "serviceName",
+          {
+            "default": "omniroute",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          false
+        ],
+        [
+          "langfuseMapping",
+          {
+            "default": false,
+            "type": "boolean"
+          },
+          false
+        ],
+        [
+          "identity",
+          {
+            "default": "pseudonymous",
+            "type": "string",
+            "enum": [
+              "pseudonymous",
+              "keyName",
+              "none"
+            ]
+          },
+          false
+        ],
+        [
+          "identitySalt",
+          {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          false
+        ],
+        [
+          "paths",
+          {
+            "anyOf": [
+              {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              {
+                "type": "string",
+                "maxLength": 25600
+              }
+            ]
+          },
+          false
+        ],
+        [
+          "timeoutMs",
+          {
+            "default": 30000,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 300000
+          },
+          false
+        ],
+        [
+          "environment",
+          {
+            "type": "string",
+            "maxLength": 256
+          },
+          false
+        ]
+      ],
+      "secrets": [
+        "headers",
+        "identitySalt"
+      ]
+    }
+  }
+}

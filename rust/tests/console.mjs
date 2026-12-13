@@ -18,6 +18,7 @@ const env = {
   OMNIROUTE_CHAT_VIRTUAL_LANES: "0",
   EXPOSE_CC_DISCOVERY_ALIASES: "true",
   JWT_SECRET: randomBytes(32).toString("hex"),
+  STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
   API_PORT: "0",
   OMNIROUTE_BATCH_POLL_MS: "60000",
@@ -105,6 +106,8 @@ try {
     const { checkQuota, checkResetHistory } = await import("./quota.mjs");
     await checkQuota({ base, api, cookie, dbs });
     await checkResetHistory({ base, api, cookie, dbs });
+    const { checkLogExport } = await import("./log-export.mjs");
+    await checkLogExport({ base, api, cookie, dbs });
     const { checkReasoning } = await import("./reasoning.mjs");
     await checkReasoning({ base, api, cookie, dbs });
     const { checkGamification } = await import("./gamification.mjs");

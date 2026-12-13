@@ -515,6 +515,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "badge_definitions",
         "user_badges",
         "audit_log",
+        "log_export_destinations",
         "xp_audit_log",
         "xp_action_counts",
         "token_ledger",
@@ -588,6 +589,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
     }
     dashboard::values(&tx, "settings")?;
     dashboard::combo_rows(&tx)?;
+    log_export::check_import(&tx, secrets)?;
     for row in native::rows(
         &tx,
         "SELECT api_key credential,access_token oauth,refresh_token refresh FROM provider_connections",

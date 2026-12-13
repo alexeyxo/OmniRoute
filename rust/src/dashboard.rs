@@ -29,6 +29,9 @@ pub static DEPRECATIONS: std::sync::LazyLock<BTreeMap<String, String>> =
     });
 pub struct Secrets(Option<[u8; 32]>);
 impl Secrets {
+    pub(crate) fn enabled(&self) -> bool {
+        self.0.is_some()
+    }
     pub fn new(password: Option<String>) -> Result<Self> {
         let Some(password) = password.filter(|p| !p.is_empty()) else {
             return Ok(Self(None));

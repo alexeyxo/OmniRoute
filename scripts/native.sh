@@ -37,6 +37,7 @@ case "${1:-dev}" in
     node --import tsx/esm rust/tests/quota-schema.mjs --check
     node --import tsx/esm rust/reasoning.mjs --check
     node --import tsx/esm rust/badges.mjs --check
+    node --import tsx/esm rust/log-export.mjs --check
     node --import tsx/esm rust/catalog.mjs --check
     cargo build --locked --example routes
     node rust/compression.mjs --check

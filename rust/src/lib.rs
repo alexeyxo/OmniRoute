@@ -39,6 +39,7 @@ mod ip_filter;
 mod jobs;
 mod keys;
 mod kiro;
+mod log_export;
 mod maintenance;
 mod mcp;
 mod native;
