@@ -23,7 +23,7 @@ fn version(s: &str) -> bool {
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || b".-".contains(&c))
 }
-async fn download(url: String, limit: usize) -> Result<Vec<u8>> {
+pub(crate) async fn download(url: String, limit: usize) -> Result<Vec<u8>> {
     let client = reqwest::Client::builder()
         .user_agent("OmniRoute")
         .timeout(Duration::from_secs(60))
@@ -58,7 +58,7 @@ async fn download(url: String, limit: usize) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
-fn unpack(bytes: Vec<u8>, digest: &str) -> Result<Vec<u8>> {
+pub(crate) fn unpack(bytes: Vec<u8>, digest: &str, names: &[&str]) -> Result<Vec<u8>> {
     ensure!(
         hex::encode(Sha256::digest(&bytes)) == digest,
         "Release checksum mismatch"
@@ -68,10 +68,11 @@ fn unpack(bytes: Vec<u8>, digest: &str) -> Result<Vec<u8>> {
     for entry in archive.entries()? {
         let mut entry = entry?;
         if entry.header().entry_type().is_file()
-            && matches!(
-                entry.path()?.file_name().and_then(|x| x.to_str()),
-                Some("cli-proxy-api" | "CLIProxyAPI")
-            )
+            && entry
+                .path()?
+                .file_name()
+                .and_then(|x| x.to_str())
+                .is_some_and(|n| names.contains(&n))
         {
             ensure!(
                 entry.size() > 0 && entry.size() <= 150 * 1024 * 1024,
@@ -85,7 +86,7 @@ fn unpack(bytes: Vec<u8>, digest: &str) -> Result<Vec<u8>> {
     }
     anyhow::bail!("Missing binary")
 }
-async fn install(dir: PathBuf, ver: &str) -> Result<PathBuf> {
+pub(crate) async fn install(dir: PathBuf, ver: &str) -> Result<PathBuf> {
     let arch = match env::consts::ARCH {
         "aarch64" => "arm64",
         "x86_64" => "amd64",
@@ -107,7 +108,10 @@ async fn install(dir: PathBuf, ver: &str) -> Result<PathBuf> {
         })
         .ok_or_else(|| anyhow::anyhow!("Missing checksum"))?;
     let bytes = download(format!("{root}/{name}"), 96 * 1024 * 1024).await?;
-    let binary = tokio::task::spawn_blocking(move || unpack(bytes, &digest)).await??;
+    let binary = tokio::task::spawn_blocking(move || {
+        unpack(bytes, &digest, &["cli-proxy-api", "CLIProxyAPI"])
+    })
+    .await??;
     tokio::fs::create_dir_all(&dir).await?;
     let path = dir.join("cli-proxy-api");
     let temp = dir.join(uuid::Uuid::new_v4().to_string());
@@ -299,5 +303,5 @@ async fn manage(app: &App, action: &str, data: &Value) -> Result<Response> {
 fn validate_release() {
     assert!(!version("../../bad"));
     assert!(version("v1.2.3"));
-    assert!(unpack(vec![1, 2], "bad").is_err());
+    assert!(unpack(vec![1, 2], "bad", &["cli-proxy-api"]).is_err());
 }

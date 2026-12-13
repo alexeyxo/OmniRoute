@@ -1,6 +1,7 @@
 mod audio;
 mod cloud_agents;
 mod controls;
+mod panel;
 mod preflight;
 pub(crate) mod services;
 pub(crate) use controls::{settings::count_discovery, suites};
@@ -29,6 +30,7 @@ pub fn routes() -> Router<App> {
         .merge(controls::routes())
         .merge(services::routes())
         .merge(preflight::routes())
+        .merge(panel::routes())
         .merge(vscode::routes())
         .merge(audio::routes())
         .merge(controls::missing_routes())
@@ -107,7 +109,7 @@ pub fn routes() -> Router<App> {
             "/api/settings/feature-flags",
             get(flags::handle).put(flags::handle).delete(flags::handle),
         )
-        .route("/api/settings", get(settings).patch(settings))
+        .route("/api/settings", get(settings).patch(settings).put(settings))
         .route(
             "/api/settings/ip-filter",
             get(ip_filter::read).put(ip_filter::update),
@@ -172,7 +174,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     if !matches!(hostname, "localhost" | "127.0.0.1") && !host.starts_with("[::1]") {
         return error(StatusCode::FORBIDDEN, "Untrusted host");
     }
-    let api = path != "/api/v1/issues/report"
+    let api = path != "/metrics"
+        && path != "/api/v1/issues/report"
         && !path.starts_with("/api/v1/management/")
         && !registered::management(&path)
         && (!path.starts_with("/api/")
@@ -248,6 +251,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             }
         }
         return res;
+    }
+    if template.starts_with("/dashboard/providers/services/{name}/embed") {
+        return next.run(req).await;
     }
     if template.ends_with("/{*unmapped}") && method == Method::OPTIONS {
         return next.run(req).await;
@@ -412,19 +418,26 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     } else {
         false
     };
-    let public = matches!(
-        path.as_str(),
-        "/api/health" | "/api/auth/login" | "/api/auth/status" | "/api/auth/logout" | "/api/init"
-    ) || (method == Method::GET
-        && matches!(
+    let public = path == "/metrics"
+        || matches!(
             path.as_str(),
-            "/api/auth/sso/config"
-                | "/api/auth/oidc/login"
-                | "/api/auth/oidc/callback"
-                | "/api/settings/require-login"
-                | "/api/monitoring/health"
-                | "/api/free-tier/summary"
-        ));
+            "/api/health"
+                | "/api/docs"
+                | "/api/auth/login"
+                | "/api/auth/status"
+                | "/api/auth/logout"
+                | "/api/init"
+        )
+        || (method == Method::GET
+            && matches!(
+                path.as_str(),
+                "/api/auth/sso/config"
+                    | "/api/auth/oidc/login"
+                    | "/api/auth/oidc/callback"
+                    | "/api/settings/require-login"
+                    | "/api/monitoring/health"
+                    | "/api/free-tier/summary"
+            ));
     // API-key MCP requests are stateless and restricted to the intersection
     // of server and key compression scopes. Dashboard sessions stay separate.
     let restart = path == "/api/mcp/restart";
@@ -593,8 +606,10 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         req.extensions_mut().insert(jobs::Owner(owner));
     }
     let service_logs = path.starts_with("/api/services/") && path.ends_with("/logs");
-    let specific_cache =
-        path == "/api/health" || (path.starts_with("/api/v1/vscode/") && method == Method::GET);
+    let specific_cache = matches!(
+        path.as_str(),
+        "/api/system/metrics" | "/api/health" | "/api/cli-tools/logs" | "/api/docs"
+    ) || (path.starts_with("/api/v1/vscode/") && method == Method::GET);
     let admin_concurrency = path == "/api/admin/concurrency";
     let analytics_cache = path == "/api/provider-stats";
     let compression_stats = path == "/api/monitoring/compression";

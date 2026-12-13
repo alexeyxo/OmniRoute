@@ -35,6 +35,7 @@ case "${1:-dev}" in
     node --import tsx/esm rust/mcp-catalog.mjs --check
     node --import tsx/esm rust/editor-catalog.mjs --check
     node --import tsx/esm rust/dashboard-schemas.mjs --check
+    node --import tsx/esm rust/panel-catalog.mjs --check
     node --import tsx/esm rust/tests/quota-schema.mjs --check
     node --import tsx/esm rust/key-templates.mjs --check
     node --import tsx/esm rust/combo-contract.mjs --check

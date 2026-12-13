@@ -91,7 +91,10 @@ pub(super) fn detail(db: &Connection, id: &str) -> Result<Response> {
         )
             .into_response());
     };
-    let mut item = view(&row);
+    Ok(Json(load_detail(db, &row, id)?).into_response())
+}
+pub(crate) fn load_detail(db: &Connection, row: &Value, id: &str) -> Result<Value> {
+    let mut item = view(row);
     item["connectionId"] = row["connectionId"].clone();
     item["artifactRelPath"] = row["artifactRelpath"].clone();
     item["requestBody"] = payload(&row["requestBody"]);
@@ -100,7 +103,7 @@ pub(super) fn detail(db: &Connection, id: &str) -> Result<Response> {
         item["hasPipelineDetails"]=json!(true);
         item["pipelinePayloads"]=json!({"clientRequest":payload(&d["clientRequest"]),"providerRequest":payload(&d["translatedRequest"]),"providerResponse":payload(&d["providerResponse"]),"clientResponse":payload(&d["clientResponse"])});
     }
-    Ok(Json(item).into_response())
+    Ok(item)
 }
 #[test]
 fn filters_and_detail() -> Result<()> {

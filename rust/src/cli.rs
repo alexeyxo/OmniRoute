@@ -1,4 +1,5 @@
 mod editors;
+mod managed;
 mod profiles;
 mod reset;
 // Fixed file mapping. Neither a route parameter nor snapshot content supplies a path.
@@ -33,7 +34,10 @@ pub fn routes() -> Router<App> {
                 .patch(profiles::patch)
                 .delete(handle),
         )
-        .route("/api/cli-tools/guide-settings/{toolId}", post(handle))
+        .route(
+            "/api/cli-tools/guide-settings/{toolId}",
+            get(handle).post(handle),
+        )
         .route("/api/cli-tools/openclaw/auto-order", get(order));
     for path in [
         "/api/cli-tools/claude-settings",
@@ -45,7 +49,11 @@ pub fn routes() -> Router<App> {
     ] {
         router = router.route(path, get(handle).post(handle).delete(handle));
     }
-    for tool in editors::TOOLS {
+    router = router.route("/api/cli-tools/whycodes-settings", get(handle).post(handle));
+    for tool in editors::TOOLS
+        .iter()
+        .chain(["letta", "qwen", "pi", "grok-build"].iter())
+    {
         router = router.route(
             &format!("/api/cli-tools/{tool}-settings"),
             get(handle).post(handle).delete(handle),
@@ -142,6 +150,15 @@ fn names(tool: &str) -> &'static [&'static str] {
         "deepseek-tui" => &[".config/deepseek-tui/config.toml"],
         "forge" => &[".forge/config.toml"],
         "jcode" => &[".jcode/config.toml"],
+        "pi" => &[".pi/agent/models.json"],
+        "whycodes" => &[".whycodes/config.toml"],
+        "qwen" => &[".qwen/settings.json", ".qwen/.env"],
+        "grok-build" => &[".grok/config.toml"],
+        "letta" => &[
+            ".letta/settings.json",
+            ".letta/lc-local-backend/providers/auth.json",
+            ".letta/lc-local-backend/providers/auth.json.omniroute-backup",
+        ],
         "smelt" => &[".smelt/config.json"],
         "crush" => &[".config/crush/crush.json"],
         "claude" => &[".claude/settings.json"],
@@ -523,6 +540,13 @@ async fn handle(
             .or_else(|| data["toolId"].as_str())
             .unwrap_or_default()
     } else if path.contains("/guide-settings/") {
+        if method == Method::GET || method == Method::HEAD {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error":"GET not supported for this tool"})),
+            )
+                .into_response();
+        }
         if !matches!(last, "opencode" | "continue") {
             return bad("Invalid guide tool");
         }
@@ -531,7 +555,23 @@ async fn handle(
         last.trim_end_matches("-settings")
     }
     .to_owned();
-    let editor = !backups && editors::TOOLS.contains(&tool.as_str());
+    let managed = !backups
+        && matches!(
+            tool.as_str(),
+            "letta" | "qwen" | "pi" | "grok-build" | "whycodes"
+        );
+    let editor = managed || (!backups && editors::TOOLS.contains(&tool.as_str()));
+    let preview = tool == "whycodes" && (data["dryRun"] == true || data["preview"] == true);
+    let overwrite = data["overwrite"] == true;
+    let optional_model = managed
+        && data.is_object()
+        && method == Method::POST
+        && matches!(tool.as_str(), "letta" | "whycodes")
+        && data.get("model").is_none();
+    if optional_model {
+        // The generic validator expects a model even for auth-only tools.
+        data["model"] = "default".into();
+    }
     if editor && method == Method::POST {
         if serde_json::from_slice::<Value>(&bytes).is_err() {
             return (
@@ -542,6 +582,9 @@ async fn handle(
         }
         if let Err(details) = editors::validate(&tool, &mut data) {
             return validation::invalid(details);
+        }
+        if optional_model {
+            data.as_object_mut().unwrap().remove("model");
         }
     } else if !data.is_object() {
         return bad("Expected configuration object");
@@ -588,7 +631,18 @@ async fn handle(
         };
         data["apiKey"] = key.into();
     }
-    let stamp = (editor && method != Method::GET).then(|| (tool.clone(), method == Method::POST));
+    if tool == "whycodes"
+        && method == Method::POST
+        && data["apiKey"].as_str().is_none_or(|s| s.trim().is_empty())
+    {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":"API key is required"})),
+        )
+            .into_response();
+    }
+    let stamp = (editor && !preview && method != Method::GET)
+        .then(|| (tool.clone(), method == Method::POST));
     let state = app.clone();
     let run = move || -> Result<Value> {
         let server = state.server.as_ref().unwrap();
@@ -636,6 +690,11 @@ async fn handle(
         }
         if editor {
             let files = paths(&cli_root()?, &tool)?;
+            if managed {
+                data["dryRun"] = json!(preview);
+                data["overwrite"] = json!(overwrite);
+                return managed::configure(&tool, &files, &method, &data, &backups_dir, secret);
+            }
             return editors::configure(&tool, &files, &method, &data, &backups_dir, secret);
         }
         if method == Method::GET && env::var_os("HOME").is_none_or(|v| v.is_empty()) {
@@ -744,7 +803,7 @@ async fn handle(
     }
 }
 
-fn cli_root() -> Result<PathBuf> {
+pub(crate) fn cli_root() -> Result<PathBuf> {
     let home = PathBuf::from(
         env::var_os("HOME")
             .filter(|v| !v.is_empty())

@@ -194,6 +194,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     ensure_call_columns(&tx)?;
     crate::keys::templates::columns(&tx)?;
     for (table, fields) in [
+        ("sync_tokens", &["expires_at TEXT", "issued_by TEXT"][..]),
         (
             "compression_analytics",
             &[
@@ -260,6 +261,10 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             "api_keys",
             &[
                 "key_hash TEXT",
+                "usage_limit_enabled INTEGER NOT NULL DEFAULT 0",
+                "daily_usage_limit_usd REAL",
+                "weekly_usage_limit_usd REAL",
+                "five_hour_usage_limit_usd REAL",
                 "key_prefix TEXT",
                 "source TEXT DEFAULT 'manual'",
                 "allowed_quotas TEXT NOT NULL DEFAULT '[]'",

@@ -87,3 +87,13 @@ test("getProviderQuota: ignores non-positive deltas", () => {
   recordProviderQuotaUsage(CONN, MODEL, 0, { tokenLimit: 1_000 });
   assert.equal(getProviderQuota(CONN, MODEL), null);
 });
+
+test("clearProviderQuota preserves other models until the connection is removed", () => {
+  recordProviderQuotaUsage(CONN, MODEL, 100, { tokenLimit: 500 });
+  recordProviderQuotaUsage(CONN, "second", 250, { tokenLimit: 500 });
+  clearProviderQuota(CONN, MODEL);
+  assert.equal(getProviderQuota(CONN, MODEL), null);
+  assert.equal(getProviderQuota(CONN, "second")?.tokensUsed, 250);
+  clearProviderQuota(CONN);
+  assert.equal(getProviderQuota(CONN, "second"), null);
+});

@@ -13,8 +13,8 @@ pub(super) struct Spec {
     pub title: &'static str,
     pub port: u16,
     port_env: &'static str,
-    entry: &'static str,
-    package: &'static str,
+    pub entry: &'static str,
+    pub package: &'static str,
     pub health: &'static str,
     pub prefix: &'static str,
 }
@@ -139,7 +139,7 @@ pub(super) static SERVICES: [Spec; 8] = [
         ""
     ),
 ];
-fn local_dir(root: &Path, rel: &str) -> Result<PathBuf> {
+pub(super) fn local_dir(root: &Path, rel: &str) -> Result<PathBuf> {
     let mut dir = root.to_owned();
     for part in rel.split('/') {
         dir.push(part);

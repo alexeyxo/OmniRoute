@@ -188,13 +188,19 @@ export function recordProviderQuotaUsage(
   }
 }
 
-/** Delete all quota state for a connection (used on connection removal). */
-export function clearProviderQuota(connectionId: string): void {
+/** Clear one model, or all models when removing the connection. */
+export function clearProviderQuota(connectionId: string, model?: string): void {
   if (!connectionId) return;
   try {
-    getDbInstance()
-      .prepare("DELETE FROM provider_quota_state WHERE connection_id = ?")
-      .run(connectionId);
+    const db = getDbInstance();
+    if (model !== undefined) {
+      db.prepare("DELETE FROM provider_quota_state WHERE connection_id = ? AND model = ?").run(
+        connectionId,
+        model
+      );
+    } else {
+      db.prepare("DELETE FROM provider_quota_state WHERE connection_id = ?").run(connectionId);
+    }
   } catch {
     // best-effort
   }

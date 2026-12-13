@@ -1,7 +1,10 @@
 //! Process supervision for the embedded service panel. Only children launched
 //! by this server have a handle we may signal. Never trust a saved PID.
+mod install;
 mod launch;
+mod local;
 mod logs;
+mod panel;
 use super::*;
 use axum::http::{HeaderMap, Uri};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -10,6 +13,7 @@ use tokio::{process::Child, sync::Mutex};
 #[derive(Default)]
 pub(crate) struct Registry {
     slots: [Mutex<Slot>; 8],
+    local: [Mutex<Slot>; 3],
 }
 #[derive(Default)]
 struct Slot {
@@ -21,8 +25,21 @@ struct Slot {
     logs: Arc<logs::Logs>,
 }
 pub(super) fn routes() -> Router<App> {
-    let mut r = Router::new().route("/api/services/{name}/logs", get(logs::stream));
+    let mut r = panel::routes()
+        .merge(local::routes())
+        .route("/api/services/{name}/logs", get(logs::stream));
     for (i, spec) in SERVICES.iter().enumerate() {
+        for update in [true, false] {
+            let op = if update { "update" } else { "install" };
+            r = r.route(
+                &format!("/api/services/{}/{op}", spec.id),
+                post(
+                    move |State(app): State<App>, h: HeaderMap, b: axum::body::Bytes| {
+                        install::handle(app, i, update, h, b)
+                    },
+                ),
+            );
+        }
         for action in ["start", "stop", "restart", "status", "rotate-key"] {
             if action == "rotate-key" && i != 0 {
                 continue;

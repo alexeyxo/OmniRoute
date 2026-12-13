@@ -7,7 +7,14 @@ use std::{fs, path::Path};
 use uuid::Uuid;
 pub fn routes() -> Router<App> {
     Router::new()
-        .route("/api/db-backups", get(backups).put(backups).post(backups))
+        .route(
+            "/api/db-backups",
+            get(backups)
+                .put(backups)
+                .post(backups)
+                .patch(backups)
+                .delete(backups),
+        )
         .route("/api/db-backups/export", get(backups))
         .route("/api/db-backups/exportAll", get(backups))
         .route(
@@ -200,20 +207,29 @@ fn describe(path: &Path) -> Result<Value> {
         json!({"id":id,"filename":id,"reason":reason(&id).unwrap_or("manual"),"createdAt":created,"size":metadata.len(),"connectionCount":count}),
     )
 }
+mod retention;
 async fn backups(
+    headers: axum::http::HeaderMap,
     State(app): State<App>,
     uri: axum::http::Uri,
     method: Method,
     body: Bytes,
 ) -> Response {
     let server = app.server.as_ref().unwrap();
+    if matches!(method, Method::PATCH | Method::DELETE) && !auth::valid(&app, &headers) {
+        return error(StatusCode::FORBIDDEN, "Dashboard session required");
+    }
     let dir = server.data.join("backups");
     let secrets = app.shared.clone().unwrap();
     let machine = server.machine.clone();
     let history = server.health_history.clone();
     app.store
         .run(move |db| {
+            ensure!(!dir.is_symlink(), "Unsafe backup path");
             fs::create_dir_all(&dir)?;
+            if matches!(method, Method::PATCH | Method::DELETE) {
+                return retention::change(db, &dir, &body, method == Method::DELETE);
+            }
             if uri.path().ends_with("export-json") {
                 return Ok((
                     [("content-disposition", "attachment; filename=omniroute.json")],

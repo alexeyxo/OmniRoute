@@ -74,8 +74,8 @@ pub(crate) fn charge(
     })
 }
 mod budget;
-pub(crate) use budget::token_window;
 pub(crate) use budget::{Denial, blocked, flat_rate, reset_all};
+pub(crate) use budget::{summary, token_window};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/pricing", get(handle).patch(handle).delete(handle))

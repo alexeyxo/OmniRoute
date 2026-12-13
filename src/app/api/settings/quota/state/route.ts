@@ -87,7 +87,7 @@ export async function POST(request: Request) {
 
     // action === "clear_connection"
     const { connectionId, model } = parsed.data;
-    clearProviderQuota(connectionId);
+    clearProviderQuota(connectionId, model);
     return NextResponse.json(
       { success: true, message: `Cleared quota state for connection ${connectionId} (${model}).` },
       { headers: CORS_HEADERS }

@@ -106,7 +106,24 @@ try {
         .replace(/\[(?!\.\.\.)[^\]]+\]/g, "[]");
       if (template === expected)
         allow = (r.headers.get("allow") || "").split(/,\s*/).filter(Boolean);
-      if (allow.length && verbs.includes("OPTIONS")) {
+      if (
+        route === "/dashboard/providers/services/[name]/embed/[[...path]]" &&
+        verbs.includes("OPTIONS")
+      ) {
+        // This is a forwarded verb, with no browser preflight contract. The live
+        // service fixture in rust-wave also verifies delivery to the child.
+        assert.ok(allow.includes("OPTIONS"));
+        const { OPTIONS } =
+          await import("../../src/app/(dashboard)/dashboard/providers/services/[name]/embed/[[...path]]/route.ts");
+        const init = { method: "OPTIONS", headers: { cookie } };
+        const original = await OPTIONS(new Request(url, init), {
+          params: Promise.resolve({ name: "sample", path: ["sample"] }),
+        });
+        const native = await fetch(url, init);
+        assert.equal(original.status, 404);
+        assert.equal(native.status, original.status);
+        assert.deepEqual((await native.json()).error, (await original.json()).error);
+      } else if (allow.length && verbs.includes("OPTIONS")) {
         // An explicit Axum OPTIONS route must also pass the CORS probe.
         allow = allow.filter((v) => v !== "OPTIONS");
         const requested = verbs.includes("POST") ? "POST" : "GET";

@@ -8,7 +8,14 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import "tsx/esm";
 import { readFileSync } from "node:fs";
-const nativeFetch = globalThis.fetch;
+const fetchRequest = globalThis.fetch;
+let trace;
+const nativeFetch = async (url, options) => {
+  const response = await fetchRequest(url, options);
+  if (trace && new URL(url).origin === origin)
+    trace.record(options?.method ?? "GET", new URL(url).pathname, response.status);
+  return response;
+};
 const home = await realpath(await mkdtemp(join(tmpdir(), "omni-continuation-")));
 const password = randomBytes(20).toString("hex");
 const data = join(home, "rust");
@@ -81,7 +88,7 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
     .replace(/\[(?:\.\.\.)?(\w+)\]/g, (_, k) => params[k]);
   const headers = { cookie, ...extra };
   const reference = await mod[method](
-    new Request(origin + "/api/" + path, {
+    new (await import("next/server.js")).NextRequest(origin + "/api/" + path, {
       method,
       headers: { "content-type": "application/json", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
@@ -103,7 +110,20 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
     const raw = await res.text();
     if (!raw || method === "HEAD") return null;
     return JSON.parse(raw, (k, v) => {
-      if (["timestamp", "createdAt", "updatedAt"].includes(k)) {
+      if (
+        [
+          "timestamp",
+          "createdAt",
+          "updatedAt",
+          "since",
+          "checkedAt",
+          "sinceIso",
+          "generatedAt",
+          "fiveHourWindowStartIso",
+          "weeklyWindowStartIso",
+        ].includes(k) &&
+        v !== null
+      ) {
         assert.ok(Number.isFinite(Date.parse(v)));
         return "time";
       }
@@ -116,7 +136,11 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
         return "request";
       }
       if (k.endsWith("Path") && typeof v === "string")
-        return v.replace(join(home, "ts-config"), "<root>").replace(env.CLI_CONFIG_HOME, "<root>");
+        return v
+          .replace(join(home, "ts-config"), "<root>")
+          .replace(env.CLI_CONFIG_HOME, "<root>")
+          .replace(join(home, ".pi/agent"), "<root>/.pi/agent")
+          .replace(join(home, ".whycodes"), "<root>/.whycodes");
       return v;
     });
   };
@@ -219,6 +243,47 @@ try {
     await (
       await import("./rust-continuation-cli.mjs")
     ).default({ call, pair, home, data, origin, bin, db });
+  if (!process.argv[2] || process.argv[2] === "wave") {
+    const freePort = async () => {
+      const srv = (await import("node:net")).createServer();
+      srv.listen(0, "127.0.0.1");
+      await once(srv, "listening");
+      const { port } = srv.address();
+      srv.close();
+      await once(srv, "close");
+      return port;
+    };
+    const ports = new Set();
+    while (ports.size < 3) ports.add(await freePort());
+    const [openPort, darioPort, headPort] = ports;
+    await start({
+      OBSERVABILITY_METRICS_ENDPOINT_ENABLED: "true",
+      OBSERVABILITY_METRICS_ENDPOINT_PASSWORD: "wave-metrics",
+      OPENCODE_SERVER_URL: "http://127.0.0.1:" + openPort,
+      DARIO_PORT: String(darioPort),
+    });
+    await auth();
+    if (process.env.RUST_WAVE_BASE) {
+      const { coverage } = await import("./rust-wave-coverage.mjs");
+      trace = coverage(process.env.RUST_WAVE_BASE);
+    }
+    await (
+      await import("./rust-wave.mjs")
+    ).default({
+      home,
+      bin,
+      data,
+      db,
+      ref: core.getDbInstance(),
+      cookie,
+      origin,
+      call,
+      pair,
+      nativeFetch,
+      headPort,
+    });
+    trace?.report();
+  }
   console.log("Continuation", pairs, "pairs", methods.size, "methods");
 } finally {
   closeDb?.();

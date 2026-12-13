@@ -30,6 +30,7 @@ pub fn router() -> Router<App> {
             "/api/providers/{id}",
             get(records)
                 .put(connections::write)
+                .patch(connections::write)
                 .delete(connections::write),
         )
         .route("/api/provider-nodes", get(records).post(connections::node))

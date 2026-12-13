@@ -89,7 +89,7 @@ pub(super) fn validate(tool: &str, data: &mut Value) -> Result<(), Vec<Value>> {
     *data = normalized;
     Ok(())
 }
-fn executable(tool: &str) -> bool {
+pub(super) fn executable(tool: &str) -> bool {
     env::split_paths(&env::var_os("PATH").unwrap_or_default()).any(|dir| {
         let path = dir.join(format!("{tool}{}", env::consts::EXE_SUFFIX));
         let Ok(m) = path.metadata() else { return false };

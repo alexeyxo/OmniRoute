@@ -1,5 +1,5 @@
 mod cache_health;
-mod calls;
+pub(crate) mod calls;
 mod providers;
 mod receipts;
 pub(crate) use providers::ProviderReports;

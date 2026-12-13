@@ -334,7 +334,7 @@ fn local_start(date: chrono::NaiveDate) -> i64 {
         )
 }
 
-fn summary(db: &Connection, id: &str) -> Result<Value> {
+pub(crate) fn summary(db: &Connection, id: &str) -> Result<Value> {
     let now = Utc::now();
     let date = now.with_timezone(&Local).date_naive();
     let day = local_start(date);
