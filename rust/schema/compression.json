@@ -2897,6 +2897,62 @@
         }
       },
       "additionalProperties": false
+    },
+    "retrieve": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "head",
+            "tail",
+            "lines",
+            "grep",
+            "stats"
+          ]
+        },
+        "n": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "start": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pattern": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "unique": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hash"
+      ],
+      "order": [
+        "hash",
+        "mode",
+        "n",
+        "start",
+        "end",
+        "pattern",
+        "unique"
+      ]
     }
   },
   "engines": {

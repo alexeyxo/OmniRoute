@@ -13,10 +13,15 @@ static CATALOG: LazyLock<Value> = LazyLock::new(|| {
 });
 mod analytics;
 pub(crate) mod memo;
+pub(crate) mod retrieve;
 mod rtk;
 pub(crate) use rtk::apply as apply_rtk;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()
+        .route(
+            "/api/compression/retrieve",
+            axum::routing::post(retrieve::post),
+        )
         .route("/api/monitoring/compression", get(memo::stats))
         .route("/api/analytics/compression", get(analytics::summary))
         .route("/api/context/analytics", get(analytics::summary))

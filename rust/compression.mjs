@@ -92,6 +92,8 @@ try {
       )
     );
   }
+  const { RetrieveRequestSchema } = await import("../src/shared/validation/compressionRetrieve.ts");
+  schemas.retrieve = ordered(RetrieveRequestSchema);
   const { rtkTestSchema } = await import("../src/app/api/context/rtk/test/route.ts");
   const rtkData = {
     preview: ordered(rtkTestSchema),

@@ -56,6 +56,7 @@ case "${1:-dev}" in
     node rust/tests/methods.mjs --check
     node rust/tests/console.mjs
     node tests/integration/rust-rtk.mjs
+    node rust/tests/ccr-restart.mjs
     node rust/tests/policies.mjs
     node rust/tests/policies.mjs --combos
     node rust/tests/job-worker.mjs

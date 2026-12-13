@@ -8,6 +8,8 @@ struct Issue {
     #[serde(skip_serializing_if = "Option::is_none")]
     expected: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     origin: Option<String>,
     code: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,7 +40,8 @@ fn field(rule: &Value, value: Option<&Value>, path: &[Value], out: &mut Vec<Issu
         }
         return;
     }
-    if let Err(message) = validation::field(rule, value) {
+    // Zod measures string bounds in Unicode code points.
+    if let Err(message) = validation::field_with_length(rule, value, |s| s.chars().count()) {
         problem.message = message;
         let kind = string(&rule["type"]);
         if rule["enum"].is_array() {
@@ -48,19 +51,22 @@ fn field(rule: &Value, value: Option<&Value>, path: &[Value], out: &mut Vec<Issu
             let small = problem.message.starts_with("Too small");
             problem.code = if small { "too_small" } else { "too_big" };
             problem.origin = Some(if kind == "integer" { "number" } else { kind }.to_string());
-            problem.inclusive = Some(true);
+            problem.inclusive = Some(!small || rule.get("exclusiveMinimum").is_none());
             if small {
-                problem.minimum = ["minimum", "minItems", "minLength"]
+                problem.minimum = ["exclusiveMinimum", "minimum", "minItems", "minLength"]
                     .iter()
                     .find_map(|k| rule[*k].as_i64())
             } else {
-                problem.maximum = rule["maximum"].as_i64()
+                problem.maximum = ["maximum", "maxItems", "maxLength"]
+                    .iter()
+                    .find_map(|k| rule[*k].as_i64())
             }
         } else {
             problem.code = "invalid_type";
             problem.expected = Some(
                 if kind == "integer" {
                     if value.is_some_and(Value::is_number) {
+                        problem.format = Some("safeint");
                         "int"
                     } else {
                         "number"
@@ -245,4 +251,10 @@ pub(super) fn preview(body: &Value, raw: &[u8]) -> Vec<Value> {
             detail
         })
         .collect()
+}
+
+pub(in crate::compression) fn issues(schema: &Value, body: &Value) -> Value {
+    let mut out = vec![];
+    field(schema, Some(body), &[], &mut out);
+    json!(out)
 }

@@ -13,6 +13,7 @@ mod samples;
 mod structural;
 mod suggestions;
 mod validate;
+pub(super) use validate::issues;
 
 pub(super) use catalog::{filters, import};
 pub(super) use samples::{discover, learn, raw};

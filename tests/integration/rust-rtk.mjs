@@ -109,6 +109,8 @@ try {
   };
   assert.equal((await fetch(root + "filters")).status, 401);
   assert.equal((await fetch(root + "import", { method: "POST", body: "{}" })).status, 401);
+  const { checkRetrieve } = await import("./rust-ccr-retrieve.mjs");
+  await checkRetrieve({ base, cookie, jwt, data, reference });
   const { POST: runPreview } = await import("../../src/app/api/context/rtk/test/route.ts");
   let previews = 0;
   async function preview(body, status = 200, label = "") {

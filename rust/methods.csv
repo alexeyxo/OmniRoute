@@ -107,7 +107,7 @@ route,original,registered,missing,excluded
 /api/compression/engines,GET,GET,,
 /api/compression/language-packs,GET,GET,,
 /api/compression/preview,POST,,POST,
-/api/compression/retrieve,POST,,POST,
+/api/compression/retrieve,POST,POST,,
 /api/compression/rules,GET,GET,,
 /api/conductor/ask,POST,,POST,
 /api/conductor/fleet,GET,,GET,
