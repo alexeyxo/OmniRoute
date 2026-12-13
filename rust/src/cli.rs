@@ -1,3 +1,4 @@
+mod editors;
 mod profiles;
 mod reset;
 // Fixed file mapping. Neither a route parameter nor snapshot content supplies a path.
@@ -43,6 +44,12 @@ pub fn routes() -> Router<App> {
         "/api/cli-tools/openclaw-settings",
     ] {
         router = router.route(path, get(handle).post(handle).delete(handle));
+    }
+    for tool in editors::TOOLS {
+        router = router.route(
+            &format!("/api/cli-tools/{tool}-settings"),
+            get(handle).post(handle).delete(handle),
+        );
     }
     router
 }
@@ -131,6 +138,12 @@ async fn order(State(app): State<App>) -> Response {
 }
 fn names(tool: &str) -> &'static [&'static str] {
     match tool {
+        "codewhale" => &[".codewhale/config.toml", ".deepseek/config.toml"],
+        "deepseek-tui" => &[".config/deepseek-tui/config.toml"],
+        "forge" => &[".forge/config.toml"],
+        "jcode" => &[".jcode/config.toml"],
+        "smelt" => &[".smelt/config.json"],
+        "crush" => &[".config/crush/crush.json"],
         "claude" => &[".claude/settings.json"],
         "codex" => &[".codex/config.toml", ".codex/auth.json"],
         "cline" => &[".cline/data/globalState.json", ".cline/data/secrets.json"],
@@ -476,6 +489,12 @@ async fn handle(
     if !auth::valid(&app, &headers) {
         return error(StatusCode::UNAUTHORIZED, "Administrator session required");
     }
+    // Axum also dispatches HEAD to GET handlers. It must never write files.
+    let method = if method == Method::HEAD {
+        Method::GET
+    } else {
+        method
+    };
     if method != Method::GET
         && matches!(
             env::var("CLI_ALLOW_CONFIG_WRITES").as_deref(),
@@ -489,9 +508,7 @@ async fn handle(
     } else {
         serde_json::from_slice::<Value>(&bytes).unwrap_or_default()
     };
-    if !data.is_object() {
-        return bad("Expected configuration object");
-    }
+
     let path = uri.path();
     let profiles = path.ends_with("/codex-profiles");
     let backups = path.ends_with("/backups");
@@ -514,6 +531,21 @@ async fn handle(
         last.trim_end_matches("-settings")
     }
     .to_owned();
+    let editor = !backups && editors::TOOLS.contains(&tool.as_str());
+    if editor && method == Method::POST {
+        if serde_json::from_slice::<Value>(&bytes).is_err() {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error":{"message":"Invalid JSON body"}})),
+            )
+                .into_response();
+        }
+        if let Err(details) = editors::validate(&tool, &mut data) {
+            return validation::invalid(details);
+        }
+    } else if !data.is_object() {
+        return bad("Expected configuration object");
+    }
     if names(&tool).is_empty() && !(backups && method == Method::GET && tool.is_empty()) {
         return bad("Unsupported tool");
     }
@@ -556,6 +588,7 @@ async fn handle(
         };
         data["apiKey"] = key.into();
     }
+    let stamp = (editor && method != Method::GET).then(|| (tool.clone(), method == Method::POST));
     let state = app.clone();
     let run = move || -> Result<Value> {
         let server = state.server.as_ref().unwrap();
@@ -600,6 +633,10 @@ async fn handle(
                 return Ok(json!({"backups":groups}));
             }
             return Ok(json!({"tool":tool,"backups":records}));
+        }
+        if editor {
+            let files = paths(&cli_root()?, &tool)?;
+            return editors::configure(&tool, &files, &method, &data, &backups_dir, secret);
         }
         if method == Method::GET && env::var_os("HOME").is_none_or(|v| v.is_empty()) {
             let mut empty = status(&tool, Path::new(""), None)?;
@@ -674,7 +711,34 @@ async fn handle(
         Ok(result)
     };
     match tokio::task::spawn_blocking(run).await {
-        Ok(Ok(v)) => Json(v).into_response(),
+        Ok(Ok(v)) => {
+            if editor && v.get("error").is_some() {
+                return (StatusCode::CONFLICT, Json(v)).into_response();
+            }
+            if let Some((tool, post)) = stamp {
+                let _ = app
+                    .store
+                    .run(move |db| {
+                        if post {
+                            let now = chrono::Utc::now()
+                                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+                            db.execute(
+                                "INSERT OR REPLACE INTO key_value(namespace,key,value)
+                             VALUES('cliToolLastConfig',?,?)",
+                                rusqlite::params![tool, json!(now).to_string()],
+                            )?;
+                        } else {
+                            db.execute(
+                            "DELETE FROM key_value WHERE namespace='cliToolLastConfig' AND key=?",
+                            [tool]
+                        )?;
+                        }
+                        Ok(())
+                    })
+                    .await;
+            }
+            Json(v).into_response()
+        }
         Ok(Err(_)) => bad("Invalid CLI settings, unavailable file or missing backup"),
         Err(e) => internal(e.into()),
     }

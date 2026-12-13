@@ -1,0 +1,355 @@
+//! CLI settings managed by the dashboard. File access, backups and rollback
+//! share the same lock and fixed path mapping as the other CLI editors.
+use super::*;
+pub(super) const TOOLS: &[&str] = &[
+    "codewhale",
+    "deepseek-tui",
+    "forge",
+    "jcode",
+    "smelt",
+    "crush",
+];
+const BEGIN: &str = "# >>> managed by OmniRoute (jcode provider profile) >>>";
+const END: &str = "# <<< managed by OmniRoute <<<";
+fn title(tool: &str) -> &'static str {
+    match tool {
+        "codewhale" => "CodeWhale",
+        "deepseek-tui" => "DeepSeek TUI",
+        "forge" => "Forge",
+        "jcode" => "jcode",
+        "smelt" => "Smelt",
+        "crush" => "Crush",
+        _ => unreachable!(),
+    }
+}
+pub(super) fn validate(tool: &str, data: &mut Value) -> Result<(), Vec<Value>> {
+    if !data.is_object() {
+        return Err(vec![
+            json!({"field":"","message":format!("Invalid input: expected object, received {}",validation::kind(Some(data)))}),
+        ]);
+    }
+    let mut issues = validation::string_issues(
+        data,
+        if tool == "jcode" {
+            &["baseUrl"]
+        } else {
+            &["baseUrl", "model"]
+        },
+    );
+    for item in &mut issues {
+        if data[item["field"].as_str().unwrap()].is_string() {
+            item["message"] = "baseUrl and model are required".into()
+        }
+    }
+    let mut models = Vec::new();
+    if tool == "jcode" {
+        if let Some(list) = data.get("models") {
+            if let Some(items) = list.as_array() {
+                for (i, v) in items.iter().enumerate() {
+                    if let Some(id) = v.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                        if !models.contains(&id) {
+                            models.push(id)
+                        }
+                    } else {
+                        issues
+                            .push(json!({"field":format!("models.{i}"),"message":"Invalid model"}))
+                    }
+                }
+            } else {
+                issues.push(json!({"field":"models","message":format!("Invalid input: expected array, received {}",validation::kind(Some(list)))}))
+            }
+        }
+        if models.is_empty()
+            && let Some(id) = data["model"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        {
+            models.push(id)
+        }
+        if issues.is_empty() && models.is_empty() {
+            issues.push(json!({"field":"model","message":"At least one model is required"}))
+        }
+    }
+    if !issues.is_empty() {
+        return Err(issues);
+    }
+    let mut input = data.clone();
+    if tool == "jcode" {
+        input["model"] = models[0].into()
+    }
+    let mut normalized = validation::normalize("cliModel", input)
+        .map_err(|e| vec![json!({"field":"","message":e.to_string()})])?;
+    if tool == "jcode" {
+        normalized["models"] = json!(models)
+    }
+    if let Some(id) = data["keyId"].as_str() {
+        normalized["keyId"] = id.trim().into()
+    }
+    *data = normalized;
+    Ok(())
+}
+fn executable(tool: &str) -> bool {
+    env::split_paths(&env::var_os("PATH").unwrap_or_default()).any(|dir| {
+        let path = dir.join(format!("{tool}{}", env::consts::EXE_SUFFIX));
+        let Ok(m) = path.metadata() else { return false };
+        if !m.is_file() {
+            return false;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode() & 0o111 != 0
+        }
+        #[cfg(not(unix))]
+        true
+    })
+}
+fn info(tool: &str, files: &[PathBuf], old: &Files) -> Result<Value> {
+    let found = executable(tool);
+    let mode = env::var("CLI_MODE")
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let mode = match mode.as_str() {
+        "host" | "container" => mode.as_str(),
+        _ => "auto",
+    };
+    let mut v = json!({"installed":found,"runnable":found,"command":tool,"commandPath":found.then_some(tool),"runtimeMode":mode,"reason":(!found).then_some("not_found"),"config":null});
+    if !found {
+        let suffix = if matches!(tool, "codewhale" | "deepseek-tui") {
+            ""
+        } else {
+            " CLI"
+        };
+        v["message"] = format!("{}{suffix} is not installed", title(tool)).into();
+        return Ok(v);
+    }
+    v["configPath"] = json!(files[0]);
+    let raw = old.iter().flatten().next().map(String::as_str);
+    let managed = match tool {
+        "crush" | "smelt" => {
+            let c = object(raw)?;
+            let managed = if tool == "smelt" {
+                c["_managedBy"] == "omniroute"
+                    && c["baseUrl"].as_str().is_some_and(|s| !s.is_empty())
+            } else {
+                let p = &c["providers"]["omniroute"];
+                p["type"] == "openai-compat"
+                    && p["base_url"].as_str().is_some_and(|s| !s.is_empty())
+            };
+            // Only expose the section generated by the dashboard.
+            if managed {
+                v["config"] = if tool == "crush" {
+                    json!({"providers":{"omniroute":c["providers"]["omniroute"]}})
+                } else {
+                    json!({"_managedBy":"omniroute","baseUrl":c["baseUrl"],"apiKey":c["apiKey"],"model":c["model"]})
+                }
+            }
+            managed
+        }
+        "jcode" => {
+            let block = raw
+                .and_then(|s| s.split_once(BEGIN))
+                .and_then(|(_, s)| s.split_once(END))
+                .map(|(s, _)| format!("{BEGIN}{s}{END}\n"));
+            v["config"] = json!(block);
+            block.is_some()
+        }
+        _ => {
+            let managed = raw.is_some_and(|s| {
+                s.starts_with(&format!("# {} config — managed by OmniRoute", title(tool)))
+            });
+            if managed {
+                v["config"] = json!(raw)
+            }
+            managed
+        }
+    };
+    v["hasOmniRoute"] = managed.into();
+    Ok(v)
+}
+fn strip_jcode(input: &str) -> String {
+    let Some((before, rest)) = input.split_once(BEGIN) else {
+        return input.into();
+    };
+    let after = rest.split_once(END).map(|(_, s)| s).unwrap_or_default();
+    let mut out = before.trim_end_matches('\n').to_owned();
+    if before.ends_with('\n') {
+        out.push('\n')
+    }
+    if after.starts_with('\n') {
+        out.push('\n')
+    }
+    out.push_str(after.trim_start_matches('\n'));
+    out.trim_start_matches('\n').into()
+}
+fn label(model: &str) -> String {
+    let id = model.split_once('/').map_or(model, |(_, s)| s);
+    id.split(['-', '_'])
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(c) => format!("{}{}", c.to_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+fn render(tool: &str, old: &Files, data: &Value, delete: bool) -> Result<Files> {
+    let mut new = old.clone();
+    let raw = old[0].as_deref();
+    let base = data["baseUrl"].as_str().unwrap_or_default();
+    let url = if tool == "crush" {
+        base.trim_end_matches('/')
+    } else {
+        base
+    };
+    let url = if matches!(tool, "deepseek-tui" | "codewhale") || url.ends_with("/v1") {
+        url.to_string()
+    } else {
+        format!("{url}/v1")
+    };
+    let key = data["apiKey"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("sk_omniroute");
+    let model = data["model"].as_str().unwrap_or_default();
+    match tool {
+        "smelt" | "crush" => {
+            let mut v = object(raw)?;
+            if tool == "smelt" {
+                if delete {
+                    if v["_managedBy"] == "omniroute" {
+                        for k in ["baseUrl", "apiKey", "model", "_managedBy"] {
+                            v.as_object_mut().unwrap().remove(k);
+                        }
+                    }
+                } else {
+                    merge(
+                        &mut v,
+                        &[],
+                        json!({"baseUrl":url,"apiKey":key,"model":model,"_managedBy":"omniroute"}),
+                    )?;
+                }
+            } else if delete {
+                if let Some(providers) = v["providers"].as_object_mut() {
+                    providers.remove("omniroute");
+                    if providers.is_empty() {
+                        v.as_object_mut().unwrap().remove("providers");
+                    }
+                }
+            } else {
+                let provider = json!({"type":"openai-compat","base_url":url,"api_key":key,"models":[{"id":model,"name":format!("OmniRoute: {}",label(model)),"context_window":128000}]});
+                merge(&mut v, &["providers"], json!({"omniroute":provider}))?;
+            }
+            new[0] = if v == json!({}) {
+                None
+            } else {
+                Some(serde_json::to_string_pretty(&v)?)
+            };
+        }
+        "jcode" => {
+            let remaining = strip_jcode(raw.unwrap_or_default());
+            if delete {
+                new[0] = (!remaining.trim().is_empty()).then_some(remaining)
+            } else {
+                let mut text = remaining.trim_end().to_owned();
+                if !text.is_empty() {
+                    text.push_str("\n\n")
+                }
+                text.push_str(&format!("{BEGIN}\n[providers.omniroute]\ntype = \"openai-compatible\"\nbase_url = {}\napi_key = {}\ndefault_model = {}\nrequires_api_key = false\n",json!(url),json!(key),json!(model)));
+                for id in data["models"].as_array().unwrap() {
+                    text.push_str(&format!("\n[[providers.omniroute.models]]\nid = {id}\n"))
+                }
+                new[0] = Some(format!("{text}{END}\n"));
+            }
+        }
+        _ => {
+            let heading = format!("# {} config — managed by OmniRoute (plan 14)", title(tool));
+            let auth = format!("api_key = {}", json!(key));
+            let endpoint = format!("base_url = {}", json!(url));
+            let fields = if tool == "forge" {
+                format!("{auth}\n{endpoint}")
+            } else {
+                format!("{endpoint}\n{auth}")
+            };
+            let text = format!(
+                "{heading}\n\n[openai]\n{fields}\nmodel = {}\n",
+                json!(model)
+            );
+            for (i, file) in new.iter_mut().enumerate() {
+                if delete {
+                    if file.as_ref().is_some_and(|s| s.starts_with(&heading)) {
+                        *file = None
+                    }
+                } else if i == 0 || file.is_some() {
+                    *file = Some(text.clone())
+                }
+            }
+        }
+    }
+    Ok(new)
+}
+pub(super) fn configure(
+    tool: &str,
+    files: &[PathBuf],
+    method: &Method,
+    data: &Value,
+    dir: &Path,
+    secret: &Secrets,
+) -> Result<Value> {
+    let old: Files = files.iter().map(|f| read(f)).collect::<Result<_>>()?;
+    if method == Method::GET {
+        return info(tool, files, &old);
+    }
+    let delete = method == Method::DELETE;
+    if tool == "jcode" && !delete {
+        let remaining = strip_jcode(old[0].as_deref().unwrap_or_default());
+        let Ok(parsed) = remaining.parse::<toml_edit::DocumentMut>() else {
+            return Ok(
+                json!({"error":{"message":"existing ~/.jcode/config.toml is not valid TOML; fix it before applying OmniRoute settings"}}),
+            );
+        };
+        if parsed
+            .get("providers")
+            .and_then(|p| p.get("omniroute"))
+            .is_some()
+        {
+            return Ok(
+                json!({"error":{"message":"config.toml already defines [providers.omniroute] outside the OmniRoute-managed block; remove it or manage it manually"}}),
+            );
+        }
+    }
+    let new = render(tool, &old, data, delete)?;
+    backup(
+        dir,
+        secret,
+        tool,
+        "Before configuration change",
+        &old,
+        Some(&new),
+    )?;
+    apply(files, &old, &new)?;
+    let name = title(tool);
+    if delete {
+        let message = if matches!(tool, "smelt" | "crush" | "jcode") {
+            if old[0].is_none() {
+                "No config file to reset".into()
+            } else {
+                format!("{name} OmniRoute settings removed")
+            }
+        } else {
+            format!("{name} settings removed successfully")
+        };
+        Ok(json!({"success":true,"message":message}))
+    } else {
+        let message = if tool == "jcode" {
+            "jcode settings applied! Start jcode with `jcode --provider-profile omniroute` and switch models with /model.".into()
+        } else {
+            format!("{name} settings applied successfully!")
+        };
+        Ok(json!({"success":true,"message":message,"configPath":files[0]}))
+    }
+}

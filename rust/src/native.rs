@@ -1,6 +1,8 @@
 mod audio;
 mod cloud_agents;
 mod controls;
+mod preflight;
+pub(crate) mod services;
 pub(crate) use controls::{settings::count_discovery, suites};
 mod discovery_results;
 pub(crate) mod management;
@@ -25,6 +27,8 @@ pub fn routes() -> Router<App> {
     let mut app = Router::new()
         .merge(relay::routes())
         .merge(controls::routes())
+        .merge(services::routes())
+        .merge(preflight::routes())
         .merge(vscode::routes())
         .merge(audio::routes())
         .merge(controls::missing_routes())
@@ -192,9 +196,13 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     if method == Method::POST && auth::ceremony::matches(&path) {
         return next.run(req).await;
     }
+    // This preflight has its own origin allowlist. Its POST still goes
+    // through the ordinary origin and authentication checks.
+    let callback_preflight = method == Method::OPTIONS && path == preflight::CALLBACK;
     let cloud = cloud_agents::matches(&path);
     if cross
         && !cloud
+        && !callback_preflight
         && (!api
             || !env::var("CORS_ORIGIN").is_ok_and(|allowed| {
                 (allowed.starts_with("https://") || allowed.starts_with("http://"))
@@ -226,6 +234,21 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .get::<axum::extract::MatchedPath>()
         .map(|p| p.as_str())
         .unwrap_or_default();
+    if method == Method::OPTIONS && preflight::matches(template) {
+        let mut res = next.run(req).await;
+        if cross
+            && !callback_preflight
+            && let Some(origin) = origin
+        {
+            res.headers_mut()
+                .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+            if !res.headers().contains_key(header::VARY) {
+                res.headers_mut()
+                    .insert(header::VARY, HeaderValue::from_static("Origin"));
+            }
+        }
+        return res;
+    }
     if template.ends_with("/{*unmapped}") && method == Method::OPTIONS {
         return next.run(req).await;
     }
@@ -569,6 +592,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         };
         req.extensions_mut().insert(jobs::Owner(owner));
     }
+    let service_logs = path.starts_with("/api/services/") && path.ends_with("/logs");
     let specific_cache =
         path == "/api/health" || (path.starts_with("/api/v1/vscode/") && method == Method::GET);
     let admin_concurrency = path == "/api/admin/concurrency";
@@ -627,6 +651,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .headers_mut()
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
     if (agent_card
+        || service_logs
         || specific_cache
         || catalog_raw
         || compression_stats

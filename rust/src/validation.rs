@@ -28,6 +28,17 @@ pub(super) fn parse(v: Value, s: &Value) -> Result<Value> {
             .find_map(|item| parse(v.clone(), item).ok())
             .context("Invalid type");
     }
+    // Zod emits nullable scalar fields as a JSON Schema type array.
+    if let Some(types) = s["type"].as_array() {
+        return types
+            .iter()
+            .find_map(|ty| {
+                let mut variant = s.clone();
+                variant["type"] = ty.clone();
+                parse(v.clone(), &variant).ok()
+            })
+            .context("Invalid type");
+    }
     let out = match s["type"].as_str() {
         Some("null") if v.is_null() => v,
         Some("boolean") if v.is_boolean() => v,

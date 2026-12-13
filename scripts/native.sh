@@ -56,6 +56,7 @@ case "${1:-dev}" in
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node --import tsx/esm rust/relay.mjs --check
+    node tests/integration/rust-continuation.mjs
     node tests/integration/rust-expansion.mjs
     node tests/integration/rust-relay.mjs
     node tests/integration/rust-dashboard-auth.mjs

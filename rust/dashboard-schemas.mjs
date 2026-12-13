@@ -8,6 +8,7 @@ import * as tiers from "../open-sse/services/tierConfig.ts";
 const { tierConfigSchema, DEFAULT_TIER_CONFIG } = tiers.default ?? tiers;
 const original = { ...(schemas.default ?? schemas), tierConfigSchema };
 const definitions = {
+  cliModel: "cliModelConfigSchema",
   "param-filters": "updateParamFilterConfigSchema",
   "cc-alias": "updateCcAliasSettingSchema",
   evalRun: "evalRunSuiteSchema",

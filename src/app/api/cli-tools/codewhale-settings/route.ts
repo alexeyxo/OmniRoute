@@ -6,6 +6,7 @@ import path from "path";
 import { requireCliToolsAuth } from "@/lib/api/requireCliToolsAuth";
 import {
   ensureCliConfigWriteAllowed,
+  getCliConfigHome,
   getCliPrimaryConfigPath,
   getCliRuntimeStatus,
 } from "@/shared/services/cliRuntime";
@@ -30,7 +31,7 @@ const getPrimaryConfigPath = (): string =>
   path.join(/* turbopackIgnore: true */ process.env.HOME ?? "~", ".codewhale", "config.toml");
 
 const getLegacyConfigPath = (): string =>
-  path.join(/* turbopackIgnore: true */ process.env.HOME ?? "~", ".deepseek", "config.toml");
+  path.join(/* turbopackIgnore: true */ getCliConfigHome(), ".deepseek", "config.toml");
 
 const getPrimaryConfigDir = () => path.dirname(getPrimaryConfigPath());
 

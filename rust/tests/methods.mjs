@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 
+const preflights = JSON.parse(readFileSync("rust/preflights.json", "utf8"));
 const dir = await mkdtemp(join(tmpdir(), "omni-methods-"));
 const password = randomBytes(20).toString("hex");
 const child = spawn("target/debug/examples/routes", [], {
@@ -118,6 +119,7 @@ try {
         });
         const editor = route.startsWith("/api/v1/vscode/") || route === "/api/v1/combos";
         const localPreflight =
+          ["standard", "callback"].includes(preflights[route]) ||
           /^\/api\/v1\/(music(?!\/generations)|voices|sound-generation|speech-to-text|text-to-speech|providers\/\[provider\]\/voices)(\/|$)/.test(
             route
           ) ||
@@ -135,7 +137,8 @@ try {
           pre.headers.get("access-control-allow-origin") ===
             (route === "/api/free-tier/summary"
               ? "*"
-              : editor ||
+              : route in preflights ||
+                  editor ||
                   localPreflight ||
                   route.startsWith("/api/playground/presets") ||
                   route.includes("omnirouteApiCatchAll") ||
