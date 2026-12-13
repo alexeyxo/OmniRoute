@@ -1,5 +1,6 @@
 // UI smoke test. Build target/dashboard and the debug executable first.
 import assert from "node:assert/strict";
+import { checkAccessPages } from "../../tests/integration/rust-access-ui.mjs";
 import { seedHistory, checkHistoryPage } from "./conversation-ui.mjs";
 import { writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
@@ -176,6 +177,7 @@ try {
   await page.reload();
   await page.getByText("Browser template", { exact: true }).first().waitFor({ timeout: 6000 });
   console.log("API manager template creation and reload passed");
+  await checkAccessPages(page);
   const root = "src/app/(dashboard)/dashboard";
   const paths = (await readdir(root, { recursive: true }))
     .filter((p) => p === "page.tsx" || p.endsWith("/page.tsx"))

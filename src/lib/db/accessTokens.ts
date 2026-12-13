@@ -83,11 +83,11 @@ export function hashAccessToken(secret: string): string {
   return createHash("sha256").update(secret).digest("hex"); // nosemgrep: insufficient-password-hash
 }
 
-/** True when an ISO timestamp is in the past (treats invalid dates as not-expired). */
+/** Only NULL represents a non-expiring token. Reject corrupt timestamps. */
 function isExpired(expiresAt: string | null): boolean {
-  if (!expiresAt) return false;
+  if (expiresAt === null) return false;
   const ts = new Date(expiresAt).getTime();
-  return Number.isFinite(ts) && ts <= Date.now();
+  return !Number.isFinite(ts) || ts <= Date.now();
 }
 
 /**

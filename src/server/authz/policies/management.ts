@@ -11,7 +11,7 @@ import {
   hasMcpConnectOrManageScope,
   MCP_CONNECT_SCOPE,
 } from "../../../shared/constants/managementScopes";
-import { evaluateAccessTokenAuth } from "../accessTokenAuth";
+import { ACCESS_TOKEN_PREFIX, evaluateAccessTokenAuth, extractBearer } from "../accessTokenAuth";
 import { isInternalServiceRequest } from "../../../lib/api/internalServiceAuth";
 import {
   VIDEO_BRIDGE_BROKER_PATH,
@@ -260,6 +260,8 @@ export const managementPolicy: RoutePolicy = {
       }
     }
 
+    // Never treat an explicit CLI access token as an anonymous request in open mode.
+    const request = ctx.request as unknown as Request;
     // Tier 2: always-protected routes skip the requireLogin=false bypass.
     //
     // The fresh-install bootstrap branch inside isAuthRequired() is loopback-only.
@@ -270,6 +272,7 @@ export const managementPolicy: RoutePolicy = {
     // POST /api/settings/require-login write (GHSA-7pq4-8pvv-rx7r).
     if (
       !isAlwaysProtectedPath(path) &&
+      !extractBearer(request)?.startsWith(ACCESS_TOKEN_PREFIX) &&
       !(await isAuthRequired(ctx.request, { loopback: isLoopbackRequest(ctx) }))
     ) {
       return allow({ kind: "anonymous", id: "anonymous", label: "auth-disabled" });
@@ -294,7 +297,7 @@ export const managementPolicy: RoutePolicy = {
     // because `oma_` tokens are management credentials, not inference API keys.
     // Shared with `requireManagementAuth` (no drift). Scope enforced per the
     // method+admin-allowlist policy (inferRequiredScope).
-    const accessVerdict = evaluateAccessTokenAuth(ctx.request as unknown as Request);
+    const accessVerdict = evaluateAccessTokenAuth(request);
     switch (accessVerdict.kind) {
       case "ok":
         return allow({

@@ -3,7 +3,11 @@ import { createErrorResponse } from "@/lib/api/errorResponse";
 import { extractApiKey, isValidApiKey } from "@/sse/services/auth";
 import { getApiKeyMetadata } from "@/lib/db/apiKeys";
 import { isCliTokenAuthValid } from "@/lib/middleware/cliTokenAuth";
-import { evaluateAccessTokenAuth } from "@/server/authz/accessTokenAuth";
+import {
+  ACCESS_TOKEN_PREFIX,
+  evaluateAccessTokenAuth,
+  extractBearer,
+} from "@/server/authz/accessTokenAuth";
 import type { AccessScope } from "@/lib/accessTokens/scopes";
 import { isTrustedLoopbackInternalServiceRequest } from "@/lib/api/internalServiceAuth";
 import { AUTHZ_HEADER_AUTH_KIND, AUTHZ_HEADER_AUTH_LABEL } from "@/server/authz/headers";
@@ -58,7 +62,12 @@ export async function requireManagementAuth(
   if (request === undefined || request === null) {
     return null;
   }
-  if (!options.alwaysRequireAuth && !(await isAuthRequired(request, { ignorePublicRoute: true }))) {
+  // An explicitly supplied CLI credential must still be checked in open mode.
+  if (
+    !options.alwaysRequireAuth &&
+    !extractBearer(request)?.startsWith(ACCESS_TOKEN_PREFIX) &&
+    !(await isAuthRequired(request, { ignorePublicRoute: true }))
+  ) {
     return null;
   }
 

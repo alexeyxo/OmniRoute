@@ -1,6 +1,6 @@
 mod cloud_agents;
 mod discovery_results;
-mod management;
+pub(crate) mod management;
 use super::*;
 use axum::http::{Method, header};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -208,6 +208,32 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     {
         return error(StatusCode::FORBIDDEN, "IP is not allowed");
     }
+    if path == "/api/cli/connect" {
+        return next.run(req).await;
+    }
+    if auth::access::managed(&path) {
+        let strict = path.starts_with("/api/relay/") || method == Method::POST;
+        let session = auth::valid(&app, headers);
+        if !session {
+            let decision = if let Some(token) = auth::access::bearer(headers) {
+                auth::access::authorize(&app, token, auth::access::required(&path, &method)).await
+            } else {
+                management::authorize(app.clone(), headers, path.clone(), client, !strict).await
+            };
+            match decision {
+                Ok(None) => {}
+                Ok(Some(r)) => return r,
+                Err(_) => return auth::access::unavailable(),
+            }
+        }
+        if !session && path == "/api/relay/tokens" && method == Method::POST {
+            return management::denied(
+                StatusCode::FORBIDDEN,
+                "Minting a relay token requires a signed-in dashboard session or the local CLI; API keys and access tokens cannot create new tokens.",
+            );
+        }
+        return next.run(req).await;
+    }
     if matches!(
         path.as_str(),
         "/api/auth/mfa/status"
@@ -305,6 +331,18 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         );
     }
     let logged = auth::valid(&app, headers);
+    let remote = if !logged
+        && auth::access::remote(&path, &method)
+        && let Some(bearer) = auth::access::bearer(headers)
+    {
+        match auth::access::authorize(&app, bearer, auth::access::required(&path, &method)).await {
+            Ok(None) => true,
+            Ok(Some(response)) => return response,
+            Err(_) => return auth::access::unavailable(),
+        }
+    } else {
+        false
+    };
     let public = matches!(
         path.as_str(),
         "/api/auth/login" | "/api/auth/status" | "/api/auth/logout" | "/api/init"
@@ -448,6 +486,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         // Federation endpoints authenticate their own connected server bearer token.
         && !matches!(path.as_str(),"/api/gamification/federation/leaderboard"|"/api/gamification/federation/score")
         && !public
+        && !remote
         && !logged
         && !initial(&settings)
         && settings.get("requireLogin") != Some(&Value::Bool(false))

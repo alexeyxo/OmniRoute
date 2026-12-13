@@ -1,7 +1,7 @@
 use super::*;
 use std::net::IpAddr;
 
-fn denied(status: StatusCode, message: &str) -> Response {
+pub(crate) fn denied(status: StatusCode, message: &str) -> Response {
     (
         status,
         Json(json!({"error":{"message":message,"type":"invalid_request"},

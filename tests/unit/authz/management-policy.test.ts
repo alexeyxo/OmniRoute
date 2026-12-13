@@ -126,6 +126,21 @@ test("managementPolicy: allows when auth not required (no password set)", async 
   }
 });
 
+test("managementPolicy: an explicit CLI token is checked even with login disabled", async () => {
+  await settingsDb.updateSettings({ requireLogin: false });
+  const policy = await loadPolicy();
+  const path = "/api/combos";
+  const open = await policy.evaluate(remoteCtx(new Headers(), "GET", path));
+  assert.equal(open.allow, true);
+  const headers = new Headers({ authorization: "Bearer oma_live_invalid" });
+  const out = await policy.evaluate(remoteCtx(headers, "GET", path));
+  assert.equal(out.allow, false);
+  if (!out.allow) {
+    assert.equal(out.status, 401);
+    assert.equal(out.code, "AUTH_001");
+  }
+});
+
 test("managementPolicy: rejects remote fresh bootstrap without a password", async () => {
   await settingsDb.updateSettings({ requireLogin: true, password: null });
   const policy = await loadPolicy();

@@ -30,7 +30,7 @@ export async function GET(request: Request) {
 }
 
 const createSchema = z.object({
-  name: z.string().min(1).max(ACCESS_TOKEN_NAME_MAX_LENGTH),
+  name: z.string().trim().min(1).max(ACCESS_TOKEN_NAME_MAX_LENGTH),
   scope: z.enum(ACCESS_SCOPES).optional(),
   expiresInDays: z.number().int().positive().max(3650).optional(),
 });

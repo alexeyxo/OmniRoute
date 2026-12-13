@@ -170,13 +170,17 @@ export function getRelayTokenByHash(
 
 export function updateRelayToken(
   id: string,
-  updates: Partial<CreateRelayTokenInput>
+  updates: Partial<CreateRelayTokenInput> & { enabled?: boolean }
 ): RelayToken | null {
   const db = getDbInstance();
   const now = Math.floor(Date.now() / 1000);
   const sets: string[] = ["updated_at = ?"];
   const params: unknown[] = [now];
 
+  if (updates.enabled !== undefined) {
+    sets.push("enabled = ?");
+    params.push(updates.enabled ? 1 : 0);
+  }
   if (updates.name !== undefined) {
     sets.push("name = ?");
     params.push(updates.name);

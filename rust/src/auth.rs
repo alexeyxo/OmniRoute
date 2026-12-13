@@ -2,6 +2,7 @@
 use super::*;
 use axum::http::{HeaderMap, header::SET_COOKIE};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
+pub(crate) mod access;
 mod attempts;
 pub(crate) mod ceremony;
 mod factor;
@@ -137,6 +138,23 @@ pub async fn csrf(State(app): State<App>, headers: HeaderMap) -> Response {
 
 pub(crate) fn security_routes() -> Router<App> {
     Router::new()
+        .route("/api/cli/connect", post(access::connect))
+        .route("/api/cli/whoami", get(access::whoami))
+        .route("/api/cli/tokens", get(access::list).post(access::mint))
+        .route(
+            "/api/cli/tokens/{id}",
+            axum::routing::delete(access::revoke),
+        )
+        .route(
+            "/api/relay/tokens",
+            get(access::relay::list).post(access::relay::mint),
+        )
+        .route(
+            "/api/relay/tokens/{id}",
+            get(access::relay::item)
+                .patch(access::relay::item)
+                .delete(access::relay::item),
+        )
         .route("/api/auth/sso/config", get(oidc::sso))
         .route("/api/auth/oidc/login", get(oidc::login))
         .route("/api/auth/oidc/callback", get(oidc::callback))
@@ -199,10 +217,11 @@ fn audit(
 ) -> Result<()> {
     db.execute(
         "INSERT INTO audit_log(action,actor,target,resource_type,status,ip_address,metadata,request_id)
-        VALUES(?,?,'dashboard-auth','auth_session',?,?,?,?)",
+        VALUES(?,?,?,'auth_session',?,?,?,?)",
         params![
             action,
             if ok { "admin" } else { "anonymous" },
+            if action.starts_with("cli.connect.") { "cli-access-token" } else { "dashboard-auth" },
             if action == "auth.passkey.login.mfa_required" { "pending" } else if ok { "success" } else { "failed" },
             peer.map(|ip| ip.to_string()),
             metadata.to_string(),

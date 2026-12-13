@@ -16,7 +16,7 @@ pub(super) async fn status(State(app): State<App>) -> Response {
         .unwrap_or_else(failed)
 }
 
-fn kind(v: Option<&Value>) -> &'static str {
+pub(super) fn kind(v: Option<&Value>) -> &'static str {
     match v {
         None => "undefined",
         Some(Value::Null) => "null",

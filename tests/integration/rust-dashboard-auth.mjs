@@ -132,6 +132,8 @@ try {
     );
     invalidateDbCache("settings");
   }
+  const { checkAccess } = await import("./rust-access.mjs");
+  await checkAccess({ origin, password, session, nativeFetch, db, ref, both, setting, options });
   const readState = () =>
     JSON.parse(
       db.prepare("SELECT value FROM key_value WHERE namespace='dashboardMfa' AND key='state'").get()
@@ -377,6 +379,28 @@ try {
   ]);
   assert.deepEqual(raced.map((r) => r.status).sort(), [200, 401]);
   assert.equal(readState().backupCodeHashes.length, 8);
+  const connectCli = (totp) =>
+    nativeFetch(origin + "/api/cli/connect", options("POST", { password, totp }));
+  const requiredCli = await connectCli();
+  assert.equal(requiredCli.status, 401);
+  assert.equal((await requiredCli.json()).mfaRequired, true);
+  const concurrent = await Promise.all([connectCli(backupCodes[3]), connectCli(backupCodes[3])]);
+  assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 401]);
+  assert.equal(readState().backupCodeHashes.length, 7);
+  const connected = await concurrent.find((r) => r.ok).json();
+  assert.equal(connected.scope, "admin");
+  assert.ok(connected.token.startsWith("oma_live_"));
+  assert.ok(
+    db
+      .prepare(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE action='cli.connect.success' AND target='cli-access-token'"
+      )
+      .get().n >= 1
+  );
+  const pairedAuth = await nativeFetch(origin + "/api/cli/whoami", {
+    headers: { authorization: "Bearer " + connected.token },
+  });
+  assert.equal((await pairedAuth.json()).id, connected.id);
   await pair("mfa/disable", "POST", { password, code: backupCodes[2] });
   await pair("mfa/status");
   assert.equal(readState(), null);
@@ -415,6 +439,12 @@ try {
   await pair(collection + "/first", "DELETE");
   await checkSession(passkeySession, false);
   await pair(collection + "/other", "DELETE", undefined, 409);
+  const remotePairing = await nativeFetch(
+    origin + "/api/cli/connect",
+    options("POST", { password }, "", { "x-forwarded-for": "192.0.2.1" })
+  );
+  assert.equal(remotePairing.status, 403);
+  assert.equal((await remotePairing.json()).passkeyOnly, true);
   assert.equal((await login({ "x-forwarded-for": "192.0.2.1" })).status, 403);
   setting("passkeyMode", "on");
   origin = origin.replace("127.0.0.1", "localhost");
@@ -455,6 +485,7 @@ try {
   assert.equal(locked.status, 429);
   assert.ok(Number(locked.headers.get("retry-after")) > 0);
   assert.equal((await login()).status, 429);
+  assert.equal((await connectCli()).status, 429);
   assert.equal((await verify(challenge, current())).status, 429);
   await start({ OMNIROUTE_DISABLE_MFA: "true" });
   const remote = await login({ "x-forwarded-for": "192.0.2.1" });

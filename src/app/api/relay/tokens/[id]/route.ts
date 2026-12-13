@@ -4,12 +4,17 @@ import {
   getRelayToken,
   updateRelayToken,
   deleteRelayToken,
-  toggleRelayToken,
   getRelayLogs,
   getRelayUsage,
+  type RelayToken,
 } from "@/lib/db/relayProxies";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
+
+function publicToken(token: RelayToken) {
+  const { tokenHash: _hash, ...safe } = token;
+  return safe;
+}
 
 const relayTokenPatchSchema = z
   .object({
@@ -42,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const logs = getRelayLogs(id, 20);
 
   return NextResponse.json({
-    ...token,
+    ...publicToken(token),
     usage: { lastHour, lastDay },
     logs,
   });
@@ -62,27 +67,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (isValidationFailure(validation)) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
-  const body = validation.data;
-
-  if (body.enabled !== undefined) {
-    const token = toggleRelayToken(id, body.enabled);
-    if (!token) return NextResponse.json({ error: "Token not found" }, { status: 404 });
-    return NextResponse.json(token);
-  }
-
-  const token = updateRelayToken(id, {
-    name: body.name,
-    description: body.description,
-    comboId: body.comboId,
-    allowedModels: body.allowedModels,
-    maxTokensPerRequest: body.maxTokensPerRequest,
-    maxRequestsPerMinute: body.maxRequestsPerMinute,
-    maxRequestsPerDay: body.maxRequestsPerDay,
-    maxCostPerDay: body.maxCostPerDay,
-  });
-
+  const token = updateRelayToken(id, validation.data);
   if (!token) return NextResponse.json({ error: "Token not found" }, { status: 404 });
-  return NextResponse.json(token);
+  return NextResponse.json(publicToken(token));
 }
 
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
