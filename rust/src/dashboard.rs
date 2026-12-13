@@ -97,12 +97,23 @@ pub fn values(db: &Connection, ns: &str) -> Result<BTreeMap<String, Value>> {
     .collect()
 }
 pub fn combo_rows(db: &Connection) -> Result<Vec<Value>> {
-    let mut stmt =
-        db.prepare("SELECT data,sort_order FROM combos ORDER BY sort_order,name COLLATE NOCASE")?;
-    let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+    let mut stmt = db
+        .prepare("SELECT data,sort_order,id,context_cache_protection FROM combos ORDER BY sort_order,name COLLATE NOCASE")?;
+    let rows = stmt.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, i64>(1)?,
+            r.get::<_, String>(2)?,
+            r.get::<_, Option<i64>>(3)?,
+        ))
+    })?;
     rows.map(|r| {
-        let (s, i) = r?;
+        let (s, i, id, protected) = r?;
         let mut c: Value = serde_json::from_str(&s)?;
+        c["id"] = json!(id);
+        if protected == Some(1) {
+            c["context_cache_protection"] = json!(true);
+        }
         c["sortOrder"] = json!(i);
         Ok(c)
     })

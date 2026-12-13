@@ -522,7 +522,7 @@ pub async fn manage(
         .unwrap_or_else(internal)
 }
 
-fn combo_name(name: &str) -> &str {
+pub(crate) fn combo_name(name: &str) -> &str {
     let trimmed = name.trim();
     trimmed
         .strip_prefix("combo/")

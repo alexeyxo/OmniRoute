@@ -61,31 +61,38 @@ try {
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
-    const { checkUsageReceipts } = await import("./usage-receipts.mjs");
-    await checkUsageReceipts({ api, cookie, base, dbs });
-    const { checkKeyQuota } = await import("./key-quota.mjs");
-    await checkKeyQuota({ api, base, cookie, dbs });
-    const { checkTokenLimits } = await import("./token-limits.mjs");
-    await checkTokenLimits({ api, base, cookie, dbs });
-    const { checkProviderHealth } = await import("./provider-health.mjs");
-    await checkProviderHealth({ api, cookie, base, dbs });
-    const { checkRankings } = await import("./rankings.mjs");
-    await checkRankings({ api, cookie, base, dbs });
-    await arena.compare({ api, cookie, base, dbs });
-    await arena.timer(env, home);
-    await stats.compare({ base, api, cookie, data, reference });
-    await stats.checkTimer(env, join(home, "timer"));
-    const { checkOpenRouter } = await import("./openrouter.mjs");
-    await checkOpenRouter({ base, api, cookie, dbs });
-    await checkKeyGroups({ base, api, cookie, dbs });
-    const { checkRotation } = await import("./key-rotation.mjs");
-    await checkRotation({ base, api, cookie, dbs });
-    const { checkQdrant } = await import("./qdrant.mjs");
-    await checkQdrant({ api, base, cookie, dbs });
-    const { checkTemplates } = await import("./key-templates.mjs");
-    await checkTemplates({ api, base, cookie, dbs });
-    const { checkCacheConfig } = await import("./cache-config.mjs");
-    await checkCacheConfig({ api, base, cookie, dbs });
+    // Replace-mode import intentionally removes every visible combo. Run its
+    // suite in a separate process with a fresh pair of disposable databases.
+    if (process.argv.includes("--combos")) {
+      const { checkCombos } = await import("./combos.mjs");
+      await checkCombos({ api, base, cookie, dbs });
+    } else {
+      const { checkUsageReceipts } = await import("./usage-receipts.mjs");
+      await checkUsageReceipts({ api, cookie, base, dbs });
+      const { checkKeyQuota } = await import("./key-quota.mjs");
+      await checkKeyQuota({ api, base, cookie, dbs });
+      const { checkTokenLimits } = await import("./token-limits.mjs");
+      await checkTokenLimits({ api, base, cookie, dbs });
+      const { checkProviderHealth } = await import("./provider-health.mjs");
+      await checkProviderHealth({ api, cookie, base, dbs });
+      const { checkRankings } = await import("./rankings.mjs");
+      await checkRankings({ api, cookie, base, dbs });
+      await arena.compare({ api, cookie, base, dbs });
+      await arena.timer(env, home);
+      await stats.compare({ base, api, cookie, data, reference });
+      await stats.checkTimer(env, join(home, "timer"));
+      const { checkOpenRouter } = await import("./openrouter.mjs");
+      await checkOpenRouter({ base, api, cookie, dbs });
+      await checkKeyGroups({ base, api, cookie, dbs });
+      const { checkRotation } = await import("./key-rotation.mjs");
+      await checkRotation({ base, api, cookie, dbs });
+      const { checkQdrant } = await import("./qdrant.mjs");
+      await checkQdrant({ api, base, cookie, dbs });
+      const { checkTemplates } = await import("./key-templates.mjs");
+      await checkTemplates({ api, base, cookie, dbs });
+      const { checkCacheConfig } = await import("./cache-config.mjs");
+      await checkCacheConfig({ api, base, cookie, dbs });
+    }
   } finally {
     dbs[0].close();
     const { flushPayloadTraffic } = await import("../../src/lib/db/proxyTraffic.ts");

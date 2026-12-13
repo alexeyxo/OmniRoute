@@ -1,5 +1,5 @@
 mod deprecated;
-mod inbox;
+pub(crate) mod inbox;
 pub(crate) mod models;
 mod rankings;
 use super::*;

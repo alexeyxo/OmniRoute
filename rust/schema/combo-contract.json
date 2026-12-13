@@ -1,0 +1,3455 @@
+{
+  "defs": [
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-zA-Z0-9_/.\\-\\[\\] ]+$",
+      "trim": true
+    },
+    {
+      "type": "string",
+      "maxLength": 2000
+    },
+    {
+      "type": "string",
+      "maxLength": 200,
+      "trim": true
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "trim": true
+    },
+    {
+      "type": "string",
+      "const": "model"
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "trim": true
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "trim": true
+    },
+    {
+      "type": "null"
+    },
+    {
+      "anyOf": [
+        6,
+        7
+      ]
+    },
+    {
+      "maxItems": 250,
+      "type": "array",
+      "items": 6
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "trim": true
+    },
+    {
+      "maxItems": 20,
+      "type": "array",
+      "items": 10
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "trim": true
+    },
+    {
+      "default": 0,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    {
+      "type": "boolean"
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "trim": true
+    },
+    {
+      "type": "string",
+      "const": "allow_only"
+    },
+    {
+      "type": "string",
+      "enum": [
+        "Sun",
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat"
+      ]
+    },
+    {
+      "minItems": 1,
+      "maxItems": 7,
+      "type": "array",
+      "items": 17
+    },
+    {
+      "type": "string",
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    {
+      "type": "string"
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "days",
+          18
+        ],
+        [
+          "start",
+          19
+        ],
+        [
+          "end",
+          20
+        ]
+      ],
+      "required": [
+        "days",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "minItems": 1,
+      "maxItems": 32,
+      "type": "array",
+      "items": 21
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "timezone",
+          15
+        ],
+        [
+          "mode",
+          16
+        ],
+        [
+          "windows",
+          22
+        ]
+      ],
+      "required": [
+        "timezone",
+        "windows"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "kind",
+          4
+        ],
+        [
+          "provider",
+          5
+        ],
+        [
+          "providerId",
+          5
+        ],
+        [
+          "model",
+          3
+        ],
+        [
+          "connectionId",
+          8
+        ],
+        [
+          "allowedConnectionIds",
+          9
+        ],
+        [
+          "tags",
+          11
+        ],
+        [
+          "prompt",
+          12
+        ],
+        [
+          "id",
+          6
+        ],
+        [
+          "weight",
+          13
+        ],
+        [
+          "label",
+          6
+        ],
+        [
+          "fallbackOnlyOnQuotaExhaustion",
+          14
+        ],
+        [
+          "schedule",
+          23
+        ]
+      ],
+      "required": [
+        "model"
+      ]
+    },
+    {
+      "type": "string",
+      "const": "combo-ref"
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "kind",
+          25
+        ],
+        [
+          "comboName",
+          10
+        ],
+        [
+          "id",
+          6
+        ],
+        [
+          "weight",
+          13
+        ],
+        [
+          "label",
+          6
+        ],
+        [
+          "fallbackOnlyOnQuotaExhaustion",
+          14
+        ],
+        [
+          "schedule",
+          23
+        ]
+      ],
+      "required": [
+        "kind",
+        "comboName"
+      ]
+    },
+    {
+      "anyOf": [
+        3,
+        24,
+        26
+      ]
+    },
+    {
+      "minItems": 1,
+      "type": "array",
+      "items": 27
+    },
+    {
+      "default": "priority",
+      "type": "string",
+      "enum": [
+        "priority",
+        "weighted",
+        "round-robin",
+        "context-relay",
+        "fill-first",
+        "p2c",
+        "random",
+        "least-used",
+        "cost-optimized",
+        "reset-aware",
+        "reset-window",
+        "expiry-first",
+        "headroom",
+        "quota-weighted",
+        "strict-random",
+        "auto",
+        "lkgp",
+        "context-optimized",
+        "cache-optimized",
+        "fusion",
+        "pipeline",
+        "jev"
+      ]
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    {
+      "maxItems": 50,
+      "type": "array",
+      "items": 30
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "exists",
+        "nonEmpty",
+        "equals",
+        "notEquals"
+      ]
+    },
+    {
+      "type": "string",
+      "maxLength": 1000
+    },
+    {
+      "type": "number"
+    },
+    {
+      "anyOf": [
+        34,
+        35,
+        14
+      ]
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "path",
+          3
+        ],
+        [
+          "condition",
+          33
+        ],
+        [
+          "value",
+          36
+        ]
+      ],
+      "required": [
+        "path",
+        "condition"
+      ]
+    },
+    {
+      "maxItems": 20,
+      "type": "array",
+      "items": 37
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "forbiddenSubstrings",
+          31
+        ],
+        [
+          "requiredSubstrings",
+          31
+        ],
+        [
+          "minContentLength",
+          32
+        ],
+        [
+          "jsonPathPredicates",
+          38
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "string",
+      "enum": [
+        "priority",
+        "weighted",
+        "round-robin",
+        "context-relay",
+        "fill-first",
+        "p2c",
+        "random",
+        "least-used",
+        "cost-optimized",
+        "reset-aware",
+        "reset-window",
+        "expiry-first",
+        "headroom",
+        "quota-weighted",
+        "strict-random",
+        "auto",
+        "lkgp",
+        "context-optimized",
+        "cache-optimized",
+        "fusion",
+        "pipeline",
+        "jev"
+      ]
+    },
+    {
+      "type": "string",
+      "maxLength": 4000,
+      "trim": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 9007199254740991,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 120000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 30000,
+      "coerce": true
+    },
+    {
+      "type": "number",
+      "minimum": 0.5,
+      "maximum": 0.94,
+      "coerce": true
+    },
+    {
+      "maxItems": 10,
+      "type": "array",
+      "items": 10
+    },
+    {
+      "type": "integer",
+      "minimum": 5,
+      "maximum": 100,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "flatten",
+        "execute"
+      ]
+    },
+    {
+      "type": "string",
+      "enum": [
+        "skip",
+        "drop"
+      ]
+    },
+    {
+      "type": "string",
+      "enum": [
+        "off",
+        "lite",
+        "standard",
+        "aggressive",
+        "ultra",
+        "rtk",
+        "stacked",
+        "codex-responses",
+        "omniglyph"
+      ]
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 300000,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "schema-locked",
+        "standard"
+      ]
+    },
+    {
+      "type": "string",
+      "minLength": 1
+    },
+    {
+      "type": "array",
+      "items": 62
+    },
+    {
+      "type": "string",
+      "enum": [
+        "preferred",
+        "normal",
+        "reserve",
+        "excluded"
+      ]
+    },
+    {
+      "type": "object",
+      "propertyNames": 6,
+      "additionalProperties": 64
+    },
+    {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "default": 0.05,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "default": 0.08,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "default": 0,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "default": 0.0476,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "default": 0.03,
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "quota",
+          66
+        ],
+        [
+          "health",
+          66
+        ],
+        [
+          "costInv",
+          66
+        ],
+        [
+          "latencyInv",
+          66
+        ],
+        [
+          "taskFit",
+          66
+        ],
+        [
+          "stability",
+          66
+        ],
+        [
+          "tierPriority",
+          67
+        ],
+        [
+          "tierAffinity",
+          67
+        ],
+        [
+          "specificityMatch",
+          67
+        ],
+        [
+          "contextAffinity",
+          68
+        ],
+        [
+          "cacheAffinity",
+          69
+        ],
+        [
+          "sessionAvailability",
+          67
+        ],
+        [
+          "resetWindowAffinity",
+          69
+        ],
+        [
+          "connectionDensity",
+          70
+        ],
+        [
+          "quality",
+          71
+        ],
+        [
+          "reliability",
+          69
+        ]
+      ],
+      "required": [
+        "quota",
+        "health",
+        "costInv",
+        "latencyInv",
+        "taskFit",
+        "stability"
+      ]
+    },
+    {
+      "type": "string",
+      "maxLength": 100
+    },
+    {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    {
+      "type": "integer",
+      "exclusiveMinimum": 0,
+      "maximum": 300000,
+      "coerce": true
+    },
+    {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "coerce": true
+    },
+    {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000000,
+      "coerce": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "targetP95Ms",
+          75
+        ],
+        [
+          "maxErrorRate",
+          76
+        ],
+        [
+          "maxCostPer1MTokens",
+          77
+        ],
+        [
+          "hardConstraints",
+          14
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "string",
+      "maxLength": 500,
+      "trim": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "apiKey",
+          2
+        ],
+        [
+          "baseUrl",
+          79
+        ],
+        [
+          "timeoutMs",
+          50
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "string",
+      "enum": [
+        "systemone",
+        "http",
+        "combo-model"
+      ]
+    },
+    {
+      "type": "string",
+      "enum": [
+        "systemone",
+        "openai-chat"
+      ]
+    },
+    {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 5000,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "trim": true
+    },
+    {
+      "type": "object",
+      "propertyNames": 3,
+      "additionalProperties": 84
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "decider",
+          81
+        ],
+        [
+          "model",
+          6
+        ],
+        [
+          "baseUrl",
+          79
+        ],
+        [
+          "connectionId",
+          6
+        ],
+        [
+          "wire",
+          82
+        ],
+        [
+          "timeoutMs",
+          83
+        ],
+        [
+          "minConfidence",
+          76
+        ],
+        [
+          "descriptions",
+          85
+        ]
+      ],
+      "required": [
+        "decider"
+      ],
+      "additionalProperties": false
+    },
+    {},
+    {
+      "type": "object",
+      "properties": [
+        [
+          "decision",
+          86
+        ]
+      ],
+      "additionalProperties": 87
+    },
+    {
+      "anyOf": [
+        88,
+        7
+      ]
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "trim": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "stepId",
+          6
+        ],
+        [
+          "fallbackTier",
+          10
+        ],
+        [
+          "label",
+          6
+        ],
+        [
+          "description",
+          90
+        ]
+      ],
+      "required": [
+        "stepId"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "propertyNames": 10,
+      "additionalProperties": 91
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "defaultTier",
+          10
+        ],
+        [
+          "tiers",
+          92
+        ]
+      ],
+      "required": [
+        "defaultTier",
+        "tiers"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "leftover",
+        "pace"
+      ]
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600000,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "weekly",
+        "session",
+        "monthly"
+      ]
+    },
+    {
+      "type": "array",
+      "items": 97
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 86400000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64,
+      "coerce": true
+    },
+    {
+      "maxItems": 20,
+      "type": "array",
+      "items": 27
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "enabled",
+          14
+        ],
+        [
+          "targets",
+          101
+        ],
+        [
+          "sampleRate",
+          76
+        ],
+        [
+          "maxTargets",
+          54
+        ],
+        [
+          "timeoutMs",
+          47
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "maxItems": 50,
+      "type": "array",
+      "items": 6
+    },
+    {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 8760,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 300000,
+      "coerce": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "enabled",
+          14
+        ],
+        [
+          "suiteIds",
+          103
+        ],
+        [
+          "maxAgeHours",
+          104
+        ],
+        [
+          "minCases",
+          105
+        ],
+        [
+          "qualityWeight",
+          76
+        ],
+        [
+          "latencyWeight",
+          76
+        ],
+        [
+          "cacheTtlMs",
+          106
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 120000,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 600000,
+      "coerce": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "minPanel",
+          108
+        ],
+        [
+          "stragglerGraceMs",
+          109
+        ],
+        [
+          "panelHardTimeoutMs",
+          110
+        ],
+        [
+          "maxPanel",
+          55
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 10000,
+      "maximum": 4000000,
+      "coerce": true
+    },
+    {
+      "type": "number",
+      "minimum": 0.25,
+      "maximum": 0.95,
+      "coerce": true
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 500000,
+      "coerce": true
+    },
+    {
+      "type": "object",
+      "propertyNames": 6,
+      "additionalProperties": 113
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "enabled",
+          14
+        ],
+        [
+          "defaultMaxChars",
+          113
+        ],
+        [
+          "targetRatio",
+          114
+        ],
+        [
+          "toolResultMaxChars",
+          115
+        ],
+        [
+          "modelMaxChars",
+          116
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "enabled",
+          14
+        ],
+        [
+          "maxToolRounds",
+          112
+        ],
+        [
+          "contextCompaction",
+          117
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10000000,
+      "coerce": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "strict",
+        "lenient"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "minContextWindow",
+          119
+        ],
+        [
+          "maxContextWindow",
+          119
+        ],
+        [
+          "preferLargeContext",
+          14
+        ],
+        [
+          "contextFilterMode",
+          120
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "string",
+      "trim": true
+    },
+    {
+      "type": "string",
+      "enum": [
+        "manual",
+        "provider",
+        "score",
+        "name"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "method",
+          123
+        ]
+      ],
+      "required": [
+        "method"
+      ],
+      "additionalProperties": 87
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "responseValidation",
+          39
+        ],
+        [
+          "strategy",
+          40
+        ],
+        [
+          "jevInstructions",
+          41
+        ],
+        [
+          "maxRetries",
+          42
+        ],
+        [
+          "retryDelayMs",
+          43
+        ],
+        [
+          "fallbackDelayMs",
+          43
+        ],
+        [
+          "timeoutMs",
+          44
+        ],
+        [
+          "targetTimeoutMs",
+          45
+        ],
+        [
+          "comboTimeoutMs",
+          45
+        ],
+        [
+          "concurrencyPerModel",
+          46
+        ],
+        [
+          "queueTimeoutMs",
+          47
+        ],
+        [
+          "queueDepth",
+          48
+        ],
+        [
+          "stickyRoundRobinLimit",
+          49
+        ],
+        [
+          "disableSessionStickiness",
+          14
+        ],
+        [
+          "stickyWeightedLimit",
+          49
+        ],
+        [
+          "healthCheckEnabled",
+          14
+        ],
+        [
+          "healthCheckTimeoutMs",
+          50
+        ],
+        [
+          "handoffThreshold",
+          51
+        ],
+        [
+          "handoffModel",
+          2
+        ],
+        [
+          "handoffProviders",
+          52
+        ],
+        [
+          "maxMessagesForSummary",
+          53
+        ],
+        [
+          "maxComboDepth",
+          54
+        ],
+        [
+          "maxGlobalAttempts",
+          55
+        ],
+        [
+          "nestedComboMode",
+          56
+        ],
+        [
+          "trackMetrics",
+          14
+        ],
+        [
+          "reasoningTokenBufferEnabled",
+          14
+        ],
+        [
+          "retainReasoningBeforeAnswer",
+          14
+        ],
+        [
+          "reasoningCheckpointProviders",
+          11
+        ],
+        [
+          "resumeStreamFromCheckpoint",
+          14
+        ],
+        [
+          "outputLimitAdvisory",
+          14
+        ],
+        [
+          "reasoningTransportFallback",
+          57
+        ],
+        [
+          "compressionMode",
+          58
+        ],
+        [
+          "comboCooldownWaitEnabled",
+          14
+        ],
+        [
+          "failoverBeforeRetry",
+          14
+        ],
+        [
+          "maxSetRetries",
+          42
+        ],
+        [
+          "setRetryDelayMs",
+          43
+        ],
+        [
+          "zeroLatencyOptimizationsEnabled",
+          14
+        ],
+        [
+          "hedging",
+          14
+        ],
+        [
+          "hedgeDelayMs",
+          43
+        ],
+        [
+          "fallbackCompressionMode",
+          58
+        ],
+        [
+          "fallbackCompressionThreshold",
+          59
+        ],
+        [
+          "predictiveTtftMs",
+          60
+        ],
+        [
+          "relayMode",
+          61
+        ],
+        [
+          "candidatePool",
+          63
+        ],
+        [
+          "accountPreferences",
+          65
+        ],
+        [
+          "weights",
+          72
+        ],
+        [
+          "modePack",
+          73
+        ],
+        [
+          "budgetCap",
+          74
+        ],
+        [
+          "explorationRate",
+          66
+        ],
+        [
+          "routerStrategy",
+          20
+        ],
+        [
+          "slaTargetP95Ms",
+          75
+        ],
+        [
+          "slaMaxErrorRate",
+          76
+        ],
+        [
+          "slaMaxCostPer1MTokens",
+          77
+        ],
+        [
+          "slaHardConstraints",
+          14
+        ],
+        [
+          "sla",
+          78
+        ],
+        [
+          "nadir",
+          80
+        ],
+        [
+          "decision",
+          86
+        ],
+        [
+          "auto",
+          89
+        ],
+        [
+          "compositeTiers",
+          93
+        ],
+        [
+          "resetAwareSessionWeight",
+          94
+        ],
+        [
+          "resetAwareWeeklyWeight",
+          94
+        ],
+        [
+          "resetAwareTieBandPercent",
+          94
+        ],
+        [
+          "resetAwareExhaustionGuardPercent",
+          94
+        ],
+        [
+          "resetAwareNoQuotaFloor",
+          76
+        ],
+        [
+          "quotaWeightedFloorPercent",
+          94
+        ],
+        [
+          "quotaWeightedScoring",
+          95
+        ],
+        [
+          "resetAwareQuotaCacheTtlMs",
+          60
+        ],
+        [
+          "resetAwareQuotaCacheMaxStaleMs",
+          96
+        ],
+        [
+          "resetWindowWindows",
+          98
+        ],
+        [
+          "resetWindowIncludeSession",
+          14
+        ],
+        [
+          "resetWindowTieBandMs",
+          99
+        ],
+        [
+          "resetWindowQuotaCacheTtlMs",
+          60
+        ],
+        [
+          "resetWindowQuotaCacheMaxStaleMs",
+          96
+        ],
+        [
+          "connectionAwareExpansion",
+          14
+        ],
+        [
+          "connectionAwareExpansionMaxPerTarget",
+          100
+        ],
+        [
+          "shadowRouting",
+          102
+        ],
+        [
+          "evalRouting",
+          107
+        ],
+        [
+          "judgeModel",
+          2
+        ],
+        [
+          "fusionTuning",
+          111
+        ],
+        [
+          "agenticOrchestration",
+          118
+        ],
+        [
+          "contextRequirements",
+          121
+        ],
+        [
+          "service_tier",
+          122
+        ],
+        [
+          "serviceTier",
+          122
+        ],
+        [
+          "modelSort",
+          124
+        ]
+      ],
+      "additionalProperties": 87
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "models",
+          28
+        ],
+        [
+          "strategy",
+          29
+        ],
+        [
+          "config",
+          125
+        ]
+      ],
+      "required": [
+        "models"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "chat",
+          126
+        ],
+        [
+          "search",
+          126
+        ],
+        [
+          "web-fetch",
+          126
+        ],
+        [
+          "embeddings",
+          126
+        ],
+        [
+          "rerank",
+          126
+        ],
+        [
+          "images",
+          126
+        ],
+        [
+          "image-edits",
+          126
+        ],
+        [
+          "videos",
+          126
+        ],
+        [
+          "music",
+          126
+        ],
+        [
+          "ocr",
+          126
+        ],
+        [
+          "audio-speech",
+          126
+        ],
+        [
+          "audio-transcriptions",
+          126
+        ],
+        [
+          "audio-translations",
+          126
+        ],
+        [
+          "audio-generation",
+          126
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "string",
+      "enum": [
+        "on-switch",
+        "always",
+        "on-error"
+      ]
+    },
+    {
+      "maxItems": 50,
+      "type": "array",
+      "items": 10
+    },
+    {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10080,
+      "coerce": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "enabled",
+          14
+        ],
+        [
+          "trigger",
+          128
+        ],
+        [
+          "providerAllowlist",
+          129
+        ],
+        [
+          "maxMessagesForSummary",
+          53
+        ],
+        [
+          "handoffModel",
+          2
+        ],
+        [
+          "ttlMinutes",
+          130
+        ],
+        [
+          "preserveSystemPrompt",
+          14
+        ],
+        [
+          "relayMode",
+          61
+        ]
+      ],
+      "additionalProperties": false
+    },
+    {
+      "maxItems": 100,
+      "type": "array",
+      "items": 6
+    },
+    {
+      "maxItems": 100,
+      "type": "array",
+      "items": 10
+    },
+    {
+      "type": "string",
+      "maxLength": 50000
+    },
+    {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 2000000
+    },
+    {
+      "type": "string",
+      "pattern": "^\\d+$"
+    },
+    {
+      "anyOf": [
+        136,
+        7
+      ]
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "name",
+          0
+        ],
+        [
+          "description",
+          1
+        ],
+        [
+          "displayName",
+          2
+        ],
+        [
+          "models",
+          28
+        ],
+        [
+          "strategy",
+          29
+        ],
+        [
+          "config",
+          125
+        ],
+        [
+          "routes",
+          127
+        ],
+        [
+          "universal_handoff",
+          131
+        ],
+        [
+          "universalHandoff",
+          131
+        ],
+        [
+          "allowedProviders",
+          132
+        ],
+        [
+          "allowedModelFamilies",
+          133
+        ],
+        [
+          "system_message",
+          134
+        ],
+        [
+          "tool_filter_regex",
+          34
+        ],
+        [
+          "context_cache_protection",
+          14
+        ],
+        [
+          "context_length",
+          135
+        ],
+        [
+          "dimensions",
+          137
+        ]
+      ],
+      "required": [
+        "name",
+        "models"
+      ]
+    },
+    {
+      "anyOf": [
+        1,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        2,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        127,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        132,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        133,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        134,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        34,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        14,
+        7
+      ]
+    },
+    {
+      "anyOf": [
+        135,
+        7
+      ]
+    },
+    {
+      "type": "string",
+      "const": ""
+    },
+    {
+      "anyOf": [
+        148,
+        58
+      ]
+    },
+    {
+      "anyOf": [
+        131,
+        7
+      ]
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "name",
+          0
+        ],
+        [
+          "description",
+          139
+        ],
+        [
+          "displayName",
+          140
+        ],
+        [
+          "models",
+          28
+        ],
+        [
+          "strategy",
+          40
+        ],
+        [
+          "config",
+          125
+        ],
+        [
+          "routes",
+          141
+        ],
+        [
+          "isActive",
+          14
+        ],
+        [
+          "isHidden",
+          14
+        ],
+        [
+          "allowedProviders",
+          142
+        ],
+        [
+          "allowedModelFamilies",
+          143
+        ],
+        [
+          "overrideAllowedProviders",
+          14
+        ],
+        [
+          "system_message",
+          144
+        ],
+        [
+          "tool_filter_regex",
+          145
+        ],
+        [
+          "context_cache_protection",
+          146
+        ],
+        [
+          "context_length",
+          147
+        ],
+        [
+          "compressionOverride",
+          149
+        ],
+        [
+          "universal_handoff",
+          150
+        ],
+        [
+          "universalHandoff",
+          150
+        ],
+        [
+          "dimensions",
+          137
+        ]
+      ]
+    },
+    {
+      "type": "string",
+      "minLength": 1,
+      "trim": true
+    },
+    {
+      "type": "object",
+      "properties": [
+        [
+          "name",
+          152
+        ],
+        [
+          "strategy",
+          40
+        ]
+      ],
+      "required": [
+        "name"
+      ]
+    }
+  ],
+  "schemas": {
+    "create": 138,
+    "update": 151,
+    "duplicate": 153
+  },
+  "errors": {
+    "COMBO_001": {
+      "code": "COMBO_001",
+      "message": "Request body is not valid JSON",
+      "category": "COMBO"
+    },
+    "COMBO_002": {
+      "code": "COMBO_002",
+      "message": "One or more combo fields are invalid",
+      "category": "COMBO"
+    },
+    "COMBO_003": {
+      "code": "COMBO_003",
+      "message": "Composite tier configuration is invalid",
+      "category": "COMBO"
+    },
+    "COMBO_004": {
+      "code": "COMBO_004",
+      "message": "A combo with this name already exists",
+      "category": "COMBO"
+    },
+    "COMBO_005": {
+      "code": "COMBO_005",
+      "message": "Combo reference graph is invalid (cycle or excessive depth)",
+      "category": "COMBO"
+    },
+    "COMBO_006": {
+      "code": "COMBO_006",
+      "message": "This combo is managed by Quota Share and cannot be modified here",
+      "category": "COMBO"
+    },
+    "COMBO_007": {
+      "code": "COMBO_007",
+      "message": "Combo not found",
+      "category": "COMBO"
+    },
+    "COMBO_008": {
+      "code": "COMBO_008",
+      "message": "Combo target violates its provider or model family invariant",
+      "category": "COMBO"
+    },
+    "COMBO_009": {
+      "code": "COMBO_009",
+      "message": "This combo is still referenced by another combo",
+      "category": "COMBO"
+    },
+    "INTERNAL_001": {
+      "code": "INTERNAL_001",
+      "message": "Internal server error",
+      "category": "INTERNAL"
+    }
+  },
+  "aliases": {
+    "aiml": "aimlapi",
+    "mlx-gemma": "mlx-gemma",
+    "mlx-qwen": "mlx-qwen",
+    "ollamacloud": "ollama-cloud",
+    "synthetic": "synthetic",
+    "ideo": "ideogram",
+    "friendli": "friendliai",
+    "adp-web": "adapta-web",
+    "nw": "notion-web",
+    "anthropic": "anthropic",
+    "samba": "sambanova",
+    "upstage": "upstage",
+    "deepai": "deepai",
+    "nebius": "nebius",
+    "fireworks": "fireworks",
+    "fb": "freebuff",
+    "llamagate": "llamagate",
+    "glm": "glm",
+    "glmt": "glmt",
+    "glmcn": "glm-cn",
+    "tr": "trae",
+    "ms-web": "muse-spark-web",
+    "lma": "lmarena",
+    "kc": "kilocode",
+    "wb": "workbuddy",
+    "gh": "github",
+    "ghe-copilot": "ghe-copilot",
+    "dify": "dify",
+    "ovh": "ovhcloud",
+    "cc": "claude",
+    "cw": "claude-web",
+    "cfp": "cloudflare-playground",
+    "bedrock": "bedrock",
+    "in-ai": "inner-ai",
+    "if": "qoder",
+    "qww": "qwenwork",
+    "qwwe": "qwenwork-enterprise",
+    "mimo": "xiaomi-mimo",
+    "mimotp": "xiaomi-mimo-token-plan",
+    "codestral": "codestral",
+    "wandb": "wandb",
+    "predibase": "predibase",
+    "baichuan": "baichuan",
+    "yi": "yi",
+    "ds": "deepseek",
+    "dh": "dothoosh",
+    "ds-web": "deepseek-web",
+    "dgrid": "dgrid",
+    "bai": "bai",
+    "qiniu": "qiniu",
+    "kmca": "kimi-coding-apikey",
+    "kmc": "kimi-coding",
+    "kimi": "kimi",
+    "kimi-web": "kimi-web",
+    "groq": "groq",
+    "inet": "inference-net",
+    "hetzner": "hetzner",
+    "grokified": "grokified",
+    "replicate": "replicate",
+    "cerebrium": "cerebrium",
+    "llm7": "llm7",
+    "cerebras": "cerebras",
+    "charm-hyper": "charm-hyper",
+    "nube": "nube",
+    "cp": "clinepass",
+    "sparkdesk": "sparkdesk",
+    "nlpc": "nlpcloud",
+    "1min": "oneminai",
+    "nvidia": "nvidia",
+    "af": "api-airforce",
+    "mistral": "mistral",
+    "together": "together",
+    "cohere": "cohere",
+    "cu": "cursor",
+    "cua": "cursor-api",
+    "volcengine": "volcengine",
+    "veap": "volcengine-agent-plan",
+    "vecp": "volcengine-coding-plan",
+    "fta": "freetheai",
+    "g4fgroq": "g4f-groq",
+    "g4fgem": "g4f-gemini",
+    "g4fpol": "g4f-pollinations",
+    "g4foll": "g4f-ollama",
+    "g4fnv": "g4f-nvidia",
+    "tencent": "tencent",
+    "coze": "coze",
+    "ai21": "ai21",
+    "publicai": "publicai",
+    "featherless": "featherless-ai",
+    "antigravity": "antigravity",
+    "openai": "openai",
+    "snowflake": "snowflake",
+    "hf": "huggingface",
+    "faik": "freeaiapikey",
+    "qwc": "qwen-cloud",
+    "qct": "qwen-cloud-token-plan",
+    "zw": "zai-web",
+    "modal": "modal",
+    "zm": "zenmux",
+    "leo": "leonardo",
+    "gw": "grok-web",
+    "kie": "kie",
+    "monster": "monsterapi",
+    "ms": "modelscope",
+    "sensenova": "sensenova",
+    "hyp": "hyperbolic",
+    "lambda": "lambda-ai",
+    "runcrate": "runcrate",
+    "t3chat": "t3-web",
+    "cnl": "conol-web",
+    "cpl": "chatplayground",
+    "iflytek": "iflytek",
+    "crof": "crof",
+    "moonshot": "moonshot",
+    "poe": "poe",
+    "bzl": "bazaarlink",
+    "pplx": "perplexity",
+    "pplx-agent": "perplexity-agent",
+    "pplx-web": "perplexity-web",
+    "minimax": "minimax",
+    "minimax-cn": "minimax-cn",
+    "hp": "haiper",
+    "bytez": "bytez",
+    "bb": "blackbox",
+    "bb-web": "blackbox-web",
+    "unc": "uncloseai",
+    "nscale": "nscale",
+    "cgpt-codex": "chatgpt-web-codex",
+    "chatgpt-web": "chatgpt-web",
+    "openrouter": "openrouter",
+    "cinf": "cheaperinference",
+    "openvecta": "openvecta",
+    "of": "openference",
+    "ofa": "openference-api",
+    "orcarouter": "orcarouter",
+    "copilot-web": "copilot-web",
+    "m365copilot": "copilot-m365-web",
+    "stepfun": "stepfun",
+    "fmd": "freemodel-dev",
+    "glb-gmi": "gitlawb-gmi",
+    "glb": "gitlawb",
+    "liquid": "liquid",
+    "arcee": "arcee-ai",
+    "deepinfra": "deepinfra",
+    "agy": "antigravity",
+    "agnes": "agnes",
+    "agnescn": "agnes-cn",
+    "aihorde": "aihorde",
+    "ainative": "ainative",
+    "aion": "aion",
+    "udio": "udio",
+    "lc": "longcat",
+    "vp": "vertex-partner",
+    "vertex": "vertex",
+    "ddgw": "duckduckgo-web",
+    "xai": "xai",
+    "xao": "xai-oauth",
+    "morph": "morph",
+    "siliconflow": "siliconflow",
+    "gld": "gitlab-duo",
+    "cmd": "command-code",
+    "novita": "novita",
+    "regolo": "regolo",
+    "devin-desktop": "devin-desktop",
+    "zc": "zcode",
+    "mmcode": "minimax-code",
+    "zed-hosted": "zed-hosted",
+    "nanogpt": "nanogpt",
+    "nan": "nan",
+    "apmix": "apmix",
+    "scw": "scaleway",
+    "agentrouter": "agentrouter",
+    "zai": "zai",
+    "bigmodel": "bigmodel",
+    "huggingchat": "huggingchat",
+    "ybw": "yuanbao-web",
+    "ntw": "notrack-web",
+    "tasw": "tencent-aistudio-web",
+    "galadriel": "galadriel",
+    "qianfan": "qianfan",
+    "meta": "meta-llama",
+    "cf": "cloudflare-ai",
+    "nous": "nous-research",
+    "ali": "alibaba",
+    "ali-cn": "alibaba-cn",
+    "doubao": "doubao",
+    "db": "doubao-web",
+    "kg": "kilo-gateway",
+    "bcp": "bailian-coding-plan",
+    "gigachat": "gigachat",
+    "dv": "devin-cli",
+    "dva": "devin-cli-agentic",
+    "aug": "auggie",
+    "chutes": "chutes",
+    "chenzk": "chenzk",
+    "factory": "factory",
+    "databricks": "databricks",
+    "reka": "reka",
+    "typhoon": "typhoon",
+    "inception": "inception",
+    "sarvam": "sarvam",
+    "writer": "writer",
+    "plamo": "plamo",
+    "clova": "clova-studio",
+    "internlm": "internlm",
+    "ling": "ant-ling",
+    "vag": "vercel-ai-gateway",
+    "v0": "v0-vercel",
+    "opencode-zen": "opencode-zen",
+    "opencode-go": "opencode-go",
+    "ocs": "opencode-server",
+    "dahl": "dahl",
+    "maritalk": "maritalk",
+    "baseten": "baseten",
+    "gemini": "gemini",
+    "gweb": "gemini-web",
+    "cl": "cline",
+    "heroku": "heroku",
+    "bm": "bluesminds",
+    "baidu": "baidu",
+    "pol": "pollinations",
+    "veo-free": "veoaifree-web",
+    "cx": "codex",
+    "chatgpt": "chatgpt",
+    "cxa": "codex-app-server",
+    "mx": "maxai",
+    "ucn": "uc",
+    "ucd": "uc-direct",
+    "venice": "venice",
+    "kr": "kiro",
+    "bpm": "byteplus",
+    "cheapllm-shop": "cheapllm-shop",
+    "gizmo": "gizmo",
+    "kiosapi": "kiosapi",
+    "plugsky": "plugsky",
+    "septor": "septor",
+    "meldport": "meldport",
+    "lucidity": "lucidity",
+    "cherryin": "cherryin",
+    "neosantara": "neosantara",
+    "amazon-nova": "amazon-nova",
+    "shengsuanyun": "shengsuanyun",
+    "nabh-cloud": "nabh-cloud",
+    "libertai": "libertai",
+    "apertis": "apertis",
+    "modelverse": "modelverse",
+    "kymaapi": "kymaapi",
+    "atria-asi": "atria-asi",
+    "synap": "synap",
+    "bee-heossi": "bee-heossi",
+    "miapi": "miapi",
+    "simplellm": "simplellm",
+    "aihubmix": "aihubmix",
+    "infron": "infron",
+    "zro": "zro",
+    "wallaby": "wallaby",
+    "impossibl": "impossibl",
+    "gonkarouter": "gonkarouter",
+    "vectoree": "vectoree",
+    "routerplex": "routerplex",
+    "standardcompute": "standardcompute",
+    "hpc-ai": "hpc-ai",
+    "the-grid": "the-grid",
+    "reflection-ai": "reflection-ai",
+    "cometapi": "cometapi",
+    "edenai-run": "edenai-run",
+    "crusoecloud": "crusoecloud",
+    "gmi-serving": "gmi-serving",
+    "aiand": "aiand",
+    "coralbricks": "coralbricks",
+    "cortecs": "cortecs",
+    "tensormesh": "tensormesh",
+    "runanywhere": "runanywhere",
+    "bilibili-index-translate": "bilibili-index-translate",
+    "hanzo": "hanzo",
+    "unisound": "unisound",
+    "infini-ai": "infini-ai",
+    "router9": "router9",
+    "inferbase": "inferbase",
+    "jamaibase": "jamaibase",
+    "compactif": "compactif",
+    "helicone": "helicone",
+    "therouter": "therouter",
+    "hostinger": "hostinger",
+    "inferenceapis": "inferenceapis",
+    "parasail": "parasail",
+    "prisminference": "prisminference",
+    "openinfer": "openinfer",
+    "scx": "scx",
+    "crazyrouter": "crazyrouter",
+    "dreamprompting": "dreamprompting",
+    "rewind": "rewind",
+    "siliconflow-cn": "siliconflow-cn",
+    "netwrck": "netwrck",
+    "amux": "amux",
+    "apimart": "apimart",
+    "ifm": "ifm",
+    "ospreyai": "ospreyai",
+    "refuseless": "refuseless",
+    "cubence": "cubence",
+    "fenno": "fenno",
+    "packycode": "packycode",
+    "closeai-proxy": "closeai-proxy",
+    "dmxapi": "dmxapi",
+    "88api": "88api",
+    "aicodewith": "aicodewith",
+    "aigocode": "aigocode",
+    "aigc2d": "aigc2d",
+    "aicoming-top": "aicoming-top",
+    "alltokens": "alltokens",
+    "wafer": "wafer",
+    "oad": "openadapter",
+    "dai": "dit",
+    "trk": "tokenrouter",
+    "tk": "token-kiosk",
+    "gc": "grok-cli",
+    "cbcn": "codebuddy-cn",
+    "cbai": "codebuddy-intl",
+    "pn": "pioneer",
+    "zmf": "zenmux-free",
+    "tcw": "tinycms-web",
+    "sumopod": "sumopod",
+    "x5lab": "x5lab",
+    "kenari": "kenari",
+    "navy": "navy",
+    "nara": "nara",
+    "xkiro": "xkiro",
+    "opper": "opper",
+    "requesty": "requesty",
+    "sealion": "sealion",
+    "routeway": "routeway",
+    "digitalocean": "digitalocean",
+    "hcnsec": "hcnsec",
+    "pql": "promptql",
+    "ha": "hyperagent",
+    "mc": "muse-code",
+    "zylo": "zylo-api",
+    "unorouter": "unorouter",
+    "naga": "naga-ac",
+    "chatanywhere": "chatanywhere",
+    "poolside": "poolside",
+    "fastrouter": "fastrouter",
+    "anyapi": "anyapi",
+    "beatapi": "beatapi",
+    "electronhub": "electronhub",
+    "llmgateway": "llmgateway",
+    "lyceum": "lyceum",
+    "llmkiwi": "llm-kiwi",
+    "literouter": "literouter",
+    "greenpt": "greenpt",
+    "ainetcafe": "ainetcafe",
+    "onomeo": "onomeo",
+    "eurouter": "eurouter",
+    "unifically": "unifically",
+    "pi": "piapi",
+    "ggo": "getgoapi",
+    "lz": "laozhang",
+    "y-api": "y-api",
+    "mnn-ai": "mnn-ai",
+    "meganova-ai": "meganova-ai",
+    "mixlayer": "mixlayer",
+    "speka": "speka",
+    "tokenreply": "tokenreply",
+    "yolo-auto": "yolo-auto",
+    "dxnt": "dxnt",
+    "cloudcode-one": "cloudcode-one",
+    "ofoxai": "ofoxai",
+    "zerolimitai": "zerolimitai",
+    "helyxai": "helyxai",
+    "auriko": "auriko",
+    "poixe-ai": "poixe-ai",
+    "naga-ai": "naga-ai",
+    "chat-oripe": "chat-oripe",
+    "freeinference": "freeinference",
+    "free-ai": "free-ai",
+    "void-ai": "void-ai",
+    "helixmind": "helixmind",
+    "tabitoken": "tabitoken",
+    "logfare": "logfare",
+    "ska": "seekai",
+    "tokenmarket": "tokenmarket",
+    "tokenharbor": "tokenharbor",
+    "jai": "jembatanai",
+    "tm": "twinmind",
+    "stx": "syntx",
+    "daoxe": "daoxe",
+    "gisoo": "gisoo",
+    "demonroute": "demonroute",
+    "paralon": "paraloncloud",
+    "empiriolabs": "empiriolabs",
+    "ac": "atlascloud",
+    "ttoken": "ttoken",
+    "cgpu": "cloudgpu",
+    "subq": "subq",
+    "nace": "nace",
+    "lt": "llmtr",
+    "mll": "martllm",
+    "scaledown": "scaledown",
+    "mb": "megabrain",
+    "opencode": "opencode-zen",
+    "xiaomi": "xiaomi-mimo",
+    "llamacpp": "llama-cpp",
+    "mdl": "modal",
+    "copilot": "copilot-web",
+    "azure": "azure-openai",
+    "ven": "venice-web",
+    "ollama": "ollama-local",
+    "lmstudio": "lm-studio",
+    "dmr": "docker-model-runner",
+    "ooba": "oobabooga",
+    "cpa": "cliproxyapi",
+    "nr": "9router",
+    "aq": "amazon-q",
+    "wbai": "workbuddy",
+    "horde": "aihorde"
+  },
+  "noAuth": [
+    "aihorde",
+    "aug",
+    "auggie",
+    "bilibili-index-translate",
+    "cfp",
+    "cloudflare-playground",
+    "codex-app-server",
+    "cxa",
+    "ddgw",
+    "devin-cli-agentic",
+    "duckduckgo-web",
+    "dva",
+    "horde",
+    "minimax-code",
+    "mmcode",
+    "veo-free",
+    "veoaifree-web",
+    "zc",
+    "zcode"
+  ],
+  "occupied": [
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.6-flash-low"
+  ],
+  "claude": [
+    [
+      "claude-fable-5-2",
+      "cc/claude-fable-5-2"
+    ],
+    [
+      "claude-fable-5-1",
+      "cc/claude-fable-5-1"
+    ],
+    [
+      "claude-fable-5",
+      "cc/claude-fable-5"
+    ],
+    [
+      "claude-opus-5",
+      "cc/claude-opus-5"
+    ],
+    [
+      "claude-opus-5-5",
+      "cc/claude-opus-5-5"
+    ],
+    [
+      "claude-opus-4-8",
+      "cc/claude-opus-4-8"
+    ],
+    [
+      "claude-opus-4-7",
+      "cc/claude-opus-4-7"
+    ],
+    [
+      "claude-opus-4-6",
+      "cc/claude-opus-4-6"
+    ],
+    [
+      "claude-opus-4-5-20251101",
+      "cc/claude-opus-4-5-20251101"
+    ],
+    [
+      "claude-sonnet-5",
+      "cc/claude-sonnet-5"
+    ],
+    [
+      "claude-sonnet-5-5",
+      "cc/claude-sonnet-5-5"
+    ],
+    [
+      "claude-sonnet-4-6",
+      "cc/claude-sonnet-4-6"
+    ],
+    [
+      "claude-sonnet-4-5-20250929",
+      "cc/claude-sonnet-4-5-20250929"
+    ],
+    [
+      "claude-haiku-4-5-20251001",
+      "cc/claude-haiku-4-5-20251001"
+    ],
+    [
+      "claude-haiku-5-5",
+      "cc/claude-haiku-5-5"
+    ],
+    [
+      "fable",
+      "cc/claude-fable-5-2"
+    ],
+    [
+      "opus",
+      "cc/claude-opus-5"
+    ],
+    [
+      "sonnet",
+      "cc/claude-sonnet-5"
+    ],
+    [
+      "haiku",
+      "cc/claude-haiku-4-5-20251001"
+    ],
+    [
+      "default",
+      "cc/claude-sonnet-5"
+    ],
+    [
+      "opusplan",
+      "cc/claude-opus-5"
+    ]
+  ],
+  "cursor": [
+    [
+      "auto",
+      "cu/auto"
+    ],
+    [
+      "auto-cost",
+      "cu/auto-cost"
+    ],
+    [
+      "auto-balance",
+      "cu/auto-balance"
+    ],
+    [
+      "auto-intelligence",
+      "cu/auto-intelligence"
+    ],
+    [
+      "cursor-grok-4.7-low-256k",
+      "cu/cursor-grok-4.7-low-256k"
+    ],
+    [
+      "cursor-grok-4.7-low-fast-256k",
+      "cu/cursor-grok-4.7-low-fast-256k"
+    ],
+    [
+      "cursor-grok-4.7-medium-256k",
+      "cu/cursor-grok-4.7-medium-256k"
+    ],
+    [
+      "cursor-grok-4.7-medium-fast-256k",
+      "cu/cursor-grok-4.7-medium-fast-256k"
+    ],
+    [
+      "cursor-grok-4.7-high-256k",
+      "cu/cursor-grok-4.7-high-256k"
+    ],
+    [
+      "cursor-grok-4.7-high-fast-256k",
+      "cu/cursor-grok-4.7-high-fast-256k"
+    ],
+    [
+      "cursor-grok-4.7-xhigh-256k",
+      "cu/cursor-grok-4.7-xhigh-256k"
+    ],
+    [
+      "cursor-grok-4.7-xhigh-fast-256k",
+      "cu/cursor-grok-4.7-xhigh-fast-256k"
+    ],
+    [
+      "cursor-grok-4.7-low-500k",
+      "cu/cursor-grok-4.7-low-500k"
+    ],
+    [
+      "cursor-grok-4.7-low-fast-500k",
+      "cu/cursor-grok-4.7-low-fast-500k"
+    ],
+    [
+      "cursor-grok-4.7-medium-500k",
+      "cu/cursor-grok-4.7-medium-500k"
+    ],
+    [
+      "cursor-grok-4.7-medium-fast-500k",
+      "cu/cursor-grok-4.7-medium-fast-500k"
+    ],
+    [
+      "cursor-grok-4.7-high-500k",
+      "cu/cursor-grok-4.7-high-500k"
+    ],
+    [
+      "cursor-grok-4.7-high-fast-500k",
+      "cu/cursor-grok-4.7-high-fast-500k"
+    ],
+    [
+      "cursor-grok-4.7-xhigh-500k",
+      "cu/cursor-grok-4.7-xhigh-500k"
+    ],
+    [
+      "cursor-grok-4.7-xhigh-fast-500k",
+      "cu/cursor-grok-4.7-xhigh-fast-500k"
+    ],
+    [
+      "cursor-grok-4.6-xhigh-fast",
+      "cu/cursor-grok-4.6-xhigh-fast"
+    ],
+    [
+      "cursor-grok-4.6-xhigh",
+      "cu/cursor-grok-4.6-xhigh"
+    ],
+    [
+      "cursor-grok-4.6-high-fast",
+      "cu/cursor-grok-4.6-high-fast"
+    ],
+    [
+      "cursor-grok-4.6-high",
+      "cu/cursor-grok-4.6-high"
+    ],
+    [
+      "cursor-grok-4.6-medium-fast",
+      "cu/cursor-grok-4.6-medium-fast"
+    ],
+    [
+      "cursor-grok-4.6-medium",
+      "cu/cursor-grok-4.6-medium"
+    ],
+    [
+      "cursor-grok-4.6-low-fast",
+      "cu/cursor-grok-4.6-low-fast"
+    ],
+    [
+      "cursor-grok-4.6-low",
+      "cu/cursor-grok-4.6-low"
+    ],
+    [
+      "composer-2.5-fast",
+      "cu/composer-2.5-fast"
+    ],
+    [
+      "composer-2.5",
+      "cu/composer-2.5"
+    ],
+    [
+      "claude-fable-5-1-thinking-max-1m",
+      "cu/claude-fable-5-1-thinking-max-1m"
+    ],
+    [
+      "claude-fable-5-1-thinking-max",
+      "cu/claude-fable-5-1-thinking-max"
+    ],
+    [
+      "claude-fable-5-1-thinking-xhigh-1m",
+      "cu/claude-fable-5-1-thinking-xhigh-1m"
+    ],
+    [
+      "claude-fable-5-1-thinking-xhigh",
+      "cu/claude-fable-5-1-thinking-xhigh"
+    ],
+    [
+      "claude-fable-5-1-thinking-high-1m",
+      "cu/claude-fable-5-1-thinking-high-1m"
+    ],
+    [
+      "claude-fable-5-1-thinking-high",
+      "cu/claude-fable-5-1-thinking-high"
+    ],
+    [
+      "claude-fable-5-1-thinking-medium-1m",
+      "cu/claude-fable-5-1-thinking-medium-1m"
+    ],
+    [
+      "claude-fable-5-1-thinking-medium",
+      "cu/claude-fable-5-1-thinking-medium"
+    ],
+    [
+      "claude-fable-5-1-thinking-low-1m",
+      "cu/claude-fable-5-1-thinking-low-1m"
+    ],
+    [
+      "claude-fable-5-1-thinking-low",
+      "cu/claude-fable-5-1-thinking-low"
+    ],
+    [
+      "claude-opus-5-5-max-fast",
+      "cu/claude-opus-5-5-max-fast"
+    ],
+    [
+      "claude-opus-5-5-max",
+      "cu/claude-opus-5-5-max"
+    ],
+    [
+      "claude-opus-5-5-xhigh-fast",
+      "cu/claude-opus-5-5-xhigh-fast"
+    ],
+    [
+      "claude-opus-5-5-xhigh",
+      "cu/claude-opus-5-5-xhigh"
+    ],
+    [
+      "claude-opus-5-5-high-fast",
+      "cu/claude-opus-5-5-high-fast"
+    ],
+    [
+      "claude-opus-5-5-high",
+      "cu/claude-opus-5-5-high"
+    ],
+    [
+      "claude-opus-5-5-medium-fast",
+      "cu/claude-opus-5-5-medium-fast"
+    ],
+    [
+      "claude-opus-5-5-medium",
+      "cu/claude-opus-5-5-medium"
+    ],
+    [
+      "claude-opus-5-5-low-fast",
+      "cu/claude-opus-5-5-low-fast"
+    ],
+    [
+      "claude-opus-5-5-low",
+      "cu/claude-opus-5-5-low"
+    ],
+    [
+      "claude-opus-5-thinking-max-fast-1m",
+      "cu/claude-opus-5-thinking-max-fast-1m"
+    ],
+    [
+      "claude-opus-5-thinking-max-fast",
+      "cu/claude-opus-5-thinking-max-fast"
+    ],
+    [
+      "claude-opus-5-thinking-max-1m",
+      "cu/claude-opus-5-thinking-max-1m"
+    ],
+    [
+      "claude-opus-5-thinking-max",
+      "cu/claude-opus-5-thinking-max"
+    ],
+    [
+      "claude-opus-5-thinking-xhigh-fast-1m",
+      "cu/claude-opus-5-thinking-xhigh-fast-1m"
+    ],
+    [
+      "claude-opus-5-thinking-xhigh-fast",
+      "cu/claude-opus-5-thinking-xhigh-fast"
+    ],
+    [
+      "claude-opus-5-thinking-xhigh-1m",
+      "cu/claude-opus-5-thinking-xhigh-1m"
+    ],
+    [
+      "claude-opus-5-thinking-xhigh",
+      "cu/claude-opus-5-thinking-xhigh"
+    ],
+    [
+      "claude-opus-5-thinking-high-fast-1m",
+      "cu/claude-opus-5-thinking-high-fast-1m"
+    ],
+    [
+      "claude-opus-5-thinking-high-fast",
+      "cu/claude-opus-5-thinking-high-fast"
+    ],
+    [
+      "claude-opus-5-thinking-high-1m",
+      "cu/claude-opus-5-thinking-high-1m"
+    ],
+    [
+      "claude-opus-5-thinking-high",
+      "cu/claude-opus-5-thinking-high"
+    ],
+    [
+      "claude-opus-5-high-fast-1m",
+      "cu/claude-opus-5-high-fast-1m"
+    ],
+    [
+      "claude-opus-5-high-fast",
+      "cu/claude-opus-5-high-fast"
+    ],
+    [
+      "claude-opus-5-high-1m",
+      "cu/claude-opus-5-high-1m"
+    ],
+    [
+      "claude-opus-5-high",
+      "cu/claude-opus-5-high"
+    ],
+    [
+      "claude-opus-5-thinking-medium-fast-1m",
+      "cu/claude-opus-5-thinking-medium-fast-1m"
+    ],
+    [
+      "claude-opus-5-thinking-medium-fast",
+      "cu/claude-opus-5-thinking-medium-fast"
+    ],
+    [
+      "claude-opus-5-thinking-medium-1m",
+      "cu/claude-opus-5-thinking-medium-1m"
+    ],
+    [
+      "claude-opus-5-thinking-medium",
+      "cu/claude-opus-5-thinking-medium"
+    ],
+    [
+      "claude-opus-5-medium-fast-1m",
+      "cu/claude-opus-5-medium-fast-1m"
+    ],
+    [
+      "claude-opus-5-medium-fast",
+      "cu/claude-opus-5-medium-fast"
+    ],
+    [
+      "claude-opus-5-medium-1m",
+      "cu/claude-opus-5-medium-1m"
+    ],
+    [
+      "claude-opus-5-medium",
+      "cu/claude-opus-5-medium"
+    ],
+    [
+      "claude-opus-5-thinking-low-fast-1m",
+      "cu/claude-opus-5-thinking-low-fast-1m"
+    ],
+    [
+      "claude-opus-5-thinking-low-fast",
+      "cu/claude-opus-5-thinking-low-fast"
+    ],
+    [
+      "claude-opus-5-thinking-low-1m",
+      "cu/claude-opus-5-thinking-low-1m"
+    ],
+    [
+      "claude-opus-5-thinking-low",
+      "cu/claude-opus-5-thinking-low"
+    ],
+    [
+      "claude-opus-5-low-fast-1m",
+      "cu/claude-opus-5-low-fast-1m"
+    ],
+    [
+      "claude-opus-5-low-fast",
+      "cu/claude-opus-5-low-fast"
+    ],
+    [
+      "claude-opus-5-low-1m",
+      "cu/claude-opus-5-low-1m"
+    ],
+    [
+      "claude-opus-5-low",
+      "cu/claude-opus-5-low"
+    ],
+    [
+      "claude-opus-4-8-thinking-max-fast-1m",
+      "cu/claude-opus-4-8-thinking-max-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-max-fast",
+      "cu/claude-opus-4-8-thinking-max-fast"
+    ],
+    [
+      "claude-opus-4-8-thinking-max-1m",
+      "cu/claude-opus-4-8-thinking-max-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-max",
+      "cu/claude-opus-4-8-thinking-max"
+    ],
+    [
+      "claude-opus-4-8-max-fast-1m",
+      "cu/claude-opus-4-8-max-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-max-fast",
+      "cu/claude-opus-4-8-max-fast"
+    ],
+    [
+      "claude-opus-4-8-max-1m",
+      "cu/claude-opus-4-8-max-1m"
+    ],
+    [
+      "claude-opus-4-8-max",
+      "cu/claude-opus-4-8-max"
+    ],
+    [
+      "claude-opus-4-8-thinking-xhigh-fast-1m",
+      "cu/claude-opus-4-8-thinking-xhigh-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-xhigh-fast",
+      "cu/claude-opus-4-8-thinking-xhigh-fast"
+    ],
+    [
+      "claude-opus-4-8-thinking-xhigh-1m",
+      "cu/claude-opus-4-8-thinking-xhigh-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-xhigh",
+      "cu/claude-opus-4-8-thinking-xhigh"
+    ],
+    [
+      "claude-opus-4-8-xhigh-fast-1m",
+      "cu/claude-opus-4-8-xhigh-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-xhigh-fast",
+      "cu/claude-opus-4-8-xhigh-fast"
+    ],
+    [
+      "claude-opus-4-8-xhigh-1m",
+      "cu/claude-opus-4-8-xhigh-1m"
+    ],
+    [
+      "claude-opus-4-8-xhigh",
+      "cu/claude-opus-4-8-xhigh"
+    ],
+    [
+      "claude-opus-4-8-thinking-high-fast-1m",
+      "cu/claude-opus-4-8-thinking-high-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-high-fast",
+      "cu/claude-opus-4-8-thinking-high-fast"
+    ],
+    [
+      "claude-opus-4-8-thinking-high-1m",
+      "cu/claude-opus-4-8-thinking-high-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-high",
+      "cu/claude-opus-4-8-thinking-high"
+    ],
+    [
+      "claude-opus-4-8-high-fast-1m",
+      "cu/claude-opus-4-8-high-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-high-fast",
+      "cu/claude-opus-4-8-high-fast"
+    ],
+    [
+      "claude-opus-4-8-high-1m",
+      "cu/claude-opus-4-8-high-1m"
+    ],
+    [
+      "claude-opus-4-8-high",
+      "cu/claude-opus-4-8-high"
+    ],
+    [
+      "claude-opus-4-8-thinking-medium-fast-1m",
+      "cu/claude-opus-4-8-thinking-medium-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-medium-fast",
+      "cu/claude-opus-4-8-thinking-medium-fast"
+    ],
+    [
+      "claude-opus-4-8-thinking-medium-1m",
+      "cu/claude-opus-4-8-thinking-medium-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-medium",
+      "cu/claude-opus-4-8-thinking-medium"
+    ],
+    [
+      "claude-opus-4-8-medium-fast-1m",
+      "cu/claude-opus-4-8-medium-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-medium-fast",
+      "cu/claude-opus-4-8-medium-fast"
+    ],
+    [
+      "claude-opus-4-8-medium-1m",
+      "cu/claude-opus-4-8-medium-1m"
+    ],
+    [
+      "claude-opus-4-8-medium",
+      "cu/claude-opus-4-8-medium"
+    ],
+    [
+      "claude-opus-4-8-thinking-low-fast-1m",
+      "cu/claude-opus-4-8-thinking-low-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-low-fast",
+      "cu/claude-opus-4-8-thinking-low-fast"
+    ],
+    [
+      "claude-opus-4-8-thinking-low-1m",
+      "cu/claude-opus-4-8-thinking-low-1m"
+    ],
+    [
+      "claude-opus-4-8-thinking-low",
+      "cu/claude-opus-4-8-thinking-low"
+    ],
+    [
+      "claude-opus-4-8-low-fast-1m",
+      "cu/claude-opus-4-8-low-fast-1m"
+    ],
+    [
+      "claude-opus-4-8-low-fast",
+      "cu/claude-opus-4-8-low-fast"
+    ],
+    [
+      "claude-opus-4-8-low-1m",
+      "cu/claude-opus-4-8-low-1m"
+    ],
+    [
+      "claude-opus-4-8-low",
+      "cu/claude-opus-4-8-low"
+    ],
+    [
+      "claude-sonnet-5-thinking-max-1m",
+      "cu/claude-sonnet-5-thinking-max-1m"
+    ],
+    [
+      "claude-sonnet-5-thinking-max",
+      "cu/claude-sonnet-5-thinking-max"
+    ],
+    [
+      "claude-sonnet-5-max-1m",
+      "cu/claude-sonnet-5-max-1m"
+    ],
+    [
+      "claude-sonnet-5-max",
+      "cu/claude-sonnet-5-max"
+    ],
+    [
+      "claude-sonnet-5-thinking-xhigh-1m",
+      "cu/claude-sonnet-5-thinking-xhigh-1m"
+    ],
+    [
+      "claude-sonnet-5-thinking-xhigh",
+      "cu/claude-sonnet-5-thinking-xhigh"
+    ],
+    [
+      "claude-sonnet-5-xhigh-1m",
+      "cu/claude-sonnet-5-xhigh-1m"
+    ],
+    [
+      "claude-sonnet-5-xhigh",
+      "cu/claude-sonnet-5-xhigh"
+    ],
+    [
+      "claude-sonnet-5-thinking-high-1m",
+      "cu/claude-sonnet-5-thinking-high-1m"
+    ],
+    [
+      "claude-sonnet-5-thinking-high",
+      "cu/claude-sonnet-5-thinking-high"
+    ],
+    [
+      "claude-sonnet-5-high-1m",
+      "cu/claude-sonnet-5-high-1m"
+    ],
+    [
+      "claude-sonnet-5-high",
+      "cu/claude-sonnet-5-high"
+    ],
+    [
+      "claude-sonnet-5-thinking-medium-1m",
+      "cu/claude-sonnet-5-thinking-medium-1m"
+    ],
+    [
+      "claude-sonnet-5-thinking-medium",
+      "cu/claude-sonnet-5-thinking-medium"
+    ],
+    [
+      "claude-sonnet-5-medium-1m",
+      "cu/claude-sonnet-5-medium-1m"
+    ],
+    [
+      "claude-sonnet-5-medium",
+      "cu/claude-sonnet-5-medium"
+    ],
+    [
+      "claude-sonnet-5-thinking-low-1m",
+      "cu/claude-sonnet-5-thinking-low-1m"
+    ],
+    [
+      "claude-sonnet-5-thinking-low",
+      "cu/claude-sonnet-5-thinking-low"
+    ],
+    [
+      "claude-sonnet-5-low-1m",
+      "cu/claude-sonnet-5-low-1m"
+    ],
+    [
+      "claude-sonnet-5-low",
+      "cu/claude-sonnet-5-low"
+    ],
+    [
+      "claude-4.6-sonnet-max-thinking-1m",
+      "cu/claude-4.6-sonnet-max-thinking-1m"
+    ],
+    [
+      "claude-4.6-sonnet-max-thinking",
+      "cu/claude-4.6-sonnet-max-thinking"
+    ],
+    [
+      "claude-4.6-sonnet-max-1m",
+      "cu/claude-4.6-sonnet-max-1m"
+    ],
+    [
+      "claude-4.6-sonnet-max",
+      "cu/claude-4.6-sonnet-max"
+    ],
+    [
+      "claude-4.6-sonnet-high-thinking-1m",
+      "cu/claude-4.6-sonnet-high-thinking-1m"
+    ],
+    [
+      "claude-4.6-sonnet-high-thinking",
+      "cu/claude-4.6-sonnet-high-thinking"
+    ],
+    [
+      "claude-4.6-sonnet-high-1m",
+      "cu/claude-4.6-sonnet-high-1m"
+    ],
+    [
+      "claude-4.6-sonnet-high",
+      "cu/claude-4.6-sonnet-high"
+    ],
+    [
+      "claude-4.6-sonnet-medium-thinking-1m",
+      "cu/claude-4.6-sonnet-medium-thinking-1m"
+    ],
+    [
+      "claude-4.6-sonnet-medium-thinking",
+      "cu/claude-4.6-sonnet-medium-thinking"
+    ],
+    [
+      "claude-4.6-sonnet-medium-1m",
+      "cu/claude-4.6-sonnet-medium-1m"
+    ],
+    [
+      "claude-4.6-sonnet-medium",
+      "cu/claude-4.6-sonnet-medium"
+    ],
+    [
+      "claude-4.6-sonnet-low-thinking-1m",
+      "cu/claude-4.6-sonnet-low-thinking-1m"
+    ],
+    [
+      "claude-4.6-sonnet-low-thinking",
+      "cu/claude-4.6-sonnet-low-thinking"
+    ],
+    [
+      "claude-4.6-sonnet-low-1m",
+      "cu/claude-4.6-sonnet-low-1m"
+    ],
+    [
+      "claude-4.6-sonnet-low",
+      "cu/claude-4.6-sonnet-low"
+    ],
+    [
+      "claude-4.5-haiku-thinking",
+      "cu/claude-4.5-haiku-thinking"
+    ],
+    [
+      "claude-4.5-haiku",
+      "cu/claude-4.5-haiku"
+    ],
+    [
+      "gpt-5.6-sol-max-fast",
+      "cu/gpt-5.6-sol-max-fast"
+    ],
+    [
+      "gpt-5.6-sol-max-1m",
+      "cu/gpt-5.6-sol-max-1m"
+    ],
+    [
+      "gpt-5.6-sol-max",
+      "cu/gpt-5.6-sol-max"
+    ],
+    [
+      "gpt-5.6-sol-xhigh-fast",
+      "cu/gpt-5.6-sol-xhigh-fast"
+    ],
+    [
+      "gpt-5.6-sol-xhigh-1m",
+      "cu/gpt-5.6-sol-xhigh-1m"
+    ],
+    [
+      "gpt-5.6-sol-xhigh",
+      "cu/gpt-5.6-sol-xhigh"
+    ],
+    [
+      "gpt-5.6-sol-high-fast",
+      "cu/gpt-5.6-sol-high-fast"
+    ],
+    [
+      "gpt-5.6-sol-high-1m",
+      "cu/gpt-5.6-sol-high-1m"
+    ],
+    [
+      "gpt-5.6-sol-high",
+      "cu/gpt-5.6-sol-high"
+    ],
+    [
+      "gpt-5.6-sol-medium-fast",
+      "cu/gpt-5.6-sol-medium-fast"
+    ],
+    [
+      "gpt-5.6-sol-medium-1m",
+      "cu/gpt-5.6-sol-medium-1m"
+    ],
+    [
+      "gpt-5.6-sol-medium",
+      "cu/gpt-5.6-sol-medium"
+    ],
+    [
+      "gpt-5.6-sol-low-fast",
+      "cu/gpt-5.6-sol-low-fast"
+    ],
+    [
+      "gpt-5.6-sol-low-1m",
+      "cu/gpt-5.6-sol-low-1m"
+    ],
+    [
+      "gpt-5.6-sol-low",
+      "cu/gpt-5.6-sol-low"
+    ],
+    [
+      "gpt-5.6-sol-none-fast",
+      "cu/gpt-5.6-sol-none-fast"
+    ],
+    [
+      "gpt-5.6-sol-none-1m",
+      "cu/gpt-5.6-sol-none-1m"
+    ],
+    [
+      "gpt-5.6-sol-none",
+      "cu/gpt-5.6-sol-none"
+    ],
+    [
+      "gpt-5.6-terra-max-fast",
+      "cu/gpt-5.6-terra-max-fast"
+    ],
+    [
+      "gpt-5.6-terra-max-1m",
+      "cu/gpt-5.6-terra-max-1m"
+    ],
+    [
+      "gpt-5.6-terra-max",
+      "cu/gpt-5.6-terra-max"
+    ],
+    [
+      "gpt-5.6-terra-xhigh-fast",
+      "cu/gpt-5.6-terra-xhigh-fast"
+    ],
+    [
+      "gpt-5.6-terra-xhigh-1m",
+      "cu/gpt-5.6-terra-xhigh-1m"
+    ],
+    [
+      "gpt-5.6-terra-xhigh",
+      "cu/gpt-5.6-terra-xhigh"
+    ],
+    [
+      "gpt-5.6-terra-high-fast",
+      "cu/gpt-5.6-terra-high-fast"
+    ],
+    [
+      "gpt-5.6-terra-high-1m",
+      "cu/gpt-5.6-terra-high-1m"
+    ],
+    [
+      "gpt-5.6-terra-high",
+      "cu/gpt-5.6-terra-high"
+    ],
+    [
+      "gpt-5.6-terra-medium-fast",
+      "cu/gpt-5.6-terra-medium-fast"
+    ],
+    [
+      "gpt-5.6-terra-medium-1m",
+      "cu/gpt-5.6-terra-medium-1m"
+    ],
+    [
+      "gpt-5.6-terra-medium",
+      "cu/gpt-5.6-terra-medium"
+    ],
+    [
+      "gpt-5.6-terra-low-fast",
+      "cu/gpt-5.6-terra-low-fast"
+    ],
+    [
+      "gpt-5.6-terra-low-1m",
+      "cu/gpt-5.6-terra-low-1m"
+    ],
+    [
+      "gpt-5.6-terra-low",
+      "cu/gpt-5.6-terra-low"
+    ],
+    [
+      "gpt-5.6-terra-none-fast",
+      "cu/gpt-5.6-terra-none-fast"
+    ],
+    [
+      "gpt-5.6-terra-none-1m",
+      "cu/gpt-5.6-terra-none-1m"
+    ],
+    [
+      "gpt-5.6-terra-none",
+      "cu/gpt-5.6-terra-none"
+    ],
+    [
+      "gpt-5.6-luna-max-fast",
+      "cu/gpt-5.6-luna-max-fast"
+    ],
+    [
+      "gpt-5.6-luna-max-1m",
+      "cu/gpt-5.6-luna-max-1m"
+    ],
+    [
+      "gpt-5.6-luna-max",
+      "cu/gpt-5.6-luna-max"
+    ],
+    [
+      "gpt-5.6-luna-xhigh-fast",
+      "cu/gpt-5.6-luna-xhigh-fast"
+    ],
+    [
+      "gpt-5.6-luna-xhigh-1m",
+      "cu/gpt-5.6-luna-xhigh-1m"
+    ],
+    [
+      "gpt-5.6-luna-xhigh",
+      "cu/gpt-5.6-luna-xhigh"
+    ],
+    [
+      "gpt-5.6-luna-high-fast",
+      "cu/gpt-5.6-luna-high-fast"
+    ],
+    [
+      "gpt-5.6-luna-high-1m",
+      "cu/gpt-5.6-luna-high-1m"
+    ],
+    [
+      "gpt-5.6-luna-high",
+      "cu/gpt-5.6-luna-high"
+    ],
+    [
+      "gpt-5.6-luna-medium-fast",
+      "cu/gpt-5.6-luna-medium-fast"
+    ],
+    [
+      "gpt-5.6-luna-medium-1m",
+      "cu/gpt-5.6-luna-medium-1m"
+    ],
+    [
+      "gpt-5.6-luna-medium",
+      "cu/gpt-5.6-luna-medium"
+    ],
+    [
+      "gpt-5.6-luna-low-fast",
+      "cu/gpt-5.6-luna-low-fast"
+    ],
+    [
+      "gpt-5.6-luna-low-1m",
+      "cu/gpt-5.6-luna-low-1m"
+    ],
+    [
+      "gpt-5.6-luna-low",
+      "cu/gpt-5.6-luna-low"
+    ],
+    [
+      "gpt-5.6-luna-none-fast",
+      "cu/gpt-5.6-luna-none-fast"
+    ],
+    [
+      "gpt-5.6-luna-none-1m",
+      "cu/gpt-5.6-luna-none-1m"
+    ],
+    [
+      "gpt-5.6-luna-none",
+      "cu/gpt-5.6-luna-none"
+    ],
+    [
+      "gemini-3.7-flash-high",
+      "cu/gemini-3.7-flash-high"
+    ],
+    [
+      "gemini-3.7-flash-medium",
+      "cu/gemini-3.7-flash-medium"
+    ],
+    [
+      "gemini-3.7-flash-low",
+      "cu/gemini-3.7-flash-low"
+    ],
+    [
+      "gemini-3.1-pro",
+      "cu/gemini-3.1-pro"
+    ],
+    [
+      "kimi-k3-max",
+      "cu/kimi-k3-max"
+    ],
+    [
+      "kimi-k3-high",
+      "cu/kimi-k3-high"
+    ],
+    [
+      "kimi-k3-low",
+      "cu/kimi-k3-low"
+    ],
+    [
+      "kimi-k2.7-code",
+      "cu/kimi-k2.7-code"
+    ],
+    [
+      "glm-5.2-max",
+      "cu/glm-5.2-max"
+    ],
+    [
+      "glm-5.2-high",
+      "cu/glm-5.2-high"
+    ]
+  ]
+}

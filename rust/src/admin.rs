@@ -1,3 +1,4 @@
+mod combos;
 use super::*;
 use crate::routing::Combo;
 use axum::extract::FromRequest;
@@ -16,8 +17,12 @@ pub fn router() -> Router<App> {
         .route("/api/combos", get(combos).post(change_combo))
         .route(
             "/api/combos/{id}",
-            get(combo).put(change_combo).delete(change_combo),
+            get(combo)
+                .put(change_combo)
+                .patch(combos::handle)
+                .delete(change_combo),
         )
+        .merge(combos::routes())
         .route("/api/combos/reorder", post(change_combo))
         .route("/api/providers", get(records).post(connections::write))
         .route(

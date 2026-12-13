@@ -53,15 +53,16 @@ impl Combo {
 pub enum Entry {
     Name(String),
     Weighted {
+        #[serde(alias = "comboName")]
         model: String,
         #[serde(default)]
-        weight: u32,
+        weight: f64,
     },
 }
 impl Entry {
-    pub fn pair(&self) -> (&str, u32) {
+    pub fn pair(&self) -> (&str, f64) {
         match self {
-            Self::Name(s) => (s, 0),
+            Self::Name(s) => (s, 0.),
             Self::Weighted { model, weight } => (model, *weight),
         }
     }
@@ -233,17 +234,17 @@ impl Routes {
                     list.swap(0, stats.draw(&format!("combo:{name}"), &names));
                 }
                 Strategy::Weighted => {
-                    list.sort_by_key(|(_, w)| std::cmp::Reverse(*w));
-                    let total: u64 = list.iter().map(|x| x.1 as u64).sum();
-                    if total > 0 {
-                        let mut x = rand::rng().random_range(0..total);
+                    list.sort_by(|a, b| b.1.total_cmp(&a.1));
+                    let total: f64 = list.iter().map(|x| x.1.max(0.)).sum();
+                    if total > 0. && total.is_finite() {
+                        let mut x = rand::rng().random_range(0.0..total);
                         for i in 0..list.len() {
-                            if x < list[i].1 as u64 {
+                            if x < list[i].1.max(0.) {
                                 let first = list.remove(i);
                                 list.insert(0, first);
                                 break;
                             }
-                            x -= list[i].1 as u64;
+                            x -= list[i].1.max(0.);
                         }
                     }
                 }

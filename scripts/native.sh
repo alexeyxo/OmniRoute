@@ -36,6 +36,8 @@ case "${1:-dev}" in
     node --import tsx/esm rust/dashboard-schemas.mjs --check
     node --import tsx/esm rust/tests/quota-schema.mjs --check
     node --import tsx/esm rust/key-templates.mjs --check
+    node --import tsx/esm rust/combo-contract.mjs --check
+    node --import tsx/esm rust/combo-catalog.mjs --check
     node --import tsx/esm rust/reasoning.mjs --check
     node --import tsx/esm rust/badges.mjs --check
     node --import tsx/esm rust/log-export.mjs --check
@@ -54,6 +56,7 @@ case "${1:-dev}" in
     node rust/tests/methods.mjs --check
     node rust/tests/console.mjs
     node rust/tests/policies.mjs
+    node rust/tests/policies.mjs --combos
     node rust/tests/job-worker.mjs
     exec node rust/tests/dashboard.mjs --native
     ;;

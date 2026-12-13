@@ -27,7 +27,7 @@ fn positive_price(v: &Value, depth: u8) -> bool {
         _ => v.as_f64().is_some_and(|v| v > 0.0),
     }
 }
-fn free(provider: &str, id: &str, raw: &Value) -> bool {
+pub(crate) fn free(provider: &str, id: &str, raw: &Value) -> bool {
     let canonical = FREE["aliases"][provider].as_str().unwrap_or(provider);
     let known = FREE["catalog"][canonical].as_array();
     if raw.is_object() {
