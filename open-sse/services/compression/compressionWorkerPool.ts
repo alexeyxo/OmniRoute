@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { Worker } from "node:worker_threads";
+import { pathToFileURL } from "node:url";
 import { sanitizeErrorMessage } from "../../utils/errorSanitization.ts";
 import { notifyCompressionFailOpen } from "./failOpenNotifier.ts";
 import type { CompressionResult } from "./types.ts";
@@ -60,7 +61,7 @@ function runtimeAnchors(): string[] {
  *
  * Prod: the worker is likely a .js file under the install root
  * Dev: the same relative path resolves to the `.ts` source under the project
- * root (cwd) and runs via the default Node.js loader.
+ * root (cwd) and runs with a worker-local tsx registration.
  *
  * First existing candidate wins. Exported for tests.
  */
@@ -188,8 +189,19 @@ export class CompressionWorkerPool {
       (() => {
         // The worker is colocated after the build. Let Node open the installed path
         // directly instead of letting Turbopack resolve it in the bundle's module graph.
-        const options = { resourceLimits: { maxOldGenerationSizeMb: this.maxOldGenerationSizeMb } };
-        return Reflect.construct(Worker, [resolveWorkerFile(), options]) as Worker;
+        const workerFile = resolveWorkerFile();
+        const options = {
+          resourceLimits: { maxOldGenerationSizeMb: this.maxOldGenerationSizeMb },
+          ...(workerFile.endsWith(".ts")
+            ? {
+                execArgv: [
+                  "--import",
+                  pathToFileURL(join(dirname(workerFile), "registerWorkerTypescript.mjs")).href,
+                ],
+              }
+            : {}),
+        };
+        return Reflect.construct(Worker, [workerFile, options]) as Worker;
       });
   }
 

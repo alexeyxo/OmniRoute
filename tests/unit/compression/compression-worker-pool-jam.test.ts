@@ -33,12 +33,13 @@ const body = {
 };
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`timed out after ${ms}ms: ${label}`)), ms).unref()
-    ),
-  ]);
+  // A fake worker has no thread handle. Keep the test alive until the pool's
+  // unref'ed timeout fires, then remove our watchdog on either outcome.
+  let timer: ReturnType<typeof setTimeout>;
+  const watchdog = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms: ${label}`)), ms);
+  });
+  return Promise.race([promise, watchdog]).finally(() => clearTimeout(timer));
 }
 
 function throwingWorkerFactory(): () => Worker {
