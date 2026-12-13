@@ -1,6 +1,7 @@
 mod auto;
 mod builder;
 mod duplicate;
+mod preview;
 use super::*;
 use axum::{
     body::Bytes,
@@ -38,6 +39,7 @@ fn failure(code: &str, status: u16, details: Value) -> Response {
 }
 pub(super) fn routes() -> Router<App> {
     Router::new()
+        .route("/api/combos/decision-preview", post(preview::handle))
         .route("/api/combos/auto", get(auto::get_auto))
         .route("/api/combos/builder/options", get(builder::options))
         .route("/api/combos/export", get(handle))

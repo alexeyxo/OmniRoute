@@ -73,22 +73,39 @@ fn visit(id: &Value, input: &Value, key: &str, issues: &mut Vec<Value>) -> Value
             }
             let rule = &s["additionalProperties"];
             if rule == false {
-                extra.push(format!("\"{k}\""))
+                extra.push(k.clone())
             } else if rule.is_number() {
-                out[k] = visit(rule, v, &path(key, k), issues)
+                let mut name = k.as_str();
+                if key == "decision.descriptions" {
+                    name = k.trim();
+                    if name.is_empty() || name.chars().count() > 300 {
+                        issues.push(detail(&path(key, k), "Invalid key in record"));
+                        continue;
+                    }
+                }
+                out[name] = visit(rule, v, &path(key, k), issues)
             } else if rule == true {
                 out[k] = v.clone()
             }
         }
         if !extra.is_empty() {
-            issues.push(detail(
+            let mut issue = detail(
                 key,
                 &format!(
                     "Unrecognized key{}: {}",
                     if extra.len() == 1 { "" } else { "s" },
-                    extra.join(", ")
+                    extra
+                        .iter()
+                        .map(|s| format!("\"{s}\""))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ),
-            ))
+            );
+            issue["keys"] = json!(extra);
+            issues.push(issue);
+        }
+        if key == "decision.descriptions" && out.as_object().unwrap().len() > 50 {
+            issues.push(detail(key, "At most 50 model descriptions"));
         }
         return out;
     }
@@ -114,7 +131,28 @@ fn visit(id: &Value, input: &Value, key: &str, issues: &mut Vec<Value>) -> Value
                 .collect(),
         );
     }
-    match validation::field(s, Some(&value)) {
+    if key == "decision.baseUrl"
+        && let Some(raw) = value.as_str()
+        && preview::base_url(raw).is_none()
+    {
+        issues.push(detail(
+            key,
+            "baseUrl must be an http(s) URL without credentials, query or fragment",
+        ));
+    }
+    if key.starts_with("decision.") && s["coerce"] == true && !value.is_number() {
+        value = match &value {
+            Value::Null => json!(0),
+            Value::Bool(b) => json!(*b as i32),
+            Value::String(t) if t.is_empty() => json!(0),
+            _ => {
+                issues.push(detail(key, "Invalid input: expected number, received NaN"));
+                return Value::Null;
+            }
+        };
+    }
+    // Zod length checks in this release count Unicode code points.
+    match validation::field_with_length(s, Some(&value), |v| v.chars().count()) {
         Ok(v) => {
             if let (Some(pattern), Some(text)) = (s["pattern"].as_str(), v.as_str()) {
                 static EXPRESSIONS: LazyLock<HashMap<String, regex::Regex>> = LazyLock::new(|| {
@@ -164,6 +202,9 @@ pub(super) fn parse(kind: &str, body: &Value) -> Result<Value, Vec<Value>> {
     let mut issues = vec![];
     let data = visit(&SPEC["schemas"][kind], body, "", &mut issues);
     for err in &mut issues {
+        if kind != "preview" {
+            err.as_object_mut().unwrap().remove("keys");
+        }
         if err["message"]
             .as_str()
             .is_some_and(|s| s.starts_with("Too small"))

@@ -92,7 +92,7 @@ route,original,registered,missing,excluded
 /api/combos/[id],DELETE GET PATCH PUT,DELETE GET PATCH PUT,,
 /api/combos/auto,GET,GET,,
 /api/combos/builder/options,GET,GET,,
-/api/combos/decision-preview,POST,,POST,
+/api/combos/decision-preview,POST,POST,,
 /api/combos/duplicate,POST,POST,,
 /api/combos/export,GET,GET,,
 /api/combos/import,POST,POST,,

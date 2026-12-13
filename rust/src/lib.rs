@@ -54,6 +54,7 @@ mod payload;
 mod preferences;
 mod presets;
 mod price_sync;
+mod provider_http;
 mod provider_options;
 mod providers;
 mod proxy;

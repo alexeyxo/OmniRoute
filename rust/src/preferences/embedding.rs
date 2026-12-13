@@ -2,57 +2,10 @@ use super::*;
 use anyhow::{Context, ensure};
 use reqwest::Url;
 use rusqlite::OptionalExtension;
-use std::{
-    net::IpAddr,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
-fn strict() -> bool {
-    let enabled = |s: &str| {
-        matches!(
-            s.trim().to_ascii_lowercase().as_str(),
-            "true" | "1" | "yes" | "on"
-        )
-    };
-    !std::env::var("OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS").is_ok_and(|s| enabled(&s))
-        && std::env::var("OMNIROUTE_ALLOW_LOCAL_PROVIDER_URLS")
-            .is_ok_and(|s| !s.is_empty() && !enabled(&s))
-}
-fn allowed(ip: IpAddr) -> bool {
-    let ip = ip.to_canonical();
-    if strict() {
-        return favicon::public(ip);
-    }
-    match ip {
-        IpAddr::V4(v) => {
-            !v.is_link_local()
-                && !matches!(
-                    v.octets(),
-                    [100, 100, 100, 200] | [168, 63, 129, 16] | [192, 0, 0, 192]
-                )
-        }
-        IpAddr::V6(v) => {
-            !v.is_unicast_link_local() && v.segments() != [0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254]
-        }
-    }
-}
 pub(super) fn endpoint(s: &str) -> Option<Url> {
-    let mut url = Url::parse(s.trim()).ok()?;
-    let host = url
-        .host_str()?
-        .trim_end_matches('.')
-        .trim_matches(['[', ']']);
-    if !matches!(url.scheme(), "https" | "http")
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-        || matches!(host, "metadata.google.internal" | "metadata.goog")
-        || host.parse::<IpAddr>().is_ok_and(|ip| !allowed(ip))
-        || strict() && (host == "localhost" || host.ends_with(".localhost"))
-    {
-        return None;
-    }
+    let mut url = crate::provider_http::endpoint(s)?;
     let path = url.path().trim_end_matches('/').to_owned();
     if path.ends_with("/embeddings") {
         url.set_path(&path);
@@ -65,19 +18,7 @@ pub(super) fn endpoint(s: &str) -> Option<Url> {
 }
 
 async fn generate(url: Url, model: &str, secret: Option<&str>) -> Result<usize> {
-    let host = url.host_str().unwrap().trim_matches(['[', ']']);
-    let addresses: Vec<_> = tokio::net::lookup_host((host, url.port_or_known_default().unwrap()))
-        .await?
-        .collect();
-    ensure!(
-        !addresses.is_empty() && addresses.iter().all(|a| allowed(a.ip())),
-        "Blocked destination"
-    );
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .resolve_to_addrs(host, &addresses)
-        .build()?;
+    let client = crate::provider_http::client(&url).await?;
     let mut request = client
         .post(url)
         .json(&json!({"model":model,"input":"OmniRoute semantic cache live probe test"}));

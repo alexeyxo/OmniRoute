@@ -342,6 +342,14 @@ fn kind(v: Option<&Value>) -> &'static str {
 
 // Type and bound checks shared by the ordered Zod schema projections.
 pub(crate) fn field(schema: &Value, value: Option<&Value>) -> Result<Value, String> {
+    field_with_length(schema, value, |s| s.encode_utf16().count())
+}
+
+pub(crate) fn field_with_length(
+    schema: &Value,
+    value: Option<&Value>,
+    length: fn(&str) -> usize,
+) -> Result<Value, String> {
     let v = value.unwrap_or(&Value::Null);
     if let Some(options) = schema["enum"].as_array() {
         if !options.contains(v) {
@@ -373,7 +381,7 @@ pub(crate) fn field(schema: &Value, value: Option<&Value>) -> Result<Value, Stri
     }
     let (size, unit) = match v {
         Value::Array(a) => (a.len() as f64, " items"),
-        Value::String(t) => (t.encode_utf16().count() as f64, " characters"),
+        Value::String(t) => (length(t) as f64, " characters"),
         _ => (v.as_f64().unwrap_or_default(), ""),
     };
     for k in [

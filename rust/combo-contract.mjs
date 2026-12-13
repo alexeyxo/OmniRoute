@@ -6,12 +6,20 @@ import {
   createComboSchema,
   updateComboSchema,
   duplicateAutoComboSchema,
+  decisionPreviewSchema,
 } from "../src/shared/validation/schemas/combo.ts";
 import { ERROR_CODES } from "../src/shared/constants/errorCodes.ts";
 import { NOAUTH_PROVIDERS, AI_PROVIDERS } from "../src/shared/constants/providers.ts";
 import { isNoAuthProviderKey } from "../src/shared/utils/noAuthProviders.ts";
 import { resolveProviderAlias, ALIAS_TO_PROVIDER_ID } from "../open-sse/services/providerAlias.ts";
-import { getProviderModels } from "../open-sse/config/providerModels.ts";
+import { DEFAULT_DECISION_INSTRUCTIONS } from "../open-sse/services/decision/types.ts";
+import { OPENAI_DECISION_SYSTEM_PROMPT } from "../open-sse/services/decision/wires.ts";
+import { parseModel } from "../open-sse/services/model.ts";
+import {
+  getProviderModels,
+  PROVIDER_MODELS,
+  PROVIDER_ID_TO_ALIAS,
+} from "../open-sse/config/providerModels.ts";
 import { getClaudeCodeDefaultModels } from "../open-sse/config/providerRegistry.ts";
 import { DEFAULT_MODEL_ALIAS_SEED } from "../src/lib/modelAliasSeed.ts";
 const aliases = Object.fromEntries(
@@ -61,6 +69,7 @@ for (const [name, s] of Object.entries({
   create: createComboSchema,
   update: updateComboSchema,
   duplicate: duplicateAutoComboSchema,
+  preview: decisionPreviewSchema,
 })) {
   schemas[name] = ordered(
     z.toJSONSchema(s, {
@@ -74,7 +83,20 @@ for (const [name, s] of Object.entries({
     })
   );
 }
+const qualifiedIds = [
+  ...new Set(
+    Object.values(PROVIDER_MODELS)
+      .flatMap((list) => list.map((m) => m.id))
+      .filter((id) => id?.includes("/") && parseModel(id).isAlias)
+  ),
+].sort();
 const result = {
+  decision: {
+    instructions: DEFAULT_DECISION_INSTRUCTIONS,
+    system: OPENAI_DECISION_SYSTEM_PROMPT,
+    pricingAliases: PROVIDER_ID_TO_ALIAS,
+    qualifiedIds,
+  },
   defs,
   schemas,
   errors,
