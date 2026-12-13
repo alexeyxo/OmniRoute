@@ -127,7 +127,9 @@ try {
           pre.headers.get("access-control-allow-origin") ===
             (route === "/api/free-tier/summary"
               ? "*"
-              : localPreflight || route.startsWith("/api/playground/presets")
+              : localPreflight ||
+                  route.startsWith("/api/playground/presets") ||
+                  route.startsWith("/api/v1/agents/")
                 ? null
                 : origin) &&
           (pre.headers.get("access-control-allow-methods") ?? "").split(/,\s*/).includes(requested)

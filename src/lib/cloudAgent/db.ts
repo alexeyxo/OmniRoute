@@ -114,13 +114,17 @@ export function updateCloudAgentTask(
 
   if (!fields) return; // No valid updates
 
-  db.prepare(
-    `
+  // A provider response may arrive after local cancellation.
+  const write = db
+    .prepare(
+      `
     UPDATE cloud_agent_tasks
     SET ${fields}, updated_at = datetime('now')
-    WHERE id = @id
+    WHERE id = @id AND status <> 'cancelled'
   `
-  ).run({ id, ...validUpdates });
+    )
+    .run({ id, ...validUpdates });
+  if (!write.changes) return;
   // Publish the row's real status: an update that only touches result/activities/error must
   // not fabricate a state the canvas has never heard of. No row means nothing was written.
   const state = (validUpdates.status as string | undefined) ?? getCloudAgentTaskById(id)?.status;

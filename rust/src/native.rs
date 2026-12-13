@@ -1,3 +1,4 @@
+mod cloud_agents;
 mod discovery_results;
 use super::*;
 use axum::http::{Method, header};
@@ -46,6 +47,7 @@ pub fn routes() -> Router<App> {
         .merge(gamification::routes())
         .merge(log_export::routes())
         .merge(job_registry::routes())
+        .merge(cloud_agents::routes())
         .merge(discovery_results::routes())
         .merge(conversations::routes())
         .merge(teams::routes())
@@ -170,7 +172,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     if summary && (cross || method == Method::OPTIONS) {
         return next.run(req).await;
     }
+    let cloud = cloud_agents::matches(&path);
     if cross
+        && !cloud
         && (!api
             || !env::var("CORS_ORIGIN").is_ok_and(|allowed| {
                 (allowed.starts_with("https://") || allowed.starts_with("http://"))
@@ -196,6 +200,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             .allows(client)
     {
         return error(StatusCode::FORBIDDEN, "IP is not allowed");
+    }
+    if cloud {
+        return cloud_agents::guard(app, req, next, client, cross).await;
     }
     if presets::matches(&path) && method == Method::OPTIONS {
         return next.run(req).await;

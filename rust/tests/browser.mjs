@@ -82,6 +82,19 @@ try {
   const db = new DatabaseSync(join(dir, "storage.sqlite"));
   try {
     seedHistory(db);
+    db.prepare(
+      "INSERT INTO cloud_agent_tasks(id,provider_id,status,prompt,source,activities) VALUES('cloud-ui','jules','cancelled','Cloud task fixture',?,?)"
+    ).run(
+      JSON.stringify({ repoName: "sample", repoUrl: "https://example.org/local/sample" }),
+      JSON.stringify([
+        {
+          id: "activity",
+          type: "message",
+          content: "Cloud activity fixture",
+          timestamp: new Date().toISOString(),
+        },
+      ])
+    );
     db.exec(
       "INSERT INTO a2a_tasks(id,state,skill_id) VALUES('ui-cancel','working','smart-routing'), ('ui-legacy','canceled','smart-routing')"
     );
@@ -170,6 +183,10 @@ try {
       await page.goto(url + params, { waitUntil: "domcontentloaded", timeout: 15000 });
       await page.locator("#root > *").first().waitFor({ timeout: 6000 });
       await checkHistoryPage(page, path);
+      if (path === "cloud-agents") {
+        await page.getByText("Cloud task fixture", { exact: true }).click({ timeout: 6000 });
+        await page.getByText("Cloud activity fixture").waitFor({ timeout: 6000 });
+      }
       if (path === "context/rtk") {
         const catalog = page.getByRole("button", { name: /Filter Catalog/i });
         await catalog.waitFor({ timeout: 6000 });

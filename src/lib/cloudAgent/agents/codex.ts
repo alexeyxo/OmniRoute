@@ -42,8 +42,8 @@ export class CodexCloudAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Codex Cloud create task failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Codex Cloud create task failed: ${response.status}`);
     }
 
     const data = await response.json();
@@ -70,8 +70,8 @@ export class CodexCloudAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Codex Cloud get status failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Codex Cloud get status failed: ${response.status}`);
     }
 
     const data = await response.json();
@@ -128,8 +128,8 @@ export class CodexCloudAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Codex Cloud send message failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Codex Cloud send message failed: ${response.status}`);
     }
 
     return {

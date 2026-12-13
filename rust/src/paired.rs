@@ -35,6 +35,7 @@ async fn fixture_server() -> Result<()> {
     let _ = env::var("FIXTURE_ORIGIN")?;
     let (router, _signal) = server(&dir, port)?;
     let socket = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
+    println!("Fixture http://{}", socket.local_addr()?);
     axum::serve(
         socket,
         router.into_make_service_with_connect_info::<SocketAddr>(),

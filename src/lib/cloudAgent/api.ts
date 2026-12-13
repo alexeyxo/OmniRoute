@@ -1,6 +1,7 @@
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { getProviderConnections } from "@/lib/db/providers";
 import { resolveAllowedOrigin, getCorsStatus } from "@/server/cors/origins";
+import { getCloudAgentCredentialFromDb } from "./credentials.ts";
 import type { AgentCredentials } from "./baseAgent.ts";
 import type { CloudAgentTaskRow } from "./db.ts";
 
@@ -103,5 +104,5 @@ export async function getCloudAgentCredentials(
     if (token) return { apiKey: token };
   }
 
-  return null;
+  return getCloudAgentCredentialFromDb(providerId);
 }

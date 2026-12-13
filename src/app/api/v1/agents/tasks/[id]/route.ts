@@ -73,7 +73,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     const agent = getAgent(task.provider_id);
-    if (agent && task.external_id) {
+    if (agent && task.external_id && task.status !== "cancelled") {
       try {
         const credentials = await getCloudAgentCredentials(task.provider_id);
         if (credentials) {
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (authError) return authError;
 
     const { id } = await params;
-    const body = await request.json();
+    const body = await request.json().catch(() => undefined);
     const validation = TaskActionSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(

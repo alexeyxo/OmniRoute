@@ -302,20 +302,22 @@ test("listSources(devin|codex-cloud): static empty list, no network call", async
   }
 });
 
-test("characterization: listSources(cursor-cloud) currently swallows a non-OK upstream as []", async () => {
+test("listSources(cursor-cloud) reports rejected credentials to health checks", async () => {
   const fake = withFakeFetch(() => new Response("denied", { status: 401 }));
   try {
-    assert.deepEqual(await registryMod.getAgent("cursor-cloud")!.listSources(CREDS), []);
+    await assert.rejects(registryMod.getAgent("cursor-cloud")!.listSources(CREDS), {
+      message: "Cursor list sources failed: 401",
+    });
   } finally {
     fake.restore();
   }
 });
 
-test("listSources(jules): non-OK upstream throws with status + body", async () => {
+test("listSources(jules): non-OK upstream omits the private response body", async () => {
   const fake = withFakeFetch(() => new Response("denied", { status: 403 }));
   try {
     await assert.rejects(registryMod.getAgent("jules")!.listSources(CREDS), {
-      message: "Jules list sources failed: 403 denied",
+      message: "Jules list sources failed: 403",
     });
   } finally {
     fake.restore();
@@ -382,32 +384,32 @@ test("createTask(devin): POST /sessions, status mapped through base mapStatus", 
   }
 });
 
-test("createTask: non-OK upstream throws '<Agent> create task failed: <status> <body>'", async () => {
+test("createTask: non-OK upstream throws '<Agent> create task failed: <status>'", async () => {
   const fake = withFakeFetch(() => new Response("bad key", { status: 401 }));
   try {
     await assert.rejects(
       registryMod
         .getAgent("jules")!
         .createTask({ prompt: "p", source: SOURCE, options: {} }, CREDS),
-      { message: "Jules create task failed: 401 bad key" }
+      { message: "Jules create task failed: 401" }
     );
     await assert.rejects(
       registryMod
         .getAgent("devin")!
         .createTask({ prompt: "p", source: SOURCE, options: {} }, CREDS),
-      { message: "Devin create task failed: 401 bad key" }
+      { message: "Devin create task failed: 401" }
     );
     await assert.rejects(
       registryMod
         .getAgent("codex-cloud")!
         .createTask({ prompt: "p", source: SOURCE, options: {} }, CREDS),
-      { message: "Codex Cloud create task failed: 401 bad key" }
+      { message: "Codex Cloud create task failed: 401" }
     );
     await assert.rejects(
       registryMod
         .getAgent("cursor-cloud")!
         .createTask({ prompt: "p", source: SOURCE, options: {} }, CREDS),
-      { message: "Cursor create agent failed: 401 bad key" }
+      { message: "Cursor create agent failed: 401" }
     );
   } finally {
     fake.restore();
@@ -641,4 +643,29 @@ test("CreateCloudAgentTaskSchema: invalid input is rejected (no throw on safePar
     typesMod.UpdateCloudAgentTaskSchema.safeParse({ id: "t", action: "pause" }).success,
     false
   );
+});
+
+test("task credentials fall back to the key saved in Cloud Agents", async () => {
+  credentialsMod.saveCloudAgentCredential("cursor-cloud", "test-key", "https://cursor.example");
+  try {
+    assert.deepEqual(await apiMod.getCloudAgentCredentials("cursor-cloud"), {
+      apiKey: "test-key",
+      baseUrl: "https://cursor.example",
+    });
+  } finally {
+    credentialsMod.deleteCloudAgentCredential("cursor-cloud");
+  }
+});
+
+test("a late status response cannot revive a locally cancelled task", () => {
+  dbMod.insertCloudAgentTask(row({ id: "late-sync" }));
+  try {
+    dbMod.updateCloudAgentTask("late-sync", { status: "cancelled" });
+    dbMod.updateCloudAgentTask("late-sync", { status: "running", activities: "[{}]" });
+    const stored = dbMod.getCloudAgentTaskById("late-sync");
+    assert.equal(stored?.status, "cancelled");
+    assert.equal(stored?.activities, row().activities);
+  } finally {
+    dbMod.deleteCloudAgentTask("late-sync");
+  }
 });

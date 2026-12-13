@@ -220,8 +220,8 @@ export class JulesAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Jules create task failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Jules create task failed: ${response.status}`);
     }
 
     const data = (await response.json()) as Record<string, unknown>;
@@ -258,8 +258,8 @@ export class JulesAgent extends CloudAgentBase {
     ]);
 
     if (!sessionRes.ok) {
-      const error = await sessionRes.text();
-      throw new Error(`Jules get status failed: ${sessionRes.status} ${error}`);
+      await sessionRes.body?.cancel();
+      throw new Error(`Jules get status failed: ${sessionRes.status}`);
     }
 
     const data = (await sessionRes.json()) as Record<string, unknown>;
@@ -294,8 +294,8 @@ export class JulesAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Jules approve plan failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Jules approve plan failed: ${response.status}`);
     }
   }
 
@@ -312,8 +312,8 @@ export class JulesAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Jules send message failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Jules send message failed: ${response.status}`);
     }
 
     return {
@@ -332,8 +332,8 @@ export class JulesAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Jules list sources failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Jules list sources failed: ${response.status}`);
     }
 
     const data = (await response.json()) as Record<string, unknown>;

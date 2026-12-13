@@ -84,8 +84,8 @@ export class CursorCloudAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Cursor create agent failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Cursor create agent failed: ${response.status}`);
     }
 
     const data = await response.json();
@@ -111,8 +111,8 @@ export class CursorCloudAgent extends CloudAgentBase {
     );
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Cursor get agent failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Cursor get agent failed: ${response.status}`);
     }
 
     const data = await response.json();
@@ -163,8 +163,8 @@ export class CursorCloudAgent extends CloudAgentBase {
     );
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Cursor follow-up failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Cursor follow-up failed: ${response.status}`);
     }
 
     return {
@@ -182,7 +182,10 @@ export class CursorCloudAgent extends CloudAgentBase {
       headers: this.authHeaders(credentials),
     });
 
-    if (!response.ok) return [];
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Cursor list sources failed: ${response.status}`);
+    }
 
     const data = await response.json();
     const repos = Array.isArray(data?.repositories)
@@ -198,8 +201,9 @@ export class CursorCloudAgent extends CloudAgentBase {
         const name = (repo.name as string) || url.split("/").slice(-2).join("/");
         return { name, url };
       })
-      .filter((entry: { name: string; url: string } | null): entry is { name: string; url: string } =>
-        entry !== null
+      .filter(
+        (entry: { name: string; url: string } | null): entry is { name: string; url: string } =>
+          entry !== null
       );
   }
 }

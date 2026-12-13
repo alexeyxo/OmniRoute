@@ -163,13 +163,13 @@ test("Codex completed output and subagent activities retain their existing proje
   assert.equal(result.activities[0].content, "Subagent: reviewer - completed");
 });
 
-test("Devin upstream HTTP failure remains an error instead of a task status", async (t) => {
+test("Devin HTTP failure preserves the status code without exposing the response body", async (t) => {
   t.mock.method(globalThis, "fetch", async (input) => {
     assert.equal(String(input), "https://api.devin.ai/v1/sessions/failed-16196");
     return new Response("Synthetic unavailable", { status: 503 });
   });
   await assert.rejects(new DevinAgent().getStatus("failed-16196", credentials), {
-    message: "Devin get status failed: 503 Synthetic unavailable",
+    message: "Devin get status failed: 503",
   });
 });
 

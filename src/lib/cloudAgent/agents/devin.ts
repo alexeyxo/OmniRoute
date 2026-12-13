@@ -36,8 +36,8 @@ export class DevinAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Devin create task failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Devin create task failed: ${response.status}`);
     }
 
     const data = await response.json();
@@ -64,8 +64,8 @@ export class DevinAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Devin get status failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Devin get status failed: ${response.status}`);
     }
 
     const data = await response.json();
@@ -117,8 +117,8 @@ export class DevinAgent extends CloudAgentBase {
     });
 
     if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Devin send message failed: ${response.status} ${error}`);
+      await response.body?.cancel();
+      throw new Error(`Devin send message failed: ${response.status}`);
     }
 
     return {
