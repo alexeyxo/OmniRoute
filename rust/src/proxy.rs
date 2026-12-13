@@ -371,6 +371,43 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             return denial.response(true);
         }
     }
+    if let Some(p) = &policy
+        && p.quotas.models.is_some()
+        && !p.allows(requested)
+    {
+        return error(StatusCode::FORBIDDEN, "Model not allowed");
+    }
+    if app.server.is_some() && requested.starts_with("qtSd/") {
+        let name = requested.to_owned();
+        let pins=app.store.run(move|db|{
+            let mut stmt=db.prepare("SELECT json_extract(m.value,'$.connectionId') FROM combos c,json_each(c.data,'$.models') m
+                WHERE c.name=? AND json_extract(c.data,'$.strategy')='quota-share'")?;
+            Ok(stmt.query_map([name],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?)
+        }).await;
+        let pins = match pins {
+            Ok(v) => v,
+            Err(e) => return internal(e),
+        };
+        targets.retain(|t| {
+            providers[t.index]
+                .connection
+                .as_ref()
+                .is_some_and(|c| pins.contains(c))
+        });
+        if targets.is_empty() {
+            return error(StatusCode::FORBIDDEN, "Quota connection not allowed");
+        }
+    }
+    if app.server.is_some()
+        && let Some(p) = &policy
+        && p.quotas.allocated
+    {
+        match quota::filter(&app, &snapshot, p.id.clone(), &mut targets).await {
+            Ok(Some(response)) => return response,
+            Ok(None) => {}
+            Err(e) => return internal(e),
+        }
+    }
     let handoff =
         if pin.is_none() && matches!(*endpoint, "chat/completions" | "messages" | "responses") {
             handoff::Relay::load(&app, &snapshot, requested, session.clone())

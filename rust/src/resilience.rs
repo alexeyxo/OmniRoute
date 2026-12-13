@@ -431,8 +431,9 @@ fn audit(db: &Connection, query: &BTreeMap<String, String>) -> Result<Response> 
     // Keep the HTTP code in details. The dashboard filters on semantic status strings.
     let source =
         "FROM (SELECT id, created timestamp, method action, 'dashboard' actor, path target,
-        'api' resource_type, NULL request_id, NULL ip_address, status code, elapsed,
-        CASE WHEN status >= 400 THEN 'error' ELSE 'success' END AS status FROM native_audit)
+        'api' resource_type, NULL request_id, NULL ip_address, status code, elapsed, NULL metadata,
+        CASE WHEN status >= 400 THEN 'error' ELSE 'success' END AS status FROM native_audit
+        UNION ALL SELECT -id,created,action,'dashboard',target,'quota',request_id,NULL,200,0,metadata,'success' FROM native_quota_audit)
         WHERE (?1 IS NULL OR action LIKE '%'||?1||'%')
         AND (?2 IS NULL OR actor LIKE '%'||?2||'%')
         AND (?3 IS NULL OR target LIKE '%'||?3||'%')
@@ -460,7 +461,10 @@ fn audit(db: &Connection, query: &BTreeMap<String, String>) -> Result<Response> 
         args,
     )?;
     for row in &mut entries {
-        let details = json!({"statusCode":row["code"],"durationMs":row["elapsed"]});
+        let details = row
+            .get("metadata")
+            .cloned()
+            .unwrap_or_else(|| json!({"statusCode":row["code"],"durationMs":row["elapsed"]}));
         row["createdAt"] = row["timestamp"].clone();
         row["details"] = details.clone();
         row["metadata"] = details;
@@ -468,7 +472,9 @@ fn audit(db: &Connection, query: &BTreeMap<String, String>) -> Result<Response> 
         row.as_object_mut().unwrap().remove("elapsed");
         row.as_object_mut().unwrap().remove("code");
         for field in ["requestId", "request_id", "ip", "ip_address"] {
-            row[field] = Value::Null;
+            if row.get(field).is_none() {
+                row[field] = Value::Null;
+            }
         }
     }
     Ok((

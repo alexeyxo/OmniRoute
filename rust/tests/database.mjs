@@ -108,7 +108,7 @@ export async function checkDatabase({ base, api, cookie, data, reference }) {
     const pair = await both("db/health", method);
     for (const [i, v] of pair.entries()) {
       assert.equal(v.driver.name, i ? "rusqlite" : "better-sqlite3");
-      assert.equal(v.isHealthy, true);
+      assert.equal(v.isHealthy, true, JSON.stringify(v));
       assert.equal(v.autoRepair, method === "POST");
       date(v.checkedAt);
       v.driver.name = "sqlite";

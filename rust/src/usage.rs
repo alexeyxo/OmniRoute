@@ -125,6 +125,20 @@ impl Attempt {
             } else {
                 0.
             };
+            if self.native
+                && (200..300).contains(&status)
+                && let Some(key) = id.as_deref()
+            {
+                crate::quota::record(
+                    &db,
+                    key,
+                    &self.connection,
+                    &self.provider,
+                    &self.model,
+                    tokens.input.saturating_add(tokens.output),
+                    price,
+                )?;
+            }
             let team_cost = if self.billing_team.is_some() {
                 crate::billing::estimate(
                     &db,

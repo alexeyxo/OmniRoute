@@ -51,6 +51,7 @@ mod price_sync;
 mod provider_options;
 mod providers;
 mod proxy;
+mod quota;
 mod radar;
 mod registered;
 mod reports;
@@ -158,6 +159,10 @@ async fn authenticate(State(app): State<App>, req: Request, next: Next) -> Respo
     r
 }
 fn visible_models(s: &Snapshot, policy: Option<&keys::Policy>) -> Vec<Value> {
+    if let Some(names) = policy.and_then(|p| p.quotas.models.as_ref()) {
+        let created = routing::timestamp();
+        return names.iter().map(|name|json!({"id":name,"object":"model","created":created,"owned_by":"combo","root":name,"parent":null,"permission":[]})).collect();
+    }
     let mut data = s.routes.catalog(&s.combos);
     let mut seen = std::collections::HashSet::new();
     data.retain(|row| {

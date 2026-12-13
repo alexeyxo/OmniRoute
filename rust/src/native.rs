@@ -38,6 +38,7 @@ pub fn routes() -> Router<App> {
         .merge(price_sync::routes())
         .merge(reports::routes())
         .merge(providers::routes())
+        .merge(quota::routes())
         .merge(teams::routes())
         .merge(preferences::routes())
         .merge(provider_options::routes())

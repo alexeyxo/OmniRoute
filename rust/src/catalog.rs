@@ -165,7 +165,7 @@ fn catalog_view(item: &Value, source: &str) -> Value {
     json!({"object":"list","data":item["data"],"meta":meta})
 }
 
-static SNAPSHOT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+pub(super) static SNAPSHOT: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
     serde_json::from_str(include_str!("../catalog.json")).expect("model picker catalog")
 });
 

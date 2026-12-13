@@ -1,0 +1,717 @@
+{
+  "plans": [
+    {
+      "provider": "codex",
+      "dimensions": [
+        {
+          "unit": "percent",
+          "window": "5h",
+          "limit": 100
+        },
+        {
+          "unit": "percent",
+          "window": "weekly",
+          "limit": 100
+        }
+      ]
+    },
+    {
+      "provider": "claude",
+      "dimensions": [
+        {
+          "unit": "percent",
+          "window": "5h",
+          "limit": 100
+        },
+        {
+          "unit": "percent",
+          "window": "weekly",
+          "limit": 100
+        }
+      ]
+    },
+    {
+      "provider": "glm",
+      "dimensions": [
+        {
+          "unit": "tokens",
+          "window": "5h",
+          "limit": 2.220446049250313e-16
+        },
+        {
+          "unit": "tokens",
+          "window": "weekly",
+          "limit": 2.220446049250313e-16
+        }
+      ]
+    },
+    {
+      "provider": "minimax",
+      "dimensions": [
+        {
+          "unit": "tokens",
+          "window": "5h",
+          "limit": 2.220446049250313e-16
+        },
+        {
+          "unit": "tokens",
+          "window": "weekly",
+          "limit": 2.220446049250313e-16
+        }
+      ]
+    },
+    {
+      "provider": "deepseek",
+      "dimensions": [
+        {
+          "unit": "usd",
+          "window": "monthly",
+          "limit": 2.220446049250313e-16
+        }
+      ]
+    },
+    {
+      "provider": "bailian",
+      "dimensions": [
+        {
+          "unit": "percent",
+          "window": "5h",
+          "limit": 100
+        },
+        {
+          "unit": "percent",
+          "window": "weekly",
+          "limit": 100
+        },
+        {
+          "unit": "percent",
+          "window": "monthly",
+          "limit": 100
+        }
+      ]
+    },
+    {
+      "provider": "kimi",
+      "dimensions": [
+        {
+          "unit": "requests",
+          "window": "hourly",
+          "limit": 1500
+        }
+      ]
+    },
+    {
+      "provider": "kimi-coding",
+      "dimensions": [
+        {
+          "unit": "tokens",
+          "window": "5h",
+          "limit": 2.220446049250313e-16
+        },
+        {
+          "unit": "tokens",
+          "window": "weekly",
+          "limit": 2.220446049250313e-16
+        }
+      ]
+    },
+    {
+      "provider": "muse-code",
+      "dimensions": [
+        {
+          "unit": "tokens",
+          "window": "weekly",
+          "limit": 2.220446049250313e-16
+        }
+      ]
+    },
+    {
+      "provider": "xiaomi-mimo",
+      "dimensions": [
+        {
+          "unit": "tokens",
+          "window": "monthly",
+          "limit": 4100000000
+        }
+      ]
+    },
+    {
+      "provider": "xiaomi-mimo-token-plan",
+      "dimensions": [
+        {
+          "unit": "tokens",
+          "window": "monthly",
+          "limit": 4100000000
+        }
+      ]
+    },
+    {
+      "provider": "alibaba",
+      "dimensions": [
+        {
+          "unit": "requests",
+          "window": "monthly",
+          "limit": 90000
+        }
+      ]
+    },
+    {
+      "provider": "grok-cli",
+      "dimensions": [
+        {
+          "unit": "requests",
+          "window": "daily",
+          "limit": 864
+        },
+        {
+          "unit": "tokens",
+          "window": "daily",
+          "limit": 18000000
+        },
+        {
+          "unit": "requests",
+          "window": "weekly",
+          "limit": 6048
+        },
+        {
+          "unit": "tokens",
+          "window": "weekly",
+          "limit": 126000000
+        }
+      ]
+    }
+  ],
+  "GroupCreate": {
+    "type": "object",
+    "fields": [
+      [
+        "name",
+        true,
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      ]
+    ]
+  },
+  "PoolCreate": {
+    "type": "object",
+    "fields": [
+      [
+        "connectionId",
+        true,
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      [
+        "connectionIds",
+        false,
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      [
+        "name",
+        true,
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      ],
+      [
+        "allocations",
+        true,
+        {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": [
+              [
+                "apiKeyId",
+                true,
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              [
+                "weight",
+                true,
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              ],
+              [
+                "capValue",
+                false,
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              ],
+              [
+                "capUnit",
+                false,
+                {
+                  "type": "string",
+                  "enum": [
+                    "percent",
+                    "requests",
+                    "tokens",
+                    "usd"
+                  ]
+                }
+              ],
+              [
+                "policy",
+                true,
+                {
+                  "type": "string",
+                  "enum": [
+                    "hard",
+                    "soft",
+                    "burst"
+                  ]
+                }
+              ]
+            ]
+          }
+        }
+      ],
+      [
+        "groupId",
+        false,
+        {
+          "type": "string"
+        }
+      ],
+      [
+        "borrowMode",
+        false,
+        {
+          "type": "string",
+          "enum": [
+            "saturation",
+            "consent"
+          ]
+        }
+      ]
+    ]
+  },
+  "PoolUpdate": {
+    "type": "object",
+    "fields": [
+      [
+        "name",
+        false,
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      ],
+      [
+        "allocations",
+        false,
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": [
+              [
+                "apiKeyId",
+                true,
+                {
+                  "type": "string",
+                  "minLength": 1
+                }
+              ],
+              [
+                "weight",
+                true,
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              ],
+              [
+                "capValue",
+                false,
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              ],
+              [
+                "capUnit",
+                false,
+                {
+                  "type": "string",
+                  "enum": [
+                    "percent",
+                    "requests",
+                    "tokens",
+                    "usd"
+                  ]
+                }
+              ],
+              [
+                "policy",
+                true,
+                {
+                  "type": "string",
+                  "enum": [
+                    "hard",
+                    "soft",
+                    "burst"
+                  ]
+                }
+              ]
+            ]
+          }
+        }
+      ],
+      [
+        "exclusive",
+        false,
+        {
+          "type": "boolean"
+        }
+      ],
+      [
+        "memberBreakdown",
+        false,
+        {
+          "type": "boolean"
+        }
+      ],
+      [
+        "groupId",
+        false,
+        {
+          "type": "string"
+        }
+      ],
+      [
+        "connectionIds",
+        false,
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
+      [
+        "borrowMode",
+        false,
+        {
+          "type": "string",
+          "enum": [
+            "saturation",
+            "consent"
+          ]
+        }
+      ]
+    ]
+  },
+  "PlanUpsert": {
+    "type": "object",
+    "fields": [
+      [
+        "dimensions",
+        true,
+        {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": [
+              [
+                "unit",
+                true,
+                {
+                  "type": "string",
+                  "enum": [
+                    "percent",
+                    "requests",
+                    "tokens",
+                    "usd"
+                  ]
+                }
+              ],
+              [
+                "window",
+                true,
+                {
+                  "type": "string",
+                  "enum": [
+                    "5h",
+                    "hourly",
+                    "daily",
+                    "weekly",
+                    "monthly"
+                  ]
+                }
+              ],
+              [
+                "limit",
+                true,
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    ]
+  },
+  "SchedulesReplace": {
+    "type": "object",
+    "fields": [
+      [
+        "schedules",
+        true,
+        {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": [
+              [
+                "id",
+                false,
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              ],
+              [
+                "label",
+                false,
+                {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              ],
+              [
+                "days",
+                true,
+                {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 6
+                  }
+                }
+              ],
+              [
+                "startMinute",
+                true,
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1439
+                }
+              ],
+              [
+                "endMinute",
+                true,
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1440
+                }
+              ],
+              [
+                "timezone",
+                false,
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
+              [
+                "mode",
+                true,
+                {
+                  "default": "allow",
+                  "type": "string",
+                  "enum": [
+                    "allow",
+                    "block"
+                  ]
+                }
+              ],
+              [
+                "reserves",
+                true,
+                {
+                  "default": [],
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "fields": [
+                      [
+                        "window",
+                        true,
+                        {
+                          "type": "string",
+                          "enum": [
+                            "any",
+                            "5h",
+                            "hourly",
+                            "daily",
+                            "weekly",
+                            "monthly"
+                          ]
+                        }
+                      ],
+                      [
+                        "percent",
+                        true,
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      ]
+                    ]
+                  }
+                }
+              ],
+              [
+                "budgetValue",
+                false,
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              ],
+              [
+                "budgetUnit",
+                false,
+                {
+                  "type": "string",
+                  "enum": [
+                    "requests",
+                    "tokens",
+                    "usd"
+                  ]
+                }
+              ],
+              [
+                "budgetWindow",
+                true,
+                {
+                  "default": "daily",
+                  "type": "string",
+                  "enum": [
+                    "5h",
+                    "hourly",
+                    "daily",
+                    "weekly",
+                    "monthly"
+                  ]
+                }
+              ],
+              [
+                "priority",
+                true,
+                {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000
+                }
+              ],
+              [
+                "enabled",
+                true,
+                {
+                  "default": true,
+                  "type": "boolean"
+                }
+              ]
+            ]
+          }
+        }
+      ]
+    ]
+  },
+  "QuotaPreviewQuery": {
+    "type": "object",
+    "fields": [
+      [
+        "apiKeyId",
+        true,
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      [
+        "poolId",
+        true,
+        {
+          "type": "string",
+          "minLength": 1
+        }
+      ],
+      [
+        "estimatedTokens",
+        false,
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ],
+      [
+        "estimatedUsd",
+        false,
+        {
+          "type": "number",
+          "minimum": 0
+        }
+      ],
+      [
+        "estimatedRequests",
+        false,
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      ]
+    ]
+  }
+}

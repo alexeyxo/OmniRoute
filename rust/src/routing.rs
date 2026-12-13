@@ -71,6 +71,7 @@ impl Entry {
 enum Strategy {
     #[default]
     Priority,
+    QuotaShare,
     RoundRobin,
     Random,
     StrictRandom,

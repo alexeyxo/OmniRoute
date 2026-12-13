@@ -217,6 +217,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             "api_keys",
             &[
                 "source TEXT DEFAULT 'manual'",
+                "allowed_quotas TEXT NOT NULL DEFAULT '[]'",
                 "allowed_models TEXT DEFAULT '[]'",
                 "allowed_connections TEXT DEFAULT '[]'",
                 "no_log INTEGER NOT NULL DEFAULT 0",

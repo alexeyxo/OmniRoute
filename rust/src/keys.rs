@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub(crate) quotas: quota::Access,
     pub(crate) budget_denial: Option<billing::Denial>,
     pub billing_team: Option<String>,
     pub provider: Option<String>,
@@ -17,6 +18,9 @@ pub struct Policy {
 }
 impl Policy {
     pub fn allows(&self, model: &str) -> bool {
+        if let Some(names) = &self.quotas.models {
+            return names.iter().any(|name| name == model);
+        }
         self.models.is_empty()
             || self
                 .models
@@ -58,7 +62,12 @@ fn within(value: &Value) -> bool {
 }
 pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
     let mut v = admin::row_value(r, false)?;
-    for f in ["allowedModels", "allowedConnections", "accessSchedule"] {
+    for f in [
+        "allowedModels",
+        "allowedConnections",
+        "allowedQuotas",
+        "accessSchedule",
+    ] {
         v[f] = match v[f].as_str() {
             Some(s) if !s.is_empty() => serde_json::from_str(s).map_err(|e| {
                 rusqlite::Error::FromSqlConversionFailure(
@@ -217,15 +226,18 @@ fn authorize_identity(
             params![id, session],
         )?;
     }
+    let mut connections = serde_json::from_value(v["allowedConnections"].clone())?;
+    let quotas = quota::access(&tx, &v, &mut connections)?;
     tx.commit()?;
     Ok(Ok(Policy {
+        quotas,
         budget_denial,
         billing_team,
         provider: None,
         id,
         name: v["name"].as_str().unwrap_or_default().into(),
         no_log: v["noLog"] == true,
-        connections: serde_json::from_value(v["allowedConnections"].clone())?,
+        connections,
         models: serde_json::from_value(v["allowedModels"].clone())?,
     }))
 }
@@ -317,6 +329,7 @@ pub async fn manage(
                     ("name", "name"),
                     ("allowedModels", "allowed_models"),
                     ("allowedConnections", "allowed_connections"),
+                    ("allowedQuotas", "allowed_quotas"),
                     ("accessSchedule", "access_schedule"),
                     ("isActive", "is_active"),
                     ("autoResolve", "auto_resolve"),
@@ -333,7 +346,7 @@ pub async fn manage(
                         "name" if value.as_str().is_some_and(|s| !s.trim().is_empty()) => {
                             Sql::Text(value.as_str().unwrap().into())
                         }
-                        "allowedModels" | "allowedConnections"
+                        "allowedModels" | "allowedConnections" | "allowedQuotas"
                             if value
                                 .as_array()
                                 .is_some_and(|a| a.iter().all(Value::is_string)) =>
