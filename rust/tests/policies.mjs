@@ -57,6 +57,8 @@ try {
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
+    const { checkProviderHealth } = await import("./provider-health.mjs");
+    await checkProviderHealth({ api, cookie, base, dbs });
     await stats.compare({ base, api, cookie, data, reference });
     await stats.checkTimer(env, join(home, "timer"));
     const { checkOpenRouter } = await import("./openrouter.mjs");

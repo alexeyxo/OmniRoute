@@ -80,6 +80,27 @@ export async function checkModelLocks({
   assert.equal((await both({ provider, model: "unknown" })).removed, false);
   assert.equal((await both({ provider, model: " model " })).removed, true);
   await report("Model model is not supported", 400);
+  const pathHealth = "providers/health-autopilot";
+  const res = await api(pathHealth + "?provider=" + encodeURIComponent(provider), { headers });
+  assert.equal(res.status, 200);
+  const action = (await res.json()).providers
+    .flatMap((p) => p.issues.flatMap((i) => i.actions))
+    .find((a) => a.type === "clear_model_lockout");
+  assert.deepEqual(action.target, { provider, connectionId, model: "model" });
+  const clear = () =>
+    api(pathHealth + "/actions", {
+      headers,
+      method: "POST",
+      body: JSON.stringify({ ...action, confirm: true }),
+    });
+  const unlocked = await clear();
+  assert.equal(unlocked.status, 200);
+  assert.deepEqual((await unlocked.json()).changed, { removed: true });
+  assert.equal((await clear()).status, 404);
+  assert.equal((await send("model", "recovered")).status, 200);
+  const { clearAllModelLockouts } = await import("../../open-sse/services/accountFallback.ts");
+  clearAllModelLockouts();
+  await report("Model not found", 404);
   await both({ all: true });
   await both();
   assert.equal((await send("model", "available")).status, 200);

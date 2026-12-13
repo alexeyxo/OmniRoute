@@ -209,6 +209,7 @@ async fn backups(
     let dir = server.data.join("backups");
     let secrets = app.shared.clone().unwrap();
     let machine = server.machine.clone();
+    let history = server.health_history.clone();
     app.store
         .run(move |db| {
             fs::create_dir_all(&dir)?;
@@ -293,6 +294,7 @@ async fn backups(
                     OpenFlags::SQLITE_OPEN_READ_WRITE,
                 )?;
                 dest.restore("main", &file, None::<fn(rusqlite::backup::Progress)>)?;
+                history.clear();
                 dest.execute_batch(crate::cache::SCHEMA)?;
                 dest.execute_batch(crate::maintenance::SCHEMA)?;
                 dest.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;

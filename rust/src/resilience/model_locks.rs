@@ -9,7 +9,7 @@ use std::{
 
 type Key = (String, String, String);
 #[derive(Default)]
-pub(crate) struct Locks(BTreeMap<Key, Instant>);
+pub(crate) struct Locks(BTreeMap<Key, (Instant, i64)>);
 fn key(provider: &str, connection: &str, model: &str) -> Key {
     (
         provider.into(),
@@ -21,30 +21,49 @@ impl Locks {
     pub(crate) fn active(&self, provider: &str, connection: &str, model: &str) -> bool {
         self.0
             .get(&key(provider, connection, model))
-            .is_some_and(|t| *t > Instant::now())
+            .is_some_and(|(t, _)| *t > Instant::now())
     }
     pub(crate) fn missing(&mut self, provider: &str, connection: &str, model: &str) {
         let now = Instant::now();
         if self.0.len() >= 10000 {
-            self.0.retain(|_, until| *until > now);
+            self.0.retain(|_, (until, _)| *until > now);
             if self.0.len() >= 10000
-                && let Some((old, _)) = self.0.iter().min_by_key(|(_, until)| *until)
+                && let Some((old, _)) = self.0.iter().min_by_key(|(_, (until, _))| *until)
             {
                 self.0.remove(&old.clone());
             }
         }
         self.0.insert(
             key(provider, connection, model),
-            now + Duration::from_secs(120),
+            (
+                now + Duration::from_secs(120),
+                chrono::Utc::now().timestamp_millis(),
+            ),
         );
     }
+    pub(super) fn clear_one(&mut self, provider: &str, id: &str, model: &str) -> bool {
+        self.0
+            .remove(&key(provider, id, model))
+            .is_some_and(|(until, _)| until > Instant::now())
+    }
     pub(super) fn list(&mut self) -> Value {
+        self.snapshot(false)
+    }
+    pub(super) fn observations(&mut self) -> Value {
+        self.snapshot(true)
+    }
+    fn snapshot(&mut self, with_time: bool) -> Value {
         let now = Instant::now();
-        self.0.retain(|_, until| *until > now);
-        let mut items:Vec<_>=self.0.iter().map(|((provider,connection,model),until)|json!({
+        self.0.retain(|_, (until, _)| *until > now);
+        let mut items:Vec<_>=self.0.iter().map(|((provider,connection,model),(until,started))|{let mut item=json!({
             "provider":provider,"model":model,"connectionId":connection,"reason":"model_not_found",
             "remainingMs":until.duration_since(now).as_millis(),"failureCount":1
-        })).collect();
+        });
+        if with_time{
+            item["lockedAt"]=json!(chrono::DateTime::from_timestamp_millis(*started).map(|t|t.to_rfc3339_opts(chrono::SecondsFormat::Millis,true)));
+            item["until"]=json!(*started+120000);
+        }
+        item}).collect();
         items.sort_by_key(|v| std::cmp::Reverse(v["remainingMs"].as_u64()));
         json!({"items":items})
     }
@@ -122,7 +141,7 @@ pub(super) async fn handle(
     }
     let now = Instant::now();
     let mut removed = false;
-    locks.0.retain(|(p, _, m), until| {
+    locks.0.retain(|(p, _, m), (until, _)| {
         if *until <= now {
             return false;
         }
@@ -149,7 +168,7 @@ mod tests {
         assert!(!state.active("q", "a", "gpt"));
         state.0.insert(
             key("p", "a", "gpt"),
-            Instant::now() - Duration::from_millis(5),
+            (Instant::now() - Duration::from_millis(5), 0),
         );
         assert!(!state.active("p", "a", "gpt"));
         assert!(state.active("p", "b", "gpt"));

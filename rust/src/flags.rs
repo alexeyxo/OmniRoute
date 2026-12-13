@@ -24,16 +24,17 @@ pub(super) fn unpriced(db: &Connection) -> Result<String> {
     Ok(policy["effectiveValue"].as_str().unwrap().to_owned())
 }
 pub fn require_key(db: &Connection) -> Result<bool> {
+    disabled_by_default(db, "REQUIRE_API_KEY")
+}
+pub(crate) fn disabled_by_default(db: &Connection, flag: &str) -> Result<bool> {
     let stored = db
         .query_row(
-            "SELECT value FROM key_value WHERE namespace='feature_flags' AND key='REQUIRE_API_KEY'",
-            [],
+            "SELECT value FROM key_value WHERE namespace='feature_flags' AND key=?",
+            [flag],
             |r| r.get::<_, String>(0),
         )
         .optional()?;
-    let value = stored
-        .or_else(|| env::var("REQUIRE_API_KEY").ok())
-        .unwrap_or_default();
+    let value = stored.or_else(|| env::var(flag).ok()).unwrap_or_default();
     Ok(active(&value.trim().to_ascii_lowercase()))
 }
 fn active(value: &str) -> bool {

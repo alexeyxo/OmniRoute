@@ -84,7 +84,7 @@ fn query(q: BTreeMap<String, String>) -> std::result::Result<(i64, Option<String
     Ok((n as i64, provider))
 }
 
-fn breaker_data(db: &Connection, now: i64, since: i64) -> Result<Vec<Value>> {
+pub(super) fn breaker_data(db: &Connection, now: i64, since: i64) -> Result<Vec<Value>> {
     let mut out = vec![];
     // The reference keeps a 20-entry transition history per breaker for this process.
     db.execute_batch(
