@@ -298,3 +298,66 @@ export async function checkQuotaAdmission({ api, base, headers, create, received
     }
   }
 }
+
+export async function checkResetHistory({ base, api, cookie, dbs }) {
+  const file = "settings/banked-reset-auto/history";
+  const { GET } = await import("../../src/app/api/settings/banked-reset-auto/history/route.ts");
+  const headers = { cookie };
+  let checks = 0;
+  async function compare(suffix = "", status = 200) {
+    const ref = await GET(new Request(base + "/api/" + file + suffix, { headers }));
+    const rs = await api(file + suffix, { headers });
+    assert.equal(ref.status, status);
+    assert.equal(rs.status, status);
+    const a = await ref.json();
+    assert.deepEqual(await rs.json(), a);
+    checks++;
+    return a;
+  }
+  await compare();
+  for (const limit of ["", 0, -1, 201, 2.5, "not-a-number"]) await compare("?limit=" + limit, 400);
+  const now = Date.now();
+  for (const db of dbs) {
+    const insert = db.prepare(
+      "INSERT INTO audit_log(id,timestamp,action,target,status,details) VALUES(?,?,?,?,?,?)"
+    );
+    for (const [i, status] of [
+      "success",
+      "failed",
+      "dry-run",
+      "unknown",
+      "success",
+      "failed",
+    ].entries()) {
+      insert.run(
+        991000 + i,
+        new Date(now - (i === 4 ? 90000000 : 1000)).toISOString(),
+        i === 5 ? "other.bankedReset.redeem" : "bankedReset.redeem",
+        i === 1 ? null : "local-reset",
+        status,
+        i === 2
+          ? "malformed"
+          : JSON.stringify({
+              provider: "local",
+              trigger: "manual",
+              creditType: "daily",
+              reason: 12,
+              mode: "live",
+              ignored: "private",
+            })
+      );
+    }
+  }
+  try {
+    const all = await compare();
+    assert.equal(all.entries.length, 5);
+    assert.deepEqual(all.counts24h, { success: 1, failed: 1, dryRun: 1 });
+    for (const limit of ["1", "2", "3.0", "2e2"]) {
+      const page = await compare("?limit=" + limit);
+      assert.deepEqual(page.counts24h, all.counts24h);
+    }
+  } finally {
+    for (const db of dbs) db.exec("DELETE FROM audit_log WHERE id BETWEEN 991000 AND 991005");
+  }
+  console.log(checks + " paired banked reset history responses passed");
+}

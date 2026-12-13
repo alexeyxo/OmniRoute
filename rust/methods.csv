@@ -496,7 +496,7 @@ route,original,registered,missing,excluded
 /api/settings/authz-inventory,GET,,GET,
 /api/settings/auto-disable-accounts,GET PUT,GET PUT,,
 /api/settings/background-degradation,GET POST PUT,GET POST PUT,,
-/api/settings/banked-reset-auto/history,GET,,GET,
+/api/settings/banked-reset-auto/history,GET,GET,,
 /api/settings/cache-config/embedding-options,GET,,GET,
 /api/settings/cache-config,GET PUT,GET PUT,,
 /api/settings/cache-config/test-embedding,POST,,POST,

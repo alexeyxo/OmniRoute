@@ -514,6 +514,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "user_levels",
         "badge_definitions",
         "user_badges",
+        "audit_log",
         "xp_audit_log",
         "xp_action_counts",
         "token_ledger",

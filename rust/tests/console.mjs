@@ -102,8 +102,9 @@ try {
     await checkBudgets({ base, api, cookie, dbs });
     const { checkModelDiscovery } = await import("./model-discovery.mjs");
     await checkModelDiscovery({ api, base, cookie, dbs });
-    const { checkQuota } = await import("./quota.mjs");
+    const { checkQuota, checkResetHistory } = await import("./quota.mjs");
     await checkQuota({ base, api, cookie, dbs });
+    await checkResetHistory({ base, api, cookie, dbs });
     const { checkReasoning } = await import("./reasoning.mjs");
     await checkReasoning({ base, api, cookie, dbs });
     const { checkGamification } = await import("./gamification.mjs");

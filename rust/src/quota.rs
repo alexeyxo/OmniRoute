@@ -17,6 +17,7 @@ use uuid::Uuid;
 mod availability;
 mod combos;
 mod enforce;
+mod history;
 mod usage;
 pub(crate) use enforce::record;
 mod pools;
@@ -31,6 +32,7 @@ pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/api/providers/quota-windows", get(availability::handle))
         .route("/api/usage/availability", get(availability::handle))
+        .route("/api/settings/banked-reset-auto/history", get(handle))
         .route("/api/quota/groups", get(handle).post(handle))
         .route("/api/quota/groups/{id}", patch(handle).delete(handle))
         .route("/api/quota/plans", get(handle))
@@ -145,6 +147,7 @@ async fn handle(
                 };
             }
             let response = match (section, sub) {
+                ("banked-reset-auto", _) => history::read(&tx, &req.query)?,
                 ("plans", _) => plans(&tx, &req)?,
                 ("groups", _) => groups(&tx, &req)?,
                 ("pools", "schedules") => schedules::handle(&tx, &req)?,
