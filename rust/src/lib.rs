@@ -46,6 +46,7 @@ mod mcp;
 mod memory;
 mod native;
 mod oauth;
+mod openrouter;
 mod operations;
 mod pace;
 mod payload;

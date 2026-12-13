@@ -57,6 +57,7 @@ struct RegistryEntry {
 #[derive(Clone)]
 pub struct Provider {
     pub compat: BTreeMap<String, serde_json::Value>,
+    pub openrouter_preset: Option<String>,
     pub kiro_profile: Option<String>,
     pub chat_path: Option<String>,
     pub models_path: Option<String>,
@@ -168,6 +169,7 @@ impl Config {
             }
             providers.push(Provider {
                 compat: BTreeMap::new(),
+                openrouter_preset: None,
                 kiro_profile: None,
                 chat_path: None,
                 models_path: None,
@@ -255,6 +257,7 @@ pub fn dashboard_provider(
     }
     Ok(Some(Provider {
         compat: BTreeMap::new(),
+        openrouter_preset: None,
         kiro_profile: None,
         chat_path: None,
         models_path: None,

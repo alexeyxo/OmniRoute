@@ -248,6 +248,18 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
             provider.kiro_profile =
                 Some(meta["profileArn"].as_str().unwrap_or_default().to_owned());
         }
+        if provider.id == "openrouter" {
+            provider.openrouter_preset = row
+                .get::<_, Option<String>>(11)?
+                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                .and_then(|v| {
+                    v["preset"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned)
+                });
+        }
         provider.connection = Some(row.get(6)?);
         provider.max_concurrent = row.get(12)?;
         provider.limit_overrides = row

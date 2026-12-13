@@ -53,6 +53,8 @@ try {
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
+    const { checkOpenRouter } = await import("./openrouter.mjs");
+    await checkOpenRouter({ base, api, cookie, dbs });
     await checkKeyGroups({ base, api, cookie, dbs });
     const { checkRotation } = await import("./key-rotation.mjs");
     await checkRotation({ base, api, cookie, dbs });

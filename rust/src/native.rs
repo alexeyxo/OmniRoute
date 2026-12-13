@@ -63,6 +63,10 @@ pub fn routes() -> Router<App> {
         .merge(resilience::routes())
         .merge(oauth::routes())
         .merge(catalog::routes())
+        .route(
+            "/api/settings/openrouter-routing",
+            get(openrouter::settings).put(openrouter::settings),
+        )
         .merge(keys::groups::routes())
         .route(
             "/api/keys/{id}/regenerate",

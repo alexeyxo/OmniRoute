@@ -51,7 +51,7 @@ case "${1:-dev}" in
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node rust/tests/console.mjs
-    node rust/tests/key-policies.mjs
+    node rust/tests/policies.mjs
     node rust/tests/job-worker.mjs
     exec node rust/tests/dashboard.mjs --native
     ;;

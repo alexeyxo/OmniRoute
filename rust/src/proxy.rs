@@ -1,3 +1,4 @@
+mod transcription;
 use super::*;
 use crate::{config::Format, routing::Target};
 use axum::{
@@ -632,6 +633,20 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         if let Some(relay) = &handoff {
             relay.inject(provider, &mut payload, path)
         }
+        let openrouter_stt = provider.id == "openrouter" && path == "audio/transcriptions";
+        if openrouter_stt && let Err(resp) = transcription::prepare(&mut payload, &fields) {
+            return *resp;
+        }
+        if provider.id == "openrouter"
+            && let Some(response) = openrouter::apply(
+                &mut payload,
+                path,
+                provider.openrouter_preset.as_deref(),
+                snapshot.settings.get("openRouterRouting"),
+            )
+        {
+            return response;
+        }
         if let Some(c) = tags.as_mut() {
             c.model(&t.model);
         }
@@ -690,7 +705,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         } else {
             req
         };
-        let req = if fields.is_empty() {
+        let req = if fields.is_empty() || openrouter_stt {
             req.json(&payload)
         } else {
             match form(&t.model, &fields) {
