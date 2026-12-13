@@ -10,7 +10,7 @@ pub(super) static UNSAFE: LazyLock<regex::Regex> = LazyLock::new(|| {
 });
 static ANSI: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"\x1b\[[0-?]*[ -/]*[@-~]").unwrap());
-static SEVERITY: LazyLock<regex::Regex> =
+pub(super) static SEVERITY: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(&format!("(?i){}", string(&RTK["severity"]))).unwrap());
 static OUTCOME: LazyLock<regex::Regex> = LazyLock::new(|| {
     let words = entries(&RTK["status"])

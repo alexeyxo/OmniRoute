@@ -1,3 +1,4 @@
+import { fixture } from "./rust-rtk-structural.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -61,7 +62,7 @@ export async function chatChecks(base, cookie) {
       "On branch main\nChanges not staged for commit:\n" +
       '  (use "git add" to update)\n'.repeat(12) +
       "  modified: src/lib.rs\n";
-    const result = (name = "bash", content = text) => [
+    const result = (name = "bash", content = text, command = "git status") => [
       { role: "user", content: "what changed?" },
       {
         role: "assistant",
@@ -70,17 +71,21 @@ export async function chatChecks(base, cookie) {
           {
             id: "tool-1",
             type: "function",
-            function: { name, arguments: JSON.stringify({ command: "git status" }) },
+            function: { name, arguments: JSON.stringify({ command }) },
           },
         ],
       },
       { role: "tool", tool_call_id: "tool-1", content },
     ];
     let effective;
-    async function compare(messages, header, changed, options = config) {
+    async function compare(messages, header, changed, options = config, structural = false) {
       const request = { model: "localrtk/demo", messages };
       const before = sent.length;
-      const ts = applyRtkCompression(request, { config: options });
+      const ts = applyRtkCompression(request, {
+        config: options,
+        rtkStructuralRenderersEnabled: structural,
+      });
+      if (structural) assert.equal(ts.compressed, changed, "TS structural chat #" + (checks + 1));
       if (changed) assert(ts.compressed, "TS fixture did not compress");
       await send("/v1/chat/completions", request, "POST", header);
       assert.equal(sent.length, before + 1);
@@ -173,6 +178,33 @@ export async function chatChecks(base, cookie) {
       },
     ];
     await compare(anthropic, "engine:rtk", true);
+    const enabled = { ...config, enableRenderers: true };
+    const flag = (value) =>
+      send(
+        "/api/settings/feature-flags",
+        { key: "OMNIROUTE_RTK_STRUCTURAL_RENDERERS_ENABLED", value: String(value) },
+        "PUT"
+      );
+    await flag(true);
+    await settings({ rtkConfig: enabled });
+    for (const [tool, file, command, changed] of [
+      ["Glob", "listing-glob.txt", undefined, true],
+      ["glob_file_search", "listing-glob-found.txt", undefined, true],
+      ["Grep", "rg-n-interleaved.txt", undefined, true],
+      ["Read", "listing-glob.txt", undefined, false],
+      ["bash", "diff-multi-file.diff", "git diff", true],
+      ["terminal", "diff-mixed-binary.diff", "git diff", false],
+      ["exec", "test-pytest-green.txt", "pytest", true],
+    ])
+      await compare(
+        result(tool, await fixture(file), command),
+        "engine:rtk",
+        changed,
+        enabled,
+        true
+      );
+    await flag(false);
+    await settings({ rtkConfig: config });
     await settings({ exclusions: ["de*"] });
     await compare(result(), "engine:rtk", false);
     await settings({ exclusions: [], engines: { rtk: { enabled: false } } });

@@ -76,6 +76,12 @@ const COMMAND_PREFIXES = [
 
 const COMMAND_PREFIX_PATTERN = new RegExp(`^(?:${COMMAND_PREFIXES.join("|")})\\b`);
 
+// Keep the published pattern in the catalog and matchedPatterns. For a boolean
+// unanchored test only the last whitespace before the location is needed.
+// Retrying every suffix of an indented document takes quadratic time.
+const ESLINT_LOCATION = /\s+\d+:\d+\s+(?:error|warning)\s+/;
+const ESLINT_LOCATION_TEST = /\s\d+:\d+\s+(?:error|warning)\s+/;
+
 const DETECTORS: Detector[] = [
   {
     type: "git-status",
@@ -202,7 +208,7 @@ const DETECTORS: Detector[] = [
     type: "build-eslint",
     category: "build",
     commandPatterns: [/^eslint\b/i, /^npm\s+run\s+lint\b/i],
-    contentPatterns: [/\s+\d+:\d+\s+(?:error|warning)\s+/, /✖\s+\d+\s+problems?/],
+    contentPatterns: [ESLINT_LOCATION, /✖\s+\d+\s+problems?/],
   },
   {
     type: "build-webpack",
@@ -461,7 +467,7 @@ export function detectCommandType(text: string, command?: string | null): Comman
         return matched;
       });
     const contentMatches = detector.contentPatterns.filter((pattern) => {
-      const matched = pattern.test(text);
+      const matched = (pattern === ESLINT_LOCATION ? ESLINT_LOCATION_TEST : pattern).test(text);
       if (matched) matchedPatterns.push(pattern.source);
       return matched;
     }).length;

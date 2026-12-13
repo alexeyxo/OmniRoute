@@ -3,7 +3,7 @@ use detect::{Detection, detect};
 use regex::{Regex, RegexBuilder};
 use std::path::Path as Dir;
 
-fn tokens(text: &str) -> usize {
+pub(super) fn tokens(text: &str) -> usize {
     static IMAGE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)data:image/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+").unwrap()
     });
@@ -13,10 +13,10 @@ fn tokens(text: &str) -> usize {
         .count()
         .div_ceil(4)
 }
-fn int(v: &Value) -> usize {
+pub(super) fn int(v: &Value) -> usize {
     v.as_f64().unwrap_or_default() as usize
 }
-fn max_lines(config: &Value, n: usize) -> usize {
+pub(super) fn max_lines(config: &Value, n: usize) -> usize {
     match string(&config["intensity"]) {
         "minimal" => (n.saturating_mul(3)).div_ceil(2),
         "aggressive" => n.div_ceil(2),
@@ -223,9 +223,10 @@ pub(super) struct Engine<'a> {
     pub(super) config: &'a Value,
     dir: &'a Dir,
     custom: Vec<Filter>,
+    structural: bool,
 }
 impl<'a> Engine<'a> {
-    pub fn new(dir: &'a Dir, config: &'a Value) -> Self {
+    pub fn new(dir: &'a Dir, config: &'a Value, structural: bool) -> Self {
         let custom = catalog::custom(dir, config)
             .iter()
             .map(Filter::from)
@@ -233,6 +234,7 @@ impl<'a> Engine<'a> {
         Self {
             config,
             custom,
+            structural,
             dir,
         }
     }
@@ -265,9 +267,8 @@ impl<'a> Engine<'a> {
         }
         fallback
     }
-    pub fn process(&self, text: &str, command: Option<&str>, skip: bool) -> Value {
+    fn legacy(&self, text: &str, d: &Detection, skip: bool) -> (String, Vec<String>, Vec<String>) {
         let config = self.config;
-        let d = detect(text, command);
         let mut result = text.to_string();
         let mut techniques = vec![];
         let mut applied = vec![];
@@ -283,16 +284,16 @@ impl<'a> Engine<'a> {
         let enabled = entries(&config["enabledFilters"]);
         if !skip
             && !doc
-            && let Some(filter) = self.select(text, &d)
+            && let Some(filter) = self.select(text, d)
             && !entries(&config["disabledFilters"])
                 .iter()
                 .any(|s| s == &filter.id)
             && (enabled.is_empty() || enabled.iter().any(|s| s == &filter.id))
-            && let Ok((output, actions)) = filter.run(config, &d, text)
+            && let Ok((output, actions)) = filter.run(config, d, text)
         {
             result = output;
             if !actions.is_empty() {
-                techniques.push("rtk-filter");
+                techniques.push("rtk-filter".into());
                 applied = actions;
             }
             priority.extend_from_slice(&filter.priority);
@@ -301,26 +302,26 @@ impl<'a> Engine<'a> {
             && let Some((name, out)) = render::apply(&result, d.kind)
         {
             result = out;
-            techniques.push(name);
+            techniques.push(name.into());
             applied.push(name.replacen("rtk-render", "rtk:render", 1));
         }
         if config["applyToCodeBlocks"] == true
             && let Some(out) = render::code(&result, config)
         {
             result = out;
-            techniques.push("rtk-code-strip");
+            techniques.push("rtk-code-strip".into());
             applied.push("rtk:code-strip".into());
         }
         if !skip && let Some(out) = collapse(&result, int(&config["deduplicateThreshold"]), false) {
             result = out;
-            techniques.push("rtk-dedup");
+            techniques.push("rtk-dedup".into());
             applied.push("rtk:dedup".into());
         }
         if config["enableGrouping"] == true
             && let Some(out) = collapse(&result, int(&config["groupingThreshold"]), true)
         {
             result = out;
-            techniques.push("rtk-grouping");
+            techniques.push("rtk-grouping".into());
             applied.push("rtk:grouping".into());
         }
         let keep = if config["intensity"] == "aggressive" {
@@ -336,9 +337,44 @@ impl<'a> Engine<'a> {
         };
         if !doc && let Some(out) = cap.apply(&result, &priority) {
             result = out;
-            techniques.push("rtk-truncate");
+            techniques.push("rtk-truncate".into());
             applied.push("rtk:truncate".into());
         }
+        (result, techniques, applied)
+    }
+    pub fn process(&self, text: &str, command: Option<&str>, input: structural::Input) -> Value {
+        use structural::Decision;
+        let config = self.config;
+        let d = detect(text, command);
+        let decision = if self.structural {
+            structural::decide(text, command, input, config, || {
+                self.select(text, &d).is_some_and(|f| {
+                    f.source != "builtin"
+                        || !entries(&config["enabledFilters"]).is_empty()
+                        || entries(&config["disabledFilters"])
+                            .iter()
+                            .any(|v| v == &f.id)
+                })
+            })
+        } else {
+            Decision::Legacy
+        };
+        let (result, mut techniques, mut applied) = match decision {
+            Decision::Legacy | Decision::OverBudget => {
+                let skip = matches!(input, structural::Input::Native(_));
+                let (out, tech, mut rules) = self.legacy(text, &d, skip);
+                if matches!(decision, Decision::OverBudget) {
+                    rules.insert(0, "rtk:structural:over-budget".into());
+                }
+                (out, tech, rules)
+            }
+            Decision::Preserve => (text.to_owned(), vec![], vec![]),
+            Decision::Rendered(name, out) => (
+                out,
+                vec![format!("rtk-render:{name}")],
+                vec![format!("rtk:render:{name}")],
+            ),
+        };
         let before = tokens(text);
         let after = tokens(&result);
         let ptr = if after < before && config["rawOutputRetention"] != "never" {
@@ -347,7 +383,7 @@ impl<'a> Engine<'a> {
             None
         };
         if ptr.is_some() {
-            techniques.push("rtk-raw-output-retention");
+            techniques.push("rtk-raw-output-retention".into());
             applied.push("rtk:raw-output-retention".into())
         }
         let mut response = json!({"detection":d,"text":result,"compressed":after<before,"originalTokens":before,"compressedTokens":after,"techniquesUsed":techniques,"rulesApplied":applied});
@@ -374,12 +410,20 @@ pub(in crate::compression) async fn preview(State(app): State<App>, body: Bytes)
         return validation::invalid(issues);
     }
     let data = server.data.clone();
+    let config = normalize(&input["config"]);
+    let flag = if structural::may_run(&config) {
+        app.store
+            .run(|db| crate::flags::disabled_by_default(db, structural::FLAG))
+            .await
+            .unwrap_or(false)
+    } else {
+        false
+    };
     match tokio::task::spawn_blocking(move || {
-        let config = normalize(&input["config"]);
-        Engine::new(&data, &config).process(
+        Engine::new(&data, &config, flag).process(
             string(&input["text"]),
             input["command"].as_str(),
-            false,
+            structural::Input::Shell,
         )
     })
     .await

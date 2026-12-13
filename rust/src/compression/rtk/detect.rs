@@ -12,6 +12,7 @@ impl Pattern {
         let regex = RegexBuilder::new(&source.replace(r"\/", "/").replace(r"\b", r"(?-u:\b)"))
             .case_insensitive(flags.contains('i'))
             .multi_line(flags.contains('m'))
+            .crlf(true)
             .build()
             .expect("RTK detector");
         Self { source, regex }
@@ -38,7 +39,7 @@ static PREFIX: LazyLock<Pattern> = LazyLock::new(|| Pattern::new(&RTK["detection
 
 // Only top-level &&, || and ; separate commands. A single pipe stays
 // attached to the command whose output is being classified.
-fn last_segment(cmd: &str) -> &str {
+pub(super) fn last_segment(cmd: &str) -> &str {
     let mut chars = cmd.char_indices().peekable();
     let (mut start, mut last, mut depth, mut quote) = (0, None, 0, None);
     while let Some((i, c)) = chars.next() {

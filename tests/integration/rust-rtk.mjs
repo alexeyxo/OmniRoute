@@ -285,6 +285,8 @@ try {
   }
   for (const dir of [reference, data])
     await rm(join(dir, "rtk", "raw-output"), { recursive: true, force: true });
+  const { structuralChecks } = await import("./rust-rtk-structural.mjs");
+  const customCheck = await structuralChecks({ base, cookie, jwt, preview });
   const { chatChecks } = await import("./rust-rtk-chat.mjs");
   await chatChecks(base, cookie);
   const clean = await compare();
@@ -393,6 +395,7 @@ try {
     command: "git status",
     config: { customFiltersEnabled: false },
   });
+  await customCheck();
   const catalog = await compare();
   assert.equal(catalog.filters.length, clean.filters.length + 3);
   assert.equal(catalog.filters[0].id, "alpha");

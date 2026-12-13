@@ -10,6 +10,7 @@ pub(super) use engine::preview;
 mod document;
 mod rules;
 mod samples;
+mod structural;
 mod suggestions;
 mod validate;
 

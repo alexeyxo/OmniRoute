@@ -1,8 +1,7 @@
 use super::*;
 use regex::{Captures, Regex};
 
-fn green(text: &str) -> Option<String> {
-    static ANSI: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\x1b\[[0-9;]*m").unwrap());
+pub(super) fn failed(text: &str) -> bool {
     static FAIL: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"\bFAIL\b|✖|Error|Traceback").unwrap());
     static COUNTS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
@@ -13,6 +12,14 @@ fn green(text: &str) -> Option<String> {
         .map(|s| Regex::new(s).unwrap())
         .into()
     });
+    FAIL.is_match(text)
+        || COUNTS
+            .iter()
+            .find_map(|r| r.captures(text))
+            .is_some_and(|c| !c[1].trim_matches('0').is_empty())
+}
+fn green(text: &str) -> Option<String> {
+    static ANSI: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\x1b\[[0-9;]*m").unwrap());
     static SUMMARY: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         [
             r"={3,}\s+\d+\s+passed",
@@ -23,12 +30,7 @@ fn green(text: &str) -> Option<String> {
         .into()
     });
     let text = ANSI.replace_all(text, "");
-    if FAIL.is_match(&text)
-        || COUNTS
-            .iter()
-            .find_map(|r| r.captures(&text))
-            .is_some_and(|c| !c[1].trim_matches('0').is_empty())
-    {
+    if failed(&text) {
         return None;
     }
     if text.trim().is_empty() {

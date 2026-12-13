@@ -2,27 +2,27 @@ use super::*;
 use engine::Engine;
 use regex::Regex;
 use std::collections::HashMap;
+use structural::Input;
 
-#[derive(Default)]
-struct Meta {
-    command: Option<String>,
-    skip: bool,
+enum Meta {
+    Shell(Option<String>),
+    Native(String),
+    Other,
 }
 fn meta(name: &Value, args: &Value) -> Meta {
     static SHELL: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"(?i)\b(bash|shell|terminal|run_command|execute_command|exec|command)\b")
             .unwrap()
     });
-    let skip = !SHELL.is_match(string(name));
-    let command = if skip {
-        None
-    } else {
+    if !SHELL.is_match(string(name)) {
+        return Meta::Native(string(name).to_owned());
+    }
+    Meta::Shell(
         args["command"]
             .as_str()
             .or_else(|| args["cmd"].as_str())
-            .map(str::to_owned)
-    };
-    Meta { command, skip }
+            .map(str::to_owned),
+    )
 }
 fn lookup(messages: &[Value]) -> HashMap<String, Meta> {
     let mut calls = HashMap::new();
@@ -54,7 +54,7 @@ fn replace(engine: &Engine, slot: &mut Value, meta: &Meta, only_code: bool) {
     if only_code {
         static BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?s)```.*?```").unwrap());
         let out = BLOCK.replace_all(text, |caps: &regex::Captures| {
-            let result = engine.process(&caps[0], None, false);
+            let result = engine.process(&caps[0], None, Input::Other);
             if result["compressed"] == true {
                 string(&result["text"]).to_owned()
             } else {
@@ -65,7 +65,12 @@ fn replace(engine: &Engine, slot: &mut Value, meta: &Meta, only_code: bool) {
             *slot = Value::String(out)
         }
     } else {
-        let mut result = engine.process(text, meta.command.as_deref(), meta.skip);
+        let (command, input) = match meta {
+            Meta::Shell(cmd) => (cmd.as_deref(), Input::Shell),
+            Meta::Native(name) => (None, Input::Native(name)),
+            Meta::Other => (None, Input::Other),
+        };
+        let mut result = engine.process(text, command, input);
         if result["compressed"] == true {
             *slot = result["text"].take()
         }
@@ -91,7 +96,8 @@ fn rewrite(engine: &Engine, body: &mut Value) {
     let tools = cfg["applyToToolResults"] == true;
     let assistant = cfg["applyToAssistantMessages"] == true;
     let code = cfg["applyToCodeBlocks"] == true;
-    let unknown = Meta::default();
+    let unknown = Meta::Shell(None);
+    let other = Meta::Other;
     if let Some(messages) = body.get_mut("messages").and_then(Value::as_array_mut) {
         let calls = lookup(messages);
         for m in messages {
@@ -127,7 +133,7 @@ fn rewrite(engine: &Engine, body: &mut Value) {
             let meta = if tool {
                 calls.get(string(&m["tool_call_id"])).unwrap_or(&unknown)
             } else {
-                &unknown
+                &other
             };
             content(
                 engine,
@@ -151,8 +157,13 @@ fn rewrite(engine: &Engine, body: &mut Value) {
                 } else {
                     "output"
                 };
+                let meta = if item["type"] == "local_shell_call_output" {
+                    &unknown
+                } else {
+                    &other
+                };
                 if let Some(slot) = item.get_mut(key) {
-                    content(engine, slot, &unknown, false)
+                    content(engine, slot, meta, false)
                 }
             }
         }
@@ -256,9 +267,16 @@ pub(crate) async fn apply(
         .encode_utf16()
         .count()
         .div_ceil(4);
-    let Ok(Some(mut cfg)) = app
+    let Ok(Some((mut cfg, flag))) = app
         .store
-        .run(move |db| selected(db, &header, &provider, &model, estimate))
+        .run(move |db| {
+            let Some(cfg) = selected(db, &header, &provider, &model, estimate)? else {
+                return Ok(None);
+            };
+            let flag = structural::may_run(&cfg)
+                && crate::flags::disabled_by_default(db, structural::FLAG)?;
+            Ok(Some((cfg, flag)))
+        })
         .await
     else {
         return body;
@@ -269,7 +287,7 @@ pub(crate) async fn apply(
     let data = server.data.clone();
     let mut modified = body.clone();
     tokio::task::spawn_blocking(move || {
-        rewrite(&Engine::new(&data, &cfg), &mut modified);
+        rewrite(&Engine::new(&data, &cfg, flag), &mut modified);
         modified
     })
     .await
