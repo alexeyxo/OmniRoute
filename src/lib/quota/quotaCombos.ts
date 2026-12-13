@@ -391,7 +391,7 @@ export async function buildQuotaExclusiveModels<TCombo extends { name?: unknown 
  * name and provider. If the pool is already gone from the DB, this is a
  * best-effort no-op (nothing to match on provider).
  */
-export async function removeQuotaCombosForPool(poolId: string): Promise<void> {
+export async function removeQuotaCombosForPool(poolId: string, previousName?: string): Promise<void> {
   // Resolve pool → groupName + provider for scoped deletion.
   const resolved = await resolvePoolForSync(poolId);
 
@@ -403,7 +403,7 @@ export async function removeQuotaCombosForPool(poolId: string): Promise<void> {
   }
 
   const { pool } = resolved;
-  const groupName = pool.groupName;
+  const groupName = previousName ?? pool.groupName;
   const groupSlug = quotaGroupSlug(groupName);
 
   // Resolve the pool's provider from its connections.
@@ -441,7 +441,7 @@ export async function removeQuotaCombosForPool(poolId: string): Promise<void> {
 
   for (const combo of allCombos) {
     const name = typeof combo.name === "string" ? combo.name : null;
-    if (!name) continue;
+    if (!name || combo.strategy !== QUOTA_SHARE_STRATEGY) continue;
     if (!isQuotaModelName(name)) continue;
 
     const parsed = parseQuotaModelName(name);

@@ -23,7 +23,7 @@ import { buildErrorBody } from "@omniroute/open-sse/utils/error";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { GroupRenameSchema } from "@/shared/schemas/quota";
 import { renameGroup, deleteGroup, getGroup } from "@/lib/db/quotaGroups";
-import { getPoolsByGroup } from "@/lib/db/quotaPools";
+import { getPoolsByGroup, waitForQuotaCombos } from "@/lib/db/quotaPools";
 
 export const dynamic = "force-dynamic";
 
@@ -38,9 +38,13 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
     const body = await request.json().catch(() => null);
     const parsed = GroupRenameSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(buildErrorBody(400, parsed.error.message), { status: 400 });
+      return NextResponse.json(
+        buildErrorBody(400, parsed.error.issues[0]?.message ?? "Invalid request"),
+        { status: 400 }
+      );
     }
 
+    const previous = getGroup(id);
     const updated = renameGroup(id, parsed.data.name);
     if (!updated) {
       return NextResponse.json(buildErrorBody(404, "Group not found"), { status: 404 });
@@ -52,7 +56,11 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
     const pools = getPoolsByGroup(id);
     for (const pool of pools) {
       try {
-        const { syncQuotaCombos } = await import("@/lib/quota/quotaCombos");
+        await waitForQuotaCombos(pool.id);
+        const { syncQuotaCombos, removeQuotaCombosForPool } = await import("@/lib/quota/quotaCombos");
+        if (previous && previous.name !== parsed.data.name) {
+          await removeQuotaCombosForPool(pool.id, previous.name);
+        }
         await syncQuotaCombos(pool.id);
       } catch (err) {
         // Guard: combo-sync failure must never break group rename callers.

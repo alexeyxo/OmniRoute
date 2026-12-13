@@ -46,7 +46,10 @@ export async function POST(request: Request): Promise<Response> {
     const body = await request.json().catch(() => null);
     const parsed = PoolCreateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(buildErrorBody(400, parsed.error.message), { status: 400 });
+      return NextResponse.json(
+        buildErrorBody(400, parsed.error.issues[0]?.message ?? "Invalid request"),
+        { status: 400 }
+      );
     }
 
     const ensure = new URL(request.url).searchParams.get("ensure") === "true";

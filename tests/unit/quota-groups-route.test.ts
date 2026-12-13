@@ -355,3 +355,21 @@ test("groups/route.ts: listGroups() is called in GET (will include GroupDemo in 
     "GET must call listGroups() — which includes the seeded GroupDemo row",
   );
 });
+
+test("quota routes expose a single validation issue after public error sanitization", async () => {
+  const { GroupCreateSchema } = await import("../../src/shared/schemas/quota");
+  const { buildErrorBody } = await import("../../open-sse/utils/error");
+  const parsed = GroupCreateSchema.safeParse({ name: "" });
+  assert.equal(parsed.success, false);
+  assert.equal(
+    buildErrorBody(400, parsed.error.issues[0].message).error.message,
+    "Too small: expected string to have >=1 characters"
+  );
+  for (const route of [
+    "groups", "groups/[id]", "plans/[connectionId]", "pools", "pools/[id]",
+    "pools/[id]/schedules", "preview",
+  ]) {
+    const source = readFileSync(join(ROOT, "src/app/api/quota", route, "route.ts"), "utf8");
+    assert.match(source, /buildErrorBody\(400, parsed\.error\.issues\[0\]\?\.message/);
+  }
+});

@@ -64,7 +64,10 @@ export async function PUT(request: Request, { params }: RouteParams): Promise<Re
     const body = await request.json().catch(() => null);
     const parsed = PlanUpsertSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(buildErrorBody(400, parsed.error.message), { status: 400 });
+      return NextResponse.json(
+        buildErrorBody(400, parsed.error.issues[0]?.message ?? "Invalid request"),
+        { status: 400 }
+      );
     }
 
     // Derive provider for the connection

@@ -15,7 +15,7 @@ import { NextResponse } from "next/server";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 import { PoolUpdateSchema } from "@/shared/schemas/quota";
-import { getPool, updatePool, deletePool } from "@/lib/db/quotaPools";
+import { waitForQuotaCombos, getPool, updatePool, deletePool } from "@/lib/db/quotaPools";
 import { setPoolMemberBreakdown, withMemberBreakdown } from "@/lib/db/quotaMemberBreakdown";
 import { logAuditEvent, getAuditRequestContext } from "@/lib/compliance/index";
 import { reconcilePoolExclusivity } from "@/lib/quota/quotaKey";
@@ -65,7 +65,10 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
     const body = await request.json().catch(() => null);
     const parsed = PoolUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json(buildErrorBody(400, parsed.error.message), { status: 400 });
+      return NextResponse.json(
+        buildErrorBody(400, parsed.error.issues[0]?.message ?? "Invalid request"),
+        { status: 400 }
+      );
     }
     const exclusivePresent = body !== null && typeof body === "object" && "exclusive" in body;
 
@@ -81,6 +84,7 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
     if (combosNeedResync) {
       try {
         const { removeQuotaCombosForPool } = await import("@/lib/quota/quotaCombos");
+        await waitForQuotaCombos(id);
         await removeQuotaCombosForPool(id); // pool still has its OLD group/provider here
       } catch {
         // Guard: combo cleanup failure must never break pool update.
@@ -103,16 +107,8 @@ export async function PATCH(request: Request, { params }: RouteParams): Promise<
       setPoolMemberBreakdown(id, parsed.data.memberBreakdown);
     }
 
-    if (combosNeedResync) {
-      try {
-        const { syncQuotaCombos } = await import("@/lib/quota/quotaCombos");
-        await syncQuotaCombos(id); // pool now has its NEW group/provider
-      } catch {
-        // Guard: combo-sync failure must never break pool update callers.
-      }
-    }
+    if (combosNeedResync) await waitForQuotaCombos(id);
 
-    // Reconcile allowedQuotas on API keys when exclusive flag is explicitly set.
     if (exclusivePresent) {
       const nextApiKeyIds = (parsed.data.allocations ?? []).map((a) => a.apiKeyId);
       await reconcilePoolExclusivity(

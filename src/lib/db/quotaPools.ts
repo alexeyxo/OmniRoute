@@ -43,6 +43,11 @@ function serializeQuotaComboMaintenance<T>(
   return current;
 }
 
+// Await the most recent job instead of starting a second competing upsert.
+export async function waitForQuotaCombos(poolId: string): Promise<void> {
+  await quotaComboMaintenance.get(poolId);
+}
+
 async function syncQuotaCombosGuarded(poolId: string): Promise<void> {
   try {
     const { syncQuotaCombos } = await import("@/lib/quota/quotaCombos");
