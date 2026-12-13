@@ -106,6 +106,8 @@ try {
     await checkQuota({ base, api, cookie, dbs });
     const { checkReasoning } = await import("./reasoning.mjs");
     await checkReasoning({ base, api, cookie, dbs });
+    const { checkGamification } = await import("./gamification.mjs");
+    await checkGamification({ base, api, cookie, dbs });
     const { checkAvailability } = await import("./quota-availability.mjs");
     await checkAvailability({ api, base, cookie, dbs });
     const { checkTeams } = await import("./teams.mjs");

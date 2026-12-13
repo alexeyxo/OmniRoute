@@ -204,6 +204,8 @@ export async function checkPayload({ base, api, cookie }) {
       received,
       connectionId: connection.id,
     });
+    const { checkGamificationDispatch } = await import("./gamification.mjs");
+    await checkGamificationDispatch({ api, base, headers, create, received, provider: node.id });
     const { teamAdmission } = await import("./teams.mjs");
     await teamAdmission({ api, base, headers, create, received });
     const { checkBudgetAdmission } = await import("./budgets.mjs");

@@ -111,7 +111,7 @@ impl Attempt {
                 let _ = tokens.tool.record(db, &self.provider);
             }
             let (id, name) = self.key.unzip();
-            let db = db.unchecked_transaction()?;
+            let mut db = db.unchecked_transaction()?;
             let price = if self.native {
                 crate::billing::charge(
                     &db,
@@ -138,6 +138,19 @@ impl Attempt {
                     tokens.input.saturating_add(tokens.output),
                     price,
                 )?;
+            }
+            if self.native
+                && !self.private
+                && (200..300).contains(&status)
+                && matches!(
+                    self.path.as_str(),
+                    "/v1/chat/completions" | "/v1/responses" | "/v1/messages"
+                )
+                && let Some(key) = id.as_deref()
+                && let Err(e) =
+                    crate::gamification::request(&mut db, key, &self.model, &self.provider)
+            {
+                eprintln!("Unable to record gamification event: {e}");
             }
             let team_cost = if self.billing_team.is_some() {
                 crate::billing::estimate(

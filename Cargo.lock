@@ -1325,6 +1325,7 @@ dependencies = [
  "rand 0.9.5",
  "regex",
  "reqwest",
+ "ring",
  "rusqlite",
  "scrypt",
  "semver",

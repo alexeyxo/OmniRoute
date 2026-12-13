@@ -40,6 +40,7 @@ pub fn routes() -> Router<App> {
         .merge(providers::routes())
         .merge(quota::routes())
         .merge(reasoning::routes())
+        .merge(gamification::routes())
         .merge(teams::routes())
         .merge(preferences::routes())
         .merge(provider_options::routes())
@@ -164,7 +165,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             return radar::failure(StatusCode::NOT_FOUND, "Not found");
         }
     }
-    if jobs::matches(&path) && method == Method::OPTIONS {
+    if (jobs::matches(&path) || path.starts_with("/api/gamification/")) && method == Method::OPTIONS
+    {
         let mut res = next.run(req).await;
         if cross && let Some(origin) = origin {
             res.headers_mut()
@@ -291,6 +293,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             return error(StatusCode::UNAUTHORIZED, "Missing API key");
         }
     } else if !api
+        // Federation endpoints authenticate their own connected server bearer token.
+        && !matches!(path.as_str(),"/api/gamification/federation/leaderboard"|"/api/gamification/federation/score")
         && !public
         && !logged
         && !initial(&settings)

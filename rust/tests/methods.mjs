@@ -116,6 +116,7 @@ try {
         const localPreflight =
           route === "/a2a" ||
           route.startsWith("/api/radar/") ||
+          route.startsWith("/api/gamification/") ||
           /^\/api\/v1\/(files|batches)(\/|$)/.test(route);
         if (
           pre.status === (localPreflight ? 204 : 200) &&
