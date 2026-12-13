@@ -167,6 +167,35 @@ try {
     try {
       await page.goto(url + params, { waitUntil: "domcontentloaded", timeout: 15000 });
       await page.locator("#root > *").first().waitFor({ timeout: 6000 });
+      if (path === "analytics/combo-health") {
+        const title = page.getByRole("heading", { name: "browser-combo", exact: true });
+        await title.waitFor({ timeout: 6000 });
+        const [res] = await Promise.all([
+          page.waitForResponse(
+            (r) => {
+              const request = new URL(r.url());
+              return (
+                request.pathname === "/api/usage/combo-health-dashboard" &&
+                request.searchParams.get("range") === "1h"
+              );
+            },
+            { timeout: 6000 }
+          ),
+          page.getByRole("radio", { name: "1h", exact: true }).click({ timeout: 5000 }),
+        ]);
+        assert.equal(res.status(), 200);
+        const data = await res.json();
+        assert.deepEqual(data.errors, {});
+        for (const name of ["health", "forecast", "autopilot", "scoring"]) {
+          assert.equal(data[name].timeRange, "1h");
+          assert(
+            data[name].combos.some((c) => c.comboId === comboId),
+            name
+          );
+        }
+        await title.waitFor({ timeout: 6000 });
+        console.log("Combo health dashboard rendered all reports after switching to 1h");
+      }
       if (["translator", "playground"].includes(path)) {
         await page.locator(".monaco-editor .view-lines").first().waitFor({ timeout: 10000 });
       }

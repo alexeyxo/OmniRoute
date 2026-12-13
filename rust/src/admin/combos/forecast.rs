@@ -1,8 +1,8 @@
+use super::analytics::Snapshot;
 use super::*;
-use chrono::TimeDelta;
 
-const DAY: i64 = 86_400_000;
-fn duration(s: &str) -> Option<i64> {
+pub(super) const DAY: i64 = 86_400_000;
+pub(super) fn duration(s: &str) -> Option<i64> {
     match s {
         "1h" => Some(DAY / 24),
         "24h" => Some(DAY),
@@ -11,7 +11,7 @@ fn duration(s: &str) -> Option<i64> {
         _ => None,
     }
 }
-fn round(n: f64, d: usize) -> f64 {
+pub(super) fn round(n: f64, d: usize) -> f64 {
     if !n.is_finite() {
         return 0.;
     }
@@ -141,10 +141,11 @@ fn history(
     Ok(result)
 }
 #[derive(Default)]
-struct Window {
-    first: Option<f64>,
-    last: Option<f64>,
-    exhausted: bool,
+pub(super) struct Window {
+    pub(super) reported: bool,
+    pub(super) first: Option<f64>,
+    pub(super) last: Option<f64>,
+    pub(super) exhausted: bool,
 }
 impl Window {
     fn update(&mut self, remaining: Option<f64>, exhausted: bool) {
@@ -152,6 +153,7 @@ impl Window {
             self.first.get_or_insert(n);
             self.last = Some(n);
         }
+        self.reported = true;
         self.exhausted = exhausted;
     }
     fn forecast(&self, scope: &str, days: f64, horizon: f64) -> Value {
@@ -175,12 +177,12 @@ impl Window {
     }
 }
 #[derive(Default)]
-struct Quotas {
-    providers: BTreeMap<String, Window>,
-    connections: BTreeMap<(String, String), Window>,
+pub(super) struct Quotas {
+    pub(super) providers: BTreeMap<String, Window>,
+    pub(super) connections: BTreeMap<(String, String), Window>,
 }
 impl Quotas {
-    fn load(db: &Connection, since: &str) -> Result<Self> {
+    pub(super) fn load(db: &Connection, since: &str) -> Result<Self> {
         let mut data = Self::default();
         let mut stmt = db.prepare(
             "SELECT provider,connection_id,remaining_percentage,is_exhausted,raw_data
@@ -304,7 +306,7 @@ fn ordered(combo: &Value) -> Vec<&Value> {
     });
     steps
 }
-fn flatten<'a>(
+pub(super) fn flatten<'a>(
     combo: &'a Value,
     all: &BTreeMap<&str, &'a Value>,
     path: &str,
@@ -412,56 +414,25 @@ impl Period {
         }))
     }
 }
-fn build(db: &Connection, q: &Params) -> Result<Response> {
-    let query = |k: &str| q.get(k).map(String::as_str).filter(|s| !s.is_empty());
-    let range = query("range").unwrap_or("7d");
-    let horizon = query("horizon").unwrap_or("30d");
-    let id = query("comboId");
-    let Some(start) = duration(range) else {
-        return Ok(reply(
-            400,
-            json!({"error":r#"Invalid option: expected one of "1h"|"24h"|"7d"|"30d""#}),
-        ));
-    };
-    let Some(future) = duration(horizon).filter(|n| *n >= DAY) else {
-        return Ok(reply(
-            400,
-            json!({"error":r#"Invalid option: expected one of "24h"|"7d"|"30d""#}),
-        ));
-    };
-    const UUID: &str = "^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$";
-    static VALID: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::RegexBuilder::new(UUID)
-            .case_insensitive(true)
-            .build()
-            .unwrap()
-    });
-    if id.is_some_and(|s| !VALID.is_match(s)) {
-        return Ok(reply(
-            400,
-            json!({"error":format!("Invalid string: must match pattern /{UUID}/i")}),
-        ));
-    }
-    let now = Utc::now();
-    let since = (now - TimeDelta::milliseconds(start)).to_rfc3339_opts(SecondsFormat::Millis, true);
+pub(super) fn project(snapshot: &Snapshot) -> Result<Value> {
+    let Snapshot {
+        db,
+        selected,
+        all,
+        quotas,
+        range,
+        horizon,
+        since,
+        now,
+        ..
+    } = snapshot;
+    let start = duration(range).unwrap();
+    let future = duration(horizon).unwrap();
     let period = Period {
         days: start as f64 / DAY as f64,
         horizon: future as f64 / DAY as f64,
         factor: future as f64 / start as f64,
     };
-    let tx = db.unchecked_transaction()?;
-    let source = rows(&tx)?;
-    let all: BTreeMap<_, _> = source
-        .iter()
-        .filter_map(|c| Some((c["name"].as_str()?, c)))
-        .collect();
-    let selected = source
-        .iter()
-        .filter(|c| id.is_none_or(|id| c["id"] == id))
-        .collect::<Vec<_>>();
-    if id.is_some() && selected.is_empty() {
-        return Ok(reply(404, json!({"error":"Combo not found"})));
-    }
     let mut combos = Vec::new();
     if !selected.is_empty() {
         let only = if selected.len() == 1 {
@@ -469,28 +440,17 @@ fn build(db: &Connection, q: &Params) -> Result<Response> {
         } else {
             None
         };
-        let usage = history(&tx, &since, only)?;
-        let quota = Quotas::load(&tx, &since)?;
+        let usage = history(db, since, only)?;
+
         let blank = Traffic::default();
         for combo in selected {
             let Some(name) = combo["name"].as_str().filter(|n| !n.is_empty()) else {
                 continue;
             };
-            combos.push(period.project(combo, &all, usage.get(name).unwrap_or(&blank), &quota)?)
+            combos.push(period.project(combo, all, usage.get(name).unwrap_or(&blank), quotas)?)
         }
     }
-    tx.commit()?;
-    Ok(reply(
-        200,
+    Ok(
         json!({"timeRange":range,"horizon":horizon,"asOf":now.to_rfc3339_opts(SecondsFormat::Millis,true),"method":"linear_history","combos":combos}),
-    ))
-}
-pub(super) async fn handle(State(app): State<App>, Query(q): Query<Params>) -> Response {
-    if app.server.is_none() {
-        return unsupported();
-    }
-    app.store
-        .run(move |db| build(db, &q))
-        .await
-        .unwrap_or_else(|_| reply(500, json!({"error":"Failed to build combo forecast"})))
+    )
 }

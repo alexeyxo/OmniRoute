@@ -7,6 +7,7 @@ mod arena;
 mod feeds;
 mod scores;
 pub(crate) use arena::{Arena, start};
+pub(crate) use scores::{retired, task_score};
 
 static META: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../schema/intelligence.json"))

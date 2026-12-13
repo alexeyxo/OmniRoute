@@ -52,6 +52,59 @@ fn known(key: &str, name: &str) -> bool {
         .is_ok()
 }
 
+fn capability_tier(row: &Value) -> (&'static str, &'static str) {
+    if row["reasoning"] == 1 {
+        ("premium", "high")
+    } else if row["tools"] == 1 && row["context"].as_i64().unwrap_or_default() >= 128000 {
+        ("standard", "medium")
+    } else if row["tools"] == 1 {
+        ("fast", "low")
+    } else {
+        ("budget", "low")
+    }
+}
+pub(crate) fn retired(model: &str) -> bool {
+    known("retired", model) || known("retired", model.rsplit('/').next().unwrap_or(model))
+}
+pub(crate) fn task_score(db: &Connection, model: &str, task: &str) -> Result<Option<f64>> {
+    use rusqlite::OptionalExtension;
+    let base = base_name(model);
+    if retired(model) || base.is_some_and(retired) {
+        return Ok(Some(0.5));
+    }
+    let score = db
+        .prepare_cached(
+            "SELECT score FROM model_intelligence
+ WHERE (model=?1 OR (model=?2 AND source<>'models_dev_tier')) AND category=?3
+ AND source IN ('user_override','arena_elo','models_dev_tier')
+ AND (expires_at IS NULL OR datetime(expires_at)>datetime('now'))
+ ORDER BY source='models_dev_tier',model<>?1,source='arena_elo' LIMIT 1",
+        )?
+        .query_row(params![model, base, task], |r| r.get::<_, f64>(0))
+        .optional()?;
+    if score.is_some() {
+        return Ok(score);
+    }
+    if !db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE name='model_capabilities')",
+        [],
+        |r| r.get::<_, bool>(0),
+    )? {
+        return Ok(None);
+    }
+    let row = native::rows(
+        db,
+        "SELECT max(tool_call=1) AS tools,max(reasoning=1) AS reasoning,
+ max(limit_context) AS context FROM model_capabilities WHERE lower(model_id) IN (?1,?2)
+ GROUP BY lower(model_id) ORDER BY lower(model_id)<>?1 LIMIT 1",
+        params![model, base],
+    )?
+    .pop();
+    Ok(row.and_then(|r| {
+        let scores = &META["tiers"][capability_tier(&r).0];
+        scores.get(task).unwrap_or(&scores["default"]).as_f64()
+    }))
+}
 pub(super) fn tiers(db: &Connection, dry: bool) -> Result<Value> {
     let tx = db.unchecked_transaction()?;
     let mut scores = vec![];
@@ -65,18 +118,10 @@ pub(super) fn tiers(db: &Connection, dry: bool) -> Result<Value> {
             max(limit_context) AS context FROM model_capabilities WHERE model_id<>'' GROUP BY lower(model_id)";
         for row in native::rows(&tx, sql, [])? {
             let model = row["model"].as_str().unwrap();
-            if known("retired", model) || known("retired", model.rsplit('/').next().unwrap()) {
+            if retired(model) {
                 continue;
             }
-            let (tier, confidence) = if row["reasoning"] == 1 {
-                ("premium", "high")
-            } else if row["tools"] == 1 && row["context"].as_i64().unwrap_or_default() >= 128000 {
-                ("standard", "medium")
-            } else if row["tools"] == 1 {
-                ("fast", "low")
-            } else {
-                ("budget", "low")
-            };
+            let (tier, confidence) = capability_tier(&row);
             for (category, score) in META["tiers"][tier].as_object().unwrap() {
                 scores.push(Score {
                     model: model.into(),

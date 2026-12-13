@@ -7,6 +7,7 @@ mod history;
 use super::*;
 use crate::native::rows;
 use axum::extract::Query;
+pub(crate) use history::combo_latency;
 use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
 type QueryMap = BTreeMap<String, String>;

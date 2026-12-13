@@ -303,6 +303,16 @@ impl Latency {
         Ok(json!({"entries":entries,"windowHours":self.hours,"generatedAt":iso(Utc::now())}))
     }
 }
+pub(crate) fn combo_latency(db: &Connection) -> Result<Value> {
+    Latency {
+        hours: 24.,
+        min: 3,
+        limit: 10000,
+        provider: None,
+        model: None,
+    }
+    .report(db)
+}
 pub(super) async fn latency(
     State(app): State<App>,
     headers: HeaderMap,

@@ -16,7 +16,8 @@ const { getDbInstance, closeDbInstance } = await import("../src/lib/db/core.ts")
 try {
   const { getComboBuilderOptions } = await import("../src/lib/combos/builderOptions.ts");
   const { invalidateDbCache } = await import("../src/lib/db/readCache.ts");
-  const { AI_PROVIDERS } = await import("../src/shared/constants/providers.ts");
+  const { AI_PROVIDERS, SELF_HOSTED_CHAT_PROVIDER_IDS } =
+    await import("../src/shared/constants/providers.ts");
   const db = getDbInstance();
   assert.equal(db.prepare("select count(*) n from provider_connections").get().n, 0);
   const { prepareVirtualAutoComboInputs } =
@@ -182,7 +183,37 @@ try {
     const ids = getModelsByProviderId(id).map((m) => m.id);
     if (ids.length) models[id] = ids;
   }
+  // Read release constants without executing the source or opening a live provider.
+  const ts = (await import("typescript")).default;
+  const fileName = "taskFitness.ts";
+  const source = ts.createSourceFile(
+    fileName,
+    await readFile(
+      new URL("../open-sse/services/autoCombo/taskFitness.ts", import.meta.url),
+      "utf8"
+    ),
+    ts.ScriptTarget.Latest,
+    true
+  );
+  function literal(node) {
+    if (ts.isStringLiteral(node)) return node.text;
+    if (ts.isNumericLiteral(node)) return Number(node.text);
+    if (ts.isArrayLiteralExpression(node)) return node.elements.map(literal);
+    assert(ts.isObjectLiteralExpression(node), "Expected scoring table literal");
+    return Object.fromEntries(node.properties.map((p) => [p.name.text, literal(p.initializer)]));
+  }
+  function constant(name) {
+    return literal(
+      source.statements
+        .filter(ts.isVariableStatement)
+        .flatMap((s) => s.declarationList.declarations)
+        .find((d) => d.name.text === name).initializer
+    );
+  }
   const result = {
+    selfHosted: [...SELF_HOSTED_CHAT_PROVIDER_IDS],
+    fitness: constant("FITNESS_TABLE"),
+    boosts: constant("WILDCARD_BOOSTS"),
     auto,
     capabilities,
     models,

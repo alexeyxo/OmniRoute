@@ -1,3 +1,4 @@
+mod analytics;
 mod auto;
 mod builder;
 mod duplicate;
@@ -42,7 +43,7 @@ fn failure(code: &str, status: u16, details: Value) -> Response {
 }
 pub(super) fn routes() -> Router<App> {
     Router::new()
-        .route("/api/usage/combo-forecast", get(forecast::handle))
+        .merge(analytics::routes())
         .route("/api/combos/decision-preview", post(preview::handle))
         .route("/api/combos/auto", get(auto::get_auto))
         .route("/api/combos/builder/options", get(builder::options))

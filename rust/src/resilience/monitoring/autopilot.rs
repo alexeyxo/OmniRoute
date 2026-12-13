@@ -271,6 +271,14 @@ fn report(inputs: Providers, now: i64, healthy: bool, actions: bool) -> Value {
     json!({"status":status,"checkedAt":iso(now),"providers":providers,"summary":{"providerCount":total,
         "connectionCount":count,"healthyCount":good,"issueCount":issues,"actionableCount":available}})
 }
+pub(crate) fn for_combos(db: &Connection, locks: &Value, now: i64) -> Result<Value> {
+    Ok(report(
+        sources(db, locks, None, now, true)?,
+        now,
+        true,
+        false,
+    ))
+}
 pub(crate) async fn handle(
     State(app): State<App>,
     Query(q): Query<BTreeMap<String, String>>,

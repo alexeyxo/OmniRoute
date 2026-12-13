@@ -1,8 +1,10 @@
+import { comboAnalytics } from "./rust-combo-analytics.mjs";
 import assert from "node:assert/strict";
 
 export async function checkComboForecast({ base, api, dbs, cookie, jwt }) {
   const { GET } = await import("../../src/app/api/usage/combo-forecast/route.ts");
   const { invalidateDbCache } = await import("../../src/lib/db/readCache.ts");
+  const populated = await comboAnalytics({ base, api, cookie, jwt, dbs });
   const path = "usage/combo-forecast";
   let n = 0;
   async function compare(query, status = 200) {
@@ -48,7 +50,8 @@ export async function checkComboForecast({ base, api, dbs, cookie, jwt }) {
       { id: "credit", model: "kiro/credits" },
     ],
   };
-  const time = (mins) => new Date(Date.now() - 60000 * mins).toISOString();
+  const clock = Date.now();
+  const time = (mins) => new Date(clock - 60000 * mins).toISOString();
   assert.equal((await api(path)).status, 401);
   await compare("");
   for (const q of ["?range=no", "?horizon=1h", "?comboId=oops", "?range=no&horizon=no"])
@@ -133,6 +136,7 @@ export async function checkComboForecast({ base, api, dbs, cookie, jwt }) {
     assert.equal(combos[0].targets[0].history.requests, 100);
     assert.equal(combos[0].targets[0].quota.scope, "connection");
     assert.equal(combos[0].confidence, "high");
+    await populated(root, leaf);
     console.log(
       n +
         " paired combo forecasts passed, including nested targets, price tiers, quota windows and upstream retry exclusion"

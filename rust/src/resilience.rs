@@ -4,6 +4,7 @@ pub(crate) mod model_locks;
 mod monitoring;
 use super::*;
 use axum::{extract::Query, http::Method};
+pub(crate) use monitoring::autopilot::for_combos;
 pub(crate) use monitoring::matrix::History;
 use native::rows;
 use rusqlite::{Connection, params};
@@ -178,7 +179,6 @@ pub fn routes() -> Router<App> {
         .route("/api/usage/combo-trace/{id}", get(crate::combo_trace::read))
         .route("/api/usage/quota", get(state))
         .route("/api/usage/utilization", get(state))
-        .route("/api/usage/combo-health", get(state))
 }
 pub fn health(db: &Connection) -> Result<Value> {
     let mut health = json!({});
@@ -247,69 +247,6 @@ pub async fn observe(app: &App, connection: String, status: StatusCode, retry_af
         eprintln!("Unable to update provider health: {e}")
     }
 }
-fn combo_health(
-    db: &Connection,
-    range: &str,
-    since: i64,
-    filter: Option<&String>,
-) -> Result<Value> {
-    let mut combos = vec![];
-    for c in dashboard::combo_rows(db)? {
-        if filter.is_some_and(|id| c["id"] != *id) {
-            continue;
-        }
-        let name = c["name"].as_str().unwrap_or_default();
-        let models = c["models"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|v| v.as_str().or_else(|| v["model"].as_str()))
-            .collect::<Vec<_>>();
-        let performance=rows(db,"SELECT count(*) total_requests,coalesce(avg(status BETWEEN 200 AND 399),0) success_rate,coalesce(avg(duration),0) avg_latency_ms FROM call_logs WHERE combo_name=? AND unixepoch(timestamp)>=?",params![name,since])?.pop();
-        let mut dist = rows(
-            db,
-            "WITH usage AS (SELECT model,count(*) n, sum(tokens_in+tokens_out) tokens FROM call_logs WHERE combo_name=? AND unixepoch(timestamp)>=? GROUP BY model) SELECT model,n*1.0/sum(n) OVER() request_share,coalesce(tokens*1.0/sum(tokens) OVER(),0) token_share FROM usage",
-            params![name, since],
-        )?;
-        for model in &models {
-            if !dist
-                .iter()
-                .any(|r| r["model"] == model.rsplit('/').next().unwrap())
-            {
-                dist.push(json!({"model":model,"requestShare":0,"tokenShare":0}))
-            }
-        }
-        let mut shares = dist
-            .iter()
-            .filter_map(|r| r["requestShare"].as_f64())
-            .collect::<Vec<_>>();
-        shares.sort_by(f64::total_cmp);
-        let n = shares.len() as f64;
-        let gini = shares
-            .iter()
-            .enumerate()
-            .map(|(i, v)| ((2 * i + 1) as f64 - n) * v)
-            .sum::<f64>()
-            / n.max(1.);
-        let mut providers = vec![];
-        for provider in models
-            .iter()
-            .filter_map(|m| m.split_once('/').map(|(p, _)| p))
-            .collect::<BTreeSet<_>>()
-        {
-            if let Some(mut r)=rows(db,"SELECT provider,remaining_percentage remaining_pct,is_exhausted FROM quota_snapshots WHERE provider=? AND unixepoch(created_at)>=? ORDER BY created_at DESC LIMIT 1",params![provider,since])?.pop(){
-                r["isExhausted"]=json!(r["isExhausted"]==1);r["trend"]=json!("stable");providers.push(r)
-            }
-        }
-        let worst = providers
-            .iter()
-            .filter_map(|p| p["remainingPct"].as_f64())
-            .reduce(f64::min)
-            .unwrap_or_default();
-        combos.push(json!({"comboId":c["id"],"comboName":name,"strategy":c["strategy"],"models":models,"performance":performance,"usageSkew":{"modelDistribution":dist,"giniCoefficient":gini},"quotaHealth":{"providers":providers,"worstRemainingPct":worst}}));
-    }
-    Ok(json!({"timeRange":range,"combos":combos}))
-}
 async fn state(
     State(app): State<App>,
     method: Method,
@@ -325,13 +262,12 @@ async fn state(
             Err(_) => return bad("Invalid JSON"),
         }
     };
-    if matches!(
-        uri.path(),
-        "/api/usage/combo-health" | "/api/usage/utilization"
-    ) && !matches!(
-        q.get("range").map(String::as_str),
-        Some("1h" | "24h" | "7d" | "30d")
-    ) {
+    if matches!(uri.path(), "/api/usage/utilization")
+        && !matches!(
+            q.get("range").map(String::as_str),
+            Some("1h" | "24h" | "7d" | "30d")
+        )
+    {
         return (
             StatusCode::BAD_REQUEST,
             Json(json!({"error":"Invalid range. Must be one of: 1h, 24h, 7d, 30d"})),
@@ -349,7 +285,6 @@ async fn state(
         };
         let since = chrono::Utc::now().timestamp() - hours * 3600;
         let result = match uri.path() {
-            "/api/usage/combo-health" => combo_health(&tx, range, since, q.get("comboId"))?,
             "/api/usage/utilization" => {
                 let group = if q.get("aggregateBy").is_some_and(|s| s == "connection") {
                     "connection_id"

@@ -49,7 +49,7 @@ impl Locks {
     pub(super) fn list(&mut self) -> Value {
         self.snapshot(false)
     }
-    pub(super) fn observations(&mut self) -> Value {
+    pub(crate) fn observations(&mut self) -> Value {
         self.snapshot(true)
     }
     fn snapshot(&mut self, with_time: bool) -> Value {

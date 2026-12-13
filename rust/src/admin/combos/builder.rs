@@ -147,9 +147,12 @@ pub(super) struct Models {
 }
 impl Models {
     pub(super) fn load(db: &Connection) -> Result<Self> {
+        Self::with_inventory(db, dashboard::values(db, "syncedAvailableModels")?)
+    }
+    pub(super) fn with_inventory(db: &Connection, synced: BTreeMap<String, Value>) -> Result<Self> {
         Ok(Self {
             custom: dashboard::values(db, "customModels")?,
-            synced: dashboard::values(db, "syncedAvailableModels")?,
+            synced,
             overrides: dashboard::values(db, "modelCompatOverrides")?,
         })
     }
