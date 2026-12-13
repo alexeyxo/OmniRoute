@@ -74,11 +74,28 @@ try {
     (await page.request.patch("/api/settings", { data: { setupComplete: true } })).status(),
     200
   );
+  await import("tsx/esm");
+  const { generateHotpCode, totpCounter } = await import("../../src/lib/auth/totp.ts");
+  const setup = await page.request.post("/api/auth/mfa/setup", { data: { password } });
+  assert.equal(setup.status(), 200);
+  const { secret } = await setup.json();
+  const enrolled = await page.request.post("/api/auth/mfa/enable", {
+    data: { password, secret, code: generateHotpCode(secret, totpCounter()) },
+  });
+  assert.equal(enrolled.status(), 200);
+  const { backupCodes } = await enrolled.json();
   await page.request.post("/api/auth/logout", { data: {} });
   await page.goto("/login");
   await page.locator("input[type=password]").fill(password);
   await page.locator("button[type=submit]").click();
+  await page.locator('input[autocomplete="one-time-code"]').fill(backupCodes[0], { timeout: 8000 });
+  const pending = await page.request.get("/api/auth/status");
+  assert.equal((await pending.json()).authenticated, false);
+  await page.locator("button[type=submit]").click();
   await page.waitForURL("**/dashboard**");
+  const factor = await page.request.get("/api/auth/mfa/status");
+  assert.equal((await factor.json()).backupCodesRemaining, 9);
+  console.log("Dashboard sign-in with password and one-time recovery code passed");
   const db = new DatabaseSync(join(dir, "storage.sqlite"));
   try {
     seedHistory(db);

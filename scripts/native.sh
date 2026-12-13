@@ -54,6 +54,7 @@ case "${1:-dev}" in
     node --import tsx/esm rust/settings-defaults.mjs --check
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
+    node tests/integration/rust-dashboard-auth.mjs
     node tests/integration/rust-cloud-agents.mjs
     node rust/tests/console.mjs
     node tests/integration/rust-rtk.mjs

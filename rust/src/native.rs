@@ -1,5 +1,6 @@
 mod cloud_agents;
 mod discovery_results;
+mod management;
 use super::*;
 use axum::http::{Method, header};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -47,6 +48,7 @@ pub fn routes() -> Router<App> {
         .merge(gamification::routes())
         .merge(log_export::routes())
         .merge(job_registry::routes())
+        .merge(auth::security_routes())
         .merge(cloud_agents::routes())
         .merge(discovery_results::routes())
         .merge(conversations::routes())
@@ -143,6 +145,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     let t = std::time::Instant::now();
     let method = req.method().clone();
     let path = req.uri().path().to_string();
+    auth::screen(&app, &mut req).await;
     let headers = req.headers();
     let host = headers
         .get(header::HOST)
@@ -200,6 +203,30 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             .allows(client)
     {
         return error(StatusCode::FORBIDDEN, "IP is not allowed");
+    }
+    if matches!(
+        path.as_str(),
+        "/api/auth/mfa/status"
+            | "/api/auth/mfa/setup"
+            | "/api/auth/mfa/enable"
+            | "/api/auth/mfa/disable"
+            | "/api/auth/mfa/verify"
+    ) {
+        if path != "/api/auth/mfa/verify" {
+            match management::authorize(app, headers, path, client, true).await {
+                Ok(None) => {}
+                Ok(Some(denial)) => return denial,
+                Err(e) => return internal(e),
+            }
+        }
+        return next.run(req).await;
+    }
+    if path == "/api/auth/passkey/credentials"
+        || path
+            .strip_prefix("/api/auth/passkey/credentials/")
+            .is_some_and(|id| !id.contains('/'))
+    {
+        return next.run(req).await;
     }
     if cloud {
         return cloud_agents::guard(app, req, next, client, cross).await;
@@ -590,6 +617,15 @@ async fn settings(
                     "usageTokenBuffer must be an integer between 0 and 50000",
                 ));
             }
+            if let Some(mode) = data.get("passkeyMode") {
+                if !matches!(mode.as_str(),Some("off"|"on"|"only")){return Ok(bad("Invalid passkey mode"))}
+                if mode=="only" && auth::passkeys::remote_count(&tx)?==0 {
+                    return Ok((StatusCode::CONFLICT,Json(json!({"error":{
+                        "code":"PASSKEY_REQUIRED",
+                        "message":"Add a passkey on the dashboard's domain name (not localhost) before enabling passkey-only login"
+                    }}))).into_response())
+                }
+            }
             let issue = new.is_some();
             if let Some(value) = new {
                 let Some(pw) = value.as_str().filter(|s| (4..=72).contains(&s.len())) else {
@@ -608,6 +644,12 @@ async fn settings(
                     }
                 }
                 data.insert("password".into(), json!(bcrypt::hash(pw, 12)?));
+                put(
+                    &tx,
+                    "settings",
+                    "sessionsValidAfter",
+                    &json!(routing::timestamp()),
+                )?;
             }
             if data.get("requireLogin") == Some(&json!(true)) && !issue && !has_password(&old) {
                 return Ok(bad("Set a password first"));

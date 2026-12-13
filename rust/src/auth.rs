@@ -2,28 +2,48 @@
 use super::*;
 use axum::http::{HeaderMap, header::SET_COOKIE};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, encode};
-use serde::{Deserialize, Serialize};
+mod attempts;
+mod factor;
+mod mfa;
+pub(crate) mod passkeys;
+mod sessions;
+pub(crate) use attempts::Attempts;
+use axum::{Extension, extract::ConnectInfo, http::header};
+use rusqlite::{Connection, OptionalExtension, params};
+pub(crate) use sessions::screen;
+use std::{
+    collections::BTreeMap,
+    net::{IpAddr, SocketAddr},
+};
+type Settings = BTreeMap<String, Value>;
+type Peer = Option<Extension<ConnectInfo<SocketAddr>>>;
 
-#[derive(Deserialize, Serialize)]
-struct Session {
-    authenticated: bool,
-    exp: u64,
-}
 fn secret(app: &App) -> Option<String> {
     if let Some(s) = &app.server {
         return Some(s.jwt.clone());
     }
     env::var("JWT_SECRET").ok().filter(|s| !s.is_empty())
 }
-fn cookie(token: &str, https: bool) -> Response {
+fn session_header(token: &str, https: bool) -> HeaderValue {
     let secure = if https || env::var("AUTH_COOKIE_SECURE").as_deref() == Ok("true") {
         "; Secure"
     } else {
         ""
     };
-    let clear = if token.is_empty() { "; Max-Age=0" } else { "" };
+    let clear = if token.is_empty() {
+        "; Max-Age=0"
+    } else {
+        "; Max-Age=2592000"
+    };
     let value = format!("auth_token={token}; Path=/; HttpOnly; SameSite=Lax{secure}{clear}");
-    ([(SET_COOKIE, value)], Json(json!({"success":true}))).into_response()
+    value.parse().unwrap()
+}
+fn cookie(token: &str, https: bool) -> Response {
+    (
+        [(SET_COOKIE, session_header(token, https))],
+        Json(json!({"success":true})),
+    )
+        .into_response()
 }
 pub async fn status(State(app): State<App>, headers: HeaderMap) -> Response {
     if app.shared.is_none() {
@@ -39,78 +59,43 @@ pub async fn status(State(app): State<App>, headers: HeaderMap) -> Response {
     let mut validation = Validation::new(Algorithm::HS256);
     validation.leeway = 0;
     let authenticated = secret(&app).is_some_and(|key| {
-        decode::<Session>(
+        decode::<Value>(
             token,
             &DecodingKey::from_secret(key.as_bytes()),
             &validation,
         )
-        .is_ok_and(|v| v.claims.authenticated)
+        .is_ok_and(|v| v.claims["authenticated"] == true)
     });
     Json(json!({"authenticated":authenticated})).into_response()
 }
-pub async fn logout(State(app): State<App>) -> Response {
+pub async fn logout(State(app): State<App>, headers: HeaderMap, peer: Peer) -> Response {
     if app.shared.is_none() {
         return unsupported();
     }
-    cookie("", false)
+    if app.server.is_some()
+        && let Some(claims) = sessions::claims(&app, &headers, false)
+    {
+        let ip = address(&peer);
+        let saved = app
+            .store
+            .run(move |db| {
+                let tx = db.unchecked_transaction()?;
+                sessions::revoke(&tx, &claims)?;
+                audit(&tx, "auth.logout.success", true, ip, json!({}))?;
+                tx.commit()?;
+                Ok(())
+            })
+            .await;
+        if saved.is_err() {
+            let mut response = problem(503, "Sign-out could not be completed. Please try again.");
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
+            return response;
+        }
+    }
+    cookie("", sessions::secure(&headers))
 }
-pub async fn login(State(app): State<App>, Json(data): Json<Value>) -> Response {
-    if app.shared.is_none() {
-        return unsupported();
-    }
-    let Some(key) = secret(&app) else {
-        return error(StatusCode::INTERNAL_SERVER_ERROR, "JWT_SECRET not set");
-    };
-    let Some(password) = data["password"]
-        .as_str()
-        .filter(|s| !s.is_empty() && s.len() <= 800)
-    else {
-        return bad("Invalid password payload");
-    };
-    let hash = match app
-        .store
-        .run(|db| Ok(dashboard::values(db, "settings")?.remove("password")))
-        .await
-    {
-        Ok(v) => v,
-        Err(e) => return internal(e),
-    };
-    let valid = if let Some(hash) = hash
-        .and_then(|s| s.as_str().map(String::from))
-        .filter(|s| !s.is_empty())
-    {
-        let password = password.to_owned();
-        tokio::task::spawn_blocking(move || bcrypt::verify(password, &hash).unwrap_or(false))
-            .await
-            .unwrap_or(false)
-    } else if let Ok(initial) = env::var("INITIAL_PASSWORD")
-        && !initial.is_empty()
-    {
-        bool::from(password.as_bytes().ct_eq(initial.as_bytes()))
-    } else {
-        return (StatusCode::FORBIDDEN,Json(json!({"error":"No password configured. Complete onboarding first.","needsSetup":true}))).into_response();
-    };
-    if !valid {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(json!({"error":"Invalid password"})),
-        )
-            .into_response();
-    }
-    let claims = Session {
-        authenticated: true,
-        exp: routing::timestamp() + 30 * 86400,
-    };
-    match encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(key.as_bytes()),
-    ) {
-        Ok(token) => cookie(&token, data["https"] == true),
-        Err(e) => internal(e.into()),
-    }
-}
-
 fn session_cookie(headers: &HeaderMap) -> Option<&str> {
     headers
         .get("cookie")?
@@ -121,36 +106,14 @@ fn session_cookie(headers: &HeaderMap) -> Option<&str> {
 }
 
 pub fn valid(app: &App, headers: &HeaderMap) -> bool {
-    let Some(token) = session_cookie(headers) else {
-        return false;
-    };
-    let mut validation = Validation::new(Algorithm::HS256);
-    validation.leeway = 0;
-    secret(app).is_some_and(|key| {
-        decode::<Session>(
-            token,
-            &DecodingKey::from_secret(key.as_bytes()),
-            &validation,
-        )
-        .is_ok_and(|v| v.claims.authenticated)
-    })
+    sessions::claims(app, headers, false).is_some()
 }
 pub fn issue(app: &App) -> Response {
-    let key = secret(app).unwrap();
-    let claims = Session {
-        authenticated: true,
-        exp: routing::timestamp() + 30 * 86400,
-    };
-    match encode(
-        &Header::new(Algorithm::HS256),
-        &claims,
-        &EncodingKey::from_secret(key.as_bytes()),
-    ) {
+    match sessions::token(app, None) {
         Ok(token) => cookie(&token, false),
-        Err(e) => internal(e.into()),
+        Err(e) => internal(e),
     }
 }
-
 pub async fn csrf(State(app): State<App>, headers: HeaderMap) -> Response {
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
     use hmac::{Hmac, Mac};
@@ -168,4 +131,212 @@ pub async fn csrf(State(app): State<App>, headers: HeaderMap) -> Response {
             "expiresAt":chrono::DateTime::from_timestamp(expiry,0).unwrap().to_rfc3339_opts(chrono::SecondsFormat::Millis,true)});
     }
     ([("cache-control", "no-store")], Json(result)).into_response()
+}
+
+pub(crate) fn security_routes() -> Router<App> {
+    Router::new()
+        .route("/api/auth/mfa/status", get(mfa::status))
+        .route("/api/auth/mfa/setup", post(mfa::post))
+        .route("/api/auth/mfa/enable", post(mfa::post))
+        .route("/api/auth/mfa/disable", post(mfa::post))
+        .route("/api/auth/mfa/verify", post(mfa::post))
+        .route("/api/auth/passkey/credentials", get(passkeys::list))
+        .route(
+            "/api/auth/passkey/credentials/{id}",
+            axum::routing::patch(passkeys::change).delete(passkeys::change),
+        )
+}
+
+fn reply(body: Value) -> Response {
+    ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
+}
+fn problem(status: u16, message: &str) -> Response {
+    let (kind, code) = match status {
+        400 => ("invalid_request_error", "bad_request"),
+        401 => ("authentication_error", "invalid_api_key"),
+        403 => ("permission_error", "permission_denied"),
+        404 => ("invalid_request_error", "model_not_found"),
+        409 => ("invalid_request_error", ""),
+        429 => ("rate_limit_error", "rate_limit_exceeded"),
+        _ => ("server_error", "internal_server_error"),
+    };
+    let mut body = json!({"error":{"message":message,"type":kind,"code":code}});
+    if message == mfa::EXPIRED {
+        body["mfaExpired"] = json!(true);
+    }
+    let mut response = reply(body);
+    *response.status_mut() = StatusCode::from_u16(status).unwrap();
+    response
+}
+fn failed(_: anyhow::Error) -> Response {
+    problem(500, "Internal server error")
+}
+
+fn audit(
+    db: &Connection,
+    action: &str,
+    ok: bool,
+    peer: Option<IpAddr>,
+    metadata: Value,
+) -> Result<()> {
+    db.execute(
+        "INSERT INTO audit_log(action,actor,target,resource_type,status,ip_address,metadata,request_id)
+        VALUES(?,?,'dashboard-auth','auth_session',?,?,?,?)",
+        params![
+            action,
+            if ok { "admin" } else { "anonymous" },
+            if ok { "success" } else { "failed" },
+            peer.map(|ip| ip.to_string()),
+            metadata.to_string(),
+            uuid::Uuid::new_v4().to_string()
+        ],
+    )?;
+    Ok(())
+}
+
+fn locked(seconds: u64, login: bool) -> Response {
+    let message = "Too many failed attempts. Try again later.";
+    let mut r = if login {
+        (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"error":message})),
+        )
+            .into_response()
+    } else {
+        problem(429, message)
+    };
+    r.headers_mut()
+        .insert(header::RETRY_AFTER, seconds.to_string().parse().unwrap());
+    r
+}
+fn address(peer: &Peer) -> Option<IpAddr> {
+    peer.as_ref()
+        .map(|Extension(ConnectInfo(socket))| socket.ip().to_canonical())
+}
+fn host_operator(ip: Option<IpAddr>, headers: &HeaderMap) -> bool {
+    ip.is_some_and(|ip| ip.is_loopback())
+        && headers
+            .get(header::HOST)
+            .and_then(|h| h.to_str().ok())
+            .and_then(|s| s.parse::<axum::http::uri::Authority>().ok())
+            .is_some_and(|a| matches!(a.host(), "localhost" | "127.0.0.1" | "[::1]"))
+        && ![
+            "forwarded",
+            "x-forwarded-for",
+            "x-forwarded-host",
+            "x-real-ip",
+            "cf-connecting-ip",
+            "x-forwarded-proto",
+        ]
+        .iter()
+        .any(|h| headers.contains_key(*h))
+}
+fn recovery() -> bool {
+    env::var("OMNIROUTE_DISABLE_MFA")
+        .is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true"))
+}
+
+async fn password_matches(settings: &Settings, password: String) -> Option<bool> {
+    if let Some(hash) = settings
+        .get("password")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        let hash = hash.to_owned();
+        return Some(
+            tokio::task::spawn_blocking(move || bcrypt::verify(password, &hash).unwrap_or(false))
+                .await
+                .unwrap_or(false),
+        );
+    }
+    env::var("INITIAL_PASSWORD")
+        .ok()
+        .filter(|v| !v.is_empty())
+        .map(|v| bool::from(password.as_bytes().ct_eq(v.as_bytes())))
+}
+
+pub async fn login(
+    State(app): State<App>,
+    peer: Peer,
+    headers: HeaderMap,
+    Json(data): Json<Value>,
+) -> Response {
+    if app.shared.is_none() {
+        return unsupported();
+    }
+    if secret(&app).is_none() {
+        return error(StatusCode::INTERNAL_SERVER_ERROR, "JWT_SECRET not set");
+    }
+    let Some(password) = data["password"]
+        .as_str()
+        .filter(|s| !s.is_empty() && s.len() <= 800)
+    else {
+        return bad("Invalid password payload");
+    };
+    let settings = match app.store.run(|db| dashboard::values(db, "settings")).await {
+        Ok(v) => v,
+        Err(e) => return internal(e),
+    };
+    let ip = address(&peer);
+    let local = host_operator(ip, &headers);
+    let budget = app
+        .server
+        .as_ref()
+        .map(|s| s.login_attempts.clone())
+        .unwrap_or_default();
+    let attempt = match budget.start(
+        ip,
+        settings.get("bruteForceProtection") != Some(&Value::Bool(false)),
+    ) {
+        Ok(v) => v,
+        Err(s) => return locked(s, true),
+    };
+    match password_matches(&settings, password.to_owned()).await {
+        None => return (StatusCode::FORBIDDEN, Json(json!({"error":"No password configured. Complete onboarding first.","needsSetup":true}))).into_response(),
+        Some(false) => {
+            if attempt.failure() {
+                return locked(900, true);
+            }
+            return (StatusCode::UNAUTHORIZED, Json(json!({"error":"Invalid password"}))).into_response();
+        }
+        Some(true) => {}
+    }
+    let tls = sessions::secure(&headers) || data["https"] == true;
+    let credentials = settings.get("password").cloned();
+    let native = app.server.is_some();
+    let state = app.clone();
+    let response = app
+        .store
+        .run(move |db| {
+            let settings = dashboard::values(db, "settings")?;
+            if settings.get("password") != credentials.as_ref() {
+                return Ok((false, problem(401, "Invalid password.")));
+            }
+            if native {
+                let (_, mode, reason) = passkeys::modes(db, &settings)?;
+                if reason == Some("oidc") {
+                    return Ok((false, (StatusCode::FORBIDDEN, Json(json!({"error":"Password login is disabled when OIDC is active. Please sign in with OIDC."}))).into_response()));
+                }
+                if mode == "only" && !local {
+                    return Ok((false, (StatusCode::FORBIDDEN, Json(json!({"error":"Password login is disabled. Sign in with a passkey.","passkeyOnly":true}))).into_response()));
+                }
+            }
+            if factor::state(db)?.is_some() && !(local && recovery()) {
+                if native {
+                    audit(db, "auth.login.mfa_required", true, ip, json!({}))?;
+                }
+                return Ok((false, sessions::challenge(&state, tls)?));
+            }
+            Ok((true, cookie(&sessions::token(&state, None)?, tls)))
+        })
+        .await;
+    match response {
+        Ok((complete, r)) => {
+            if complete {
+                attempt.success()
+            }
+            r
+        }
+        Err(e) => internal(e),
+    }
 }

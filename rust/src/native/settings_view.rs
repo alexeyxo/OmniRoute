@@ -24,7 +24,14 @@ fn private(key: &str) -> bool {
     key.starts_with('_')
         || matches!(
             key,
-            "password" | "sessionsValidAfter" | "revokedDashboardSessions"
+            "password"
+                | "sessionsValidAfter"
+                | "revokedDashboardSessions"
+                | "dashboardMfa"
+                | "mfaEnabled"
+                | "mfaSecret"
+                | "backupCodeHashes"
+                | "mfaBackupCodes"
         )
 }
 pub(super) fn revision(settings: &Map) -> u64 {
