@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-export async function checkSettingsView({ cookie, api, base, dbs }) {
+export async function checkSettingsView({ cookie, api, base, dbs, password }) {
   const ts = await import("../../src/app/api/settings/route.ts");
   const headers = { cookie, "content-type": "application/json" };
   const request = (options = {}) => api("settings", { headers, ...options });
@@ -49,6 +49,7 @@ export async function checkSettingsView({ cookie, api, base, dbs }) {
   const secret = "fixture-settings-only";
   const saved = await patch({
     [key]: secret,
+    currentPassword: password,
     _settingsRevision: 33333,
     revokedDashboardSessions: ["bogus"],
     sessionsValidAfter: 999999,
@@ -70,7 +71,13 @@ export async function checkSettingsView({ cookie, api, base, dbs }) {
   assert.equal(stored(), encrypted);
   assert.equal(
     (
-      await (await patch({ [key]: "", stickyRoundRobinLimit: before.stickyRoundRobinLimit })).json()
+      await (
+        await patch({
+          [key]: "",
+          currentPassword: password,
+          stickyRoundRobinLimit: before.stickyRoundRobinLimit,
+        })
+      ).json()
     )[key],
     ""
   );

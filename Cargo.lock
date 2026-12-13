@@ -2113,6 +2113,7 @@ dependencies = [
  "tower-http",
  "tree-sitter",
  "tree-sitter-typescript",
+ "url",
  "uuid",
  "webauthn-rs-core",
  "zip",

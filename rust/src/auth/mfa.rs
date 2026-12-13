@@ -125,7 +125,7 @@ async fn deny(
         })
         .await?;
     Ok(if blocked {
-        locked(900, false)
+        locked(900, Lockout::Mfa)
     } else if password {
         problem(401, "Invalid password.")
     } else if op == "enable" {
@@ -166,7 +166,7 @@ async fn run(app: App, ip: Option<IpAddr>, h: HeaderMap, op: &str, v: Value) -> 
             app.store
                 .run(move |db| audit(db, &action, false, ip, json!({"retryAfterSeconds":seconds})))
                 .await?;
-            return Ok(locked(seconds, false));
+            return Ok(locked(seconds, Lockout::Mfa));
         }
     };
     let password = settings.get("password").cloned();

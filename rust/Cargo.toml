@@ -53,3 +53,4 @@ qrcode = { version = "0.14.1", default-features = false }
 png = "0.18"
 webauthn-rs-core = "=0.6.3"
 serde_cbor_2 = "0.13"
+url = "2"

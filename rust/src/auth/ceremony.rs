@@ -216,7 +216,7 @@ impl Context {
                         )
                     })
                     .await?;
-                return Ok(locked(seconds, false));
+                return Ok(locked(seconds, Lockout::Passkey));
             }
         };
         if register {
@@ -353,7 +353,7 @@ impl Context {
             .run(move |db| audit(db, action, false, peer, json!({"lockedOut":blocked})))
             .await?;
         Ok(if blocked {
-            locked(900, false)
+            locked(900, Lockout::Passkey)
         } else {
             problem(401, message)
         })

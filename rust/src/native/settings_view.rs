@@ -191,3 +191,66 @@ pub(super) fn render(
     }
     Ok(reply(result, version, StatusCode::OK))
 }
+
+pub(super) fn password_valid(settings: &Map, current: &Value) -> bool {
+    let Some(entered) = current.as_str().filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    if let Some(hash) = settings
+        .get("password")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        bcrypt::verify(entered, hash).unwrap_or(false)
+    } else {
+        env::var("INITIAL_PASSWORD")
+            .is_ok_and(|v| bool::from(v.as_bytes().ct_eq(entered.as_bytes())))
+    }
+}
+
+pub(super) fn identity_change(
+    old: &Map,
+    data: &Map,
+    current: &Value,
+    new_password: bool,
+) -> Option<Response> {
+    let keys: Vec<_> = data
+        .keys()
+        .filter(|k| k.starts_with("oidc") || k.starts_with("entra") || k.as_str() == "passkeyMode")
+        .collect();
+    if keys.is_empty() {
+        if new_password && has_password(old) && !password_valid(old, current) {
+            return Some(error(StatusCode::UNAUTHORIZED, "Current password required"));
+        }
+        return None;
+    }
+    if ["oidcEnabled", "oidcAdmissionClaim", "oidcAllowedSubjects"]
+        .iter()
+        .any(|k| data.contains_key(*k))
+    {
+        let mut merged = old.clone();
+        merged.extend(data.clone());
+        if merged.get("oidcEnabled") == Some(&Value::Bool(true))
+            && let Err((code, message)) = auth::oidc::policy(&merged)
+        {
+            return Some(
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({"error":{"code":code,"message":message}})),
+                )
+                    .into_response(),
+            );
+        }
+    }
+    if !has_password(old) && (old.get("requireLogin") == Some(&Value::Bool(false)) || new_password)
+    {
+        return None;
+    }
+    if current.as_str().is_none_or(str::is_empty) {
+        return Some((StatusCode::BAD_REQUEST,Json(json!({"error":{"code":"PASSWORD_REQUIRED","message":"currentPassword required for security-impacting setting changes","keys":keys}}))).into_response());
+    }
+    if !password_valid(old, current) {
+        return Some((StatusCode::UNAUTHORIZED,Json(json!({"error":{"code":"PASSWORD_MISMATCH","message":"Invalid current password"}}))).into_response());
+    }
+    None
+}

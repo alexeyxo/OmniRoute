@@ -6,6 +6,7 @@ mod attempts;
 pub(crate) mod ceremony;
 mod factor;
 mod mfa;
+pub(crate) mod oidc;
 pub(crate) mod passkeys;
 mod sessions;
 pub(crate) use attempts::Attempts;
@@ -136,6 +137,9 @@ pub async fn csrf(State(app): State<App>, headers: HeaderMap) -> Response {
 
 pub(crate) fn security_routes() -> Router<App> {
     Router::new()
+        .route("/api/auth/sso/config", get(oidc::sso))
+        .route("/api/auth/oidc/login", get(oidc::login))
+        .route("/api/auth/oidc/callback", get(oidc::callback))
         .route("/api/auth/mfa/status", get(mfa::status))
         .route("/api/auth/mfa/setup", post(mfa::post))
         .route("/api/auth/mfa/enable", post(mfa::post))
@@ -156,6 +160,9 @@ fn reply(body: Value) -> Response {
     ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
 }
 fn problem(status: u16, message: &str) -> Response {
+    problem_with_delay(status, message, None)
+}
+fn problem_with_delay(status: u16, message: &str, delay: Option<u64>) -> Response {
     let (kind, code) = match status {
         400 => ("invalid_request_error", "bad_request"),
         401 => ("authentication_error", "invalid_api_key"),
@@ -166,6 +173,12 @@ fn problem(status: u16, message: &str) -> Response {
         _ => ("server_error", "internal_server_error"),
     };
     let mut body = json!({"error":{"message":message,"type":kind,"code":code}});
+    if let Some(seconds) = delay {
+        let reset = chrono::Utc::now() + chrono::TimeDelta::seconds(seconds as i64);
+        body["error"]["retry_after"] = json!(seconds);
+        body["error"]["reset_at"] =
+            json!(reset.to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+    }
     if message == mfa::EXPIRED {
         body["mfaExpired"] = json!(true);
     }
@@ -199,16 +212,21 @@ fn audit(
     Ok(())
 }
 
-fn locked(seconds: u64, login: bool) -> Response {
+enum Lockout {
+    Password,
+    Mfa,
+    Passkey,
+}
+fn locked(seconds: u64, kind: Lockout) -> Response {
     let message = "Too many failed attempts. Try again later.";
-    let mut r = if login {
-        (
+    let mut r = match kind {
+        Lockout::Password => (
             StatusCode::TOO_MANY_REQUESTS,
             Json(json!({"error":message})),
         )
-            .into_response()
-    } else {
-        problem(429, message)
+            .into_response(),
+        Lockout::Mfa => problem(429, message),
+        Lockout::Passkey => problem_with_delay(429, message, Some(seconds)),
     };
     r.headers_mut()
         .insert(header::RETRY_AFTER, seconds.to_string().parse().unwrap());
@@ -294,13 +312,13 @@ pub async fn login(
         settings.get("bruteForceProtection") != Some(&Value::Bool(false)),
     ) {
         Ok(v) => v,
-        Err(s) => return locked(s, true),
+        Err(s) => return locked(s, Lockout::Password),
     };
     match password_matches(&settings, password.to_owned()).await {
         None => return (StatusCode::FORBIDDEN, Json(json!({"error":"No password configured. Complete onboarding first.","needsSetup":true}))).into_response(),
         Some(false) => {
             if attempt.failure() {
-                return locked(900, true);
+                return locked(900, Lockout::Password);
             }
             return (StatusCode::UNAUTHORIZED, Json(json!({"error":"Invalid password"}))).into_response();
         }

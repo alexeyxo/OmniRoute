@@ -379,6 +379,9 @@ fn portable_setting(key: &str, value: &Value) -> bool {
         return value.is_number();
     }
     let k = key.to_lowercase();
+    if k.starts_with("oidc") || k.starts_with("entra") {
+        return false;
+    }
     ![
         "password",
         "requirelogin",
@@ -641,7 +644,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
     }
     let tx = db.unchecked_transaction()?;
     tx.execute_batch("PRAGMA defer_foreign_keys=ON;DELETE FROM native_cost;DELETE FROM native_requests;DELETE FROM native_oauth;")?;
-    let auth = " WHERE namespace<>'dashboardMfa' AND NOT (namespace='settings' AND key IN ('sessionsValidAfter','revokedDashboardSessions','passkeyMode','password','requireLogin','setupComplete','requireApiKey','requireAuthForModels'))
+    let auth = " WHERE namespace<>'dashboardMfa' AND NOT (namespace='settings' AND (key LIKE 'oidc%' OR key LIKE 'entra%' OR key IN ('sessionsValidAfter','revokedDashboardSessions','passkeyMode','password','requireLogin','setupComplete','requireApiKey','requireAuthForModels')))
         AND NOT (namespace='feature_flags' AND key='REQUIRE_API_KEY')";
     for (table, _) in copy.iter().rev() {
         let condition = if *table == "key_value" { auth } else { "" };

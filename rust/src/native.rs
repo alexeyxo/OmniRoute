@@ -311,7 +311,12 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     ) || (method == Method::GET
         && matches!(
             path.as_str(),
-            "/api/settings/require-login" | "/api/monitoring/health" | "/api/free-tier/summary"
+            "/api/auth/sso/config"
+                | "/api/auth/oidc/login"
+                | "/api/auth/oidc/callback"
+                | "/api/settings/require-login"
+                | "/api/monitoring/health"
+                | "/api/free-tier/summary"
         ));
     // API-key MCP requests are stateless and restricted to the intersection
     // of server and key compression scopes. Dashboard sessions stay separate.
@@ -624,6 +629,12 @@ async fn settings(
                     "usageTokenBuffer must be an integer between 0 and 50000",
                 ));
             }
+            if let Some(denied) = auth::oidc::validate_groups(&tx, &old, &data)? {
+                return Ok(denied);
+            }
+            if let Some(denied)=settings_view::identity_change(&old,&data,&current,new.is_some()){
+                return Ok(denied);
+            }
             if let Some(mode) = data.get("passkeyMode") {
                 if !matches!(mode.as_str(),Some("off"|"on"|"only")){return Ok(bad("Invalid passkey mode"))}
                 if mode=="only" && auth::passkeys::remote_count(&tx)?==0 {
@@ -638,18 +649,6 @@ async fn settings(
                 let Some(pw) = value.as_str().filter(|s| (4..=72).contains(&s.len())) else {
                     return Ok(bad("Password must be 4 to 72 bytes"));
                 };
-                if has_password(&old) {
-                    let entered = current.as_str().unwrap_or_default();
-                    let valid = if let Some(hash) = old.get("password").and_then(Value::as_str) {
-                        bcrypt::verify(entered, hash).unwrap_or(false)
-                    } else {
-                        env::var("INITIAL_PASSWORD")
-                            .is_ok_and(|v| bool::from(v.as_bytes().ct_eq(entered.as_bytes())))
-                    };
-                    if !valid {
-                        return Ok(error(StatusCode::UNAUTHORIZED, "Current password required"));
-                    }
-                }
                 data.insert("password".into(), json!(bcrypt::hash(pw, 12)?));
                 put(
                     &tx,

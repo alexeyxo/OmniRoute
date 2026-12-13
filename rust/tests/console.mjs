@@ -89,7 +89,7 @@ try {
   dbs[0].exec("PRAGMA busy_timeout = 5000");
   try {
     const { checkSettingsView } = await import("./settings-view.mjs");
-    await checkSettingsView({ cookie, api, base, dbs });
+    await checkSettingsView({ cookie, api, base, dbs, password });
     const { checkCatalog } = await import("./catalog.mjs");
     await checkCatalog({ base, cookie, api });
     const { checkDiscovery } = await import("./discovery.mjs");

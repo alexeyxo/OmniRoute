@@ -162,6 +162,13 @@ try {
         assert.match(v.requestId, /^[a-f0-9-]{36}$/);
         delete v.requestId;
       }
+      if (ceremony && status === 429) {
+        const expected = Number((v === left ? rs : ts).headers.get("retry-after"));
+        assert.ok(expected > 0 && expected <= 900);
+        assert.equal(v.error.retry_after, expected);
+        assert.ok(Math.abs(Date.parse(v.error.reset_at) - Date.now() - expected * 1000) < 5000);
+        delete v.error.reset_at;
+      }
       if (v.enabledAt) {
         assert.ok(Number.isFinite(Date.parse(v.enabledAt)));
         v.enabledAt = true;
@@ -221,6 +228,21 @@ try {
   }
   origin = origin.replace("localhost", "127.0.0.1");
 
+  const { checkFederation } = await import("./rust-oidc.mjs");
+  await checkFederation({
+    origin,
+    session,
+    password,
+    setting,
+    options,
+    cookie,
+    checkSession,
+    nativeFetch,
+    jar,
+    jarStore,
+    db,
+    ref,
+  });
   // A failed sign-out must not claim that copies of the session are revoked.
   db.exec(`CREATE TRIGGER block_revocation BEFORE INSERT ON key_value
     WHEN NEW.namespace='settings' AND NEW.key='revokedDashboardSessions'
@@ -242,7 +264,11 @@ try {
   const oldState = await request("status", "GET", undefined, disposable);
   const update = await nativeFetch(
     origin + "/api/settings",
-    options("PATCH", { passkeyMode: "only", mfaSecret: "ignored", mfaEnabled: true }, session)
+    options(
+      "PATCH",
+      { currentPassword: password, passkeyMode: "only", mfaSecret: "ignored", mfaEnabled: true },
+      session
+    )
   );
   assert.deepEqual([(await oldState.json()).authenticated, update.status], [false, 409]);
   const patch = await nativeFetch(
@@ -406,6 +432,12 @@ try {
   await checkSession("auth_token=" + revoked, false);
   await pair(collection, "GET", undefined, 401, "auth_token=" + revoked);
 
+  resetLoginGuardForTests();
+  await start();
+  origin = origin.replace("127.0.0.1", "localhost");
+  for (let i = 0; i < 5; i++)
+    await pair(register, "POST", { currentPassword: "wrong" }, i === 4 ? 429 : 401);
+  await pair(register, "POST", { currentPassword: password }, 429);
   // The lockout budget is shared across login, verification and enrollment.
   resetLoginGuardForTests();
   await start();
