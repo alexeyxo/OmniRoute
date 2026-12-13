@@ -12,10 +12,11 @@ static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../schema/compression.json")).expect("compression catalog")
 });
 mod analytics;
+pub(crate) mod ccr;
 pub(crate) mod memo;
-pub(crate) mod retrieve;
+mod retrieve;
 mod rtk;
-pub(crate) use rtk::apply as apply_rtk;
+pub(crate) use rtk::apply as apply_chat;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()
         .route(

@@ -1,6 +1,6 @@
 use super::*;
 use axum::http::{Method, header};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::collections::BTreeMap;
 pub(super) const CORS: [(&str, &str); 2] = [
     (
@@ -253,7 +253,67 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             path.as_str(),
             "/api/settings/require-login" | "/api/monitoring/health" | "/api/free-tier/summary"
         ));
-    if presets::matches(&path) {
+    // API-key MCP requests are stateless and restricted to the intersection
+    // of server and key compression scopes. Dashboard sessions stay separate.
+    let restart = path == "/api/mcp/restart";
+    let keyed_mcp = (path == "/api/mcp/stream" || (restart && !logged))
+        && method == Method::POST
+        && token.is_some();
+    if keyed_mcp {
+        let caller = if master {
+            (!restart).then(mcp::Caller::master)
+        } else {
+            let key = token.unwrap_or_default().to_owned();
+            match app
+                .store
+                .run(move |db| {
+                    let policy = match keys::authorize_client(
+                        db,
+                        key,
+                        None,
+                        true,
+                        false,
+                        (client, if restart {"/api/mcp/restart"} else {"/api/mcp/stream"}),
+                    )? {
+                        Ok(p) => p,
+                        Err(r) => return Ok(Err(r)),
+                    };
+                    if let Some(denial) = policy.budget_denial {
+                        return Ok(Err(denial.response(false)));
+                    }
+                    let raw: Option<String> = db
+                        .query_row(
+                            "SELECT scopes FROM api_keys WHERE id=? AND is_active=1",
+                            [&policy.id],
+                            |r| r.get(0),
+                        )
+                        .optional()?
+                        .flatten();
+                    let scopes = raw
+                        .and_then(|s| serde_json::from_str(&s).ok())
+                        .unwrap_or(Value::Null);
+                    if restart {
+                        if !scopes.as_array().is_some_and(|a| a.iter().any(|s| matches!(s.as_str(),Some("mcp:connect"|"manage"|"admin")))) {
+                            return Ok(Err(error(StatusCode::FORBIDDEN,"API key lacks 'mcp:connect' (or 'manage') scope. Enable it in the API Keys dashboard.")));
+                        }
+                        return Ok(Ok(None));
+                    }
+                    Ok(Ok(Some(mcp::Caller::compression(policy.id, &scopes))))
+                })
+                .await
+            {
+                Ok(Ok(c)) => c,
+                Ok(Err(r)) => return r,
+                Err(e) => return internal(e),
+            }
+        };
+        if let Some(caller) = caller {
+            if caller.scopes.is_empty() {
+                return error(StatusCode::FORBIDDEN, "Missing required MCP scope");
+            }
+            req.extensions_mut().insert(caller);
+        }
+    } else if presets::matches(&path) {
         if let Some(k) = token.filter(|_| !master) {
             let key = k.to_owned();
             match app
@@ -336,11 +396,18 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         }
         return denied;
     }
-    if matches!(path.as_str(), "/api/mcp/stream" | "/api/mcp/sse") && !logged && mcp::privileged() {
+    if matches!(path.as_str(), "/api/mcp/stream" | "/api/mcp/sse")
+        && !logged
+        && !keyed_mcp
+        && mcp::privileged()
+    {
         return error(
             StatusCode::UNAUTHORIZED,
             "Sign in to use privileged MCP tools",
         );
+    }
+    if api && master {
+        req.extensions_mut().insert(mcp::Caller::master());
     }
     if jobs::matches(&path) {
         let owner = if let Some(policy) = req.extensions().get::<keys::Policy>() {

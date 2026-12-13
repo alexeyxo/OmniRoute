@@ -16,6 +16,9 @@ export async function check({ data, request }) {
       DATA_DIR: data,
       HOME: data,
       PATH: "",
+      OMNIROUTE_API_KEY: "stdio-fixture-key",
+      OMNIROUTE_MCP_SCOPES:
+        "read:health,read:combos,read:usage,read:models,read:quota,read:cache,read:skills,read:compression,write:compression",
     },
   });
   const exit = once(child, "exit");
@@ -72,6 +75,22 @@ export async function check({ data, request }) {
         assert.deepEqual(payload.semanticCache, (await request("/api/cache")).semanticCache);
       if (name === "omniroute_check_quota") assert.ok(payload.providers.length > 0);
     }
+    const ccr = async (name, args) => {
+      const response = await send({
+        id: name,
+        method: "tools/call",
+        params: { name: "omniroute_ccr_" + name, arguments: args },
+      });
+      assert.equal(response.result?.isError, false, JSON.stringify(response.error));
+      return JSON.parse(response.result.content[0].text);
+    };
+    const content = "local stdio CCR fixture";
+    const {
+      reference: { hash },
+    } = await ccr("store", { content });
+    assert.equal((await ccr("retrieve", { hash })).content, content);
+    assert.deepEqual(await request("/api/compression/retrieve", { hash }), { found: false });
+    assert.equal((await ccr("delete", { hash })).deleted, true);
     const invalid = await send({
       id: 2,
       method: "tools/call",

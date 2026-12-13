@@ -66,6 +66,8 @@ export interface CompressionEngineApplyOptions {
   rtkStructuralRenderersEnabled?: boolean;
   /** Authenticated principal (API key id) making the request. Used by CCR to scope its store. */
   principalId?: string;
+  /** Skip engines that would retain the original request content. */
+  noLog?: boolean;
   /** Provider resolvido do alvo. A contabilidade do omniglyph depende dele:
    *  Anthropic reporta input/cache em buckets disjuntos, OpenAI/xAI reportam
    *  cached como subconjunto do input. Ausente => `unknown` (falha fechado). */

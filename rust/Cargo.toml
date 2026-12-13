@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+hashlink = "0.10"
 libc = "0.2"
 icu_normalizer = {version="2",default-features=false,features=["compiled_data"]}
 anyhow = "1"

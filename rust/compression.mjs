@@ -115,7 +115,16 @@ try {
   const [seed] = listCompressionCombos();
   delete seed.createdAt;
   delete seed.updatedAt;
+  const { injectCcrProtocolInstruction } =
+    await import("../open-sse/services/compression/engines/ccr/protocolInstruction.ts");
+  const tool = "omniroute_ccr_retrieve";
+  const note = (tools) =>
+    injectCcrProtocolInstruction(
+      [{ role: "user", content: "[CCR retrieve hash=xyz] [dedup:ref sha=xyz]" }],
+      { tools }
+    )[0].content;
   const data = {
+    protocol: { tool, ccr: note([{ name: tool }]), dedup: note([]) },
     defaults,
     seed,
     accessibility: await getMcpAccessibilityConfig(),

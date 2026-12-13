@@ -273,11 +273,14 @@ export async function chatChecks(base, cookie) {
     configuration = await settings({ memoizeCompressionResults: false, rtkConfig: config });
     await checkMemo(first, false);
     await snapshot(1, 5);
+    const { checkCcrChat } = await import("./rust-ccr-chat.mjs");
+    const verifyRestart = await checkCcrChat({ base, cookie, send, settings, sent });
     await settings({ exclusions: ["de*"] });
     await compare(result(), "engine:rtk", false);
     await settings({ exclusions: [], engines: { rtk: { enabled: false } } });
     await compare(result(), "engine:rtk", false);
     console.log(checks + " RTK requests verified at loopback provider");
+    return verifyRestart;
   } finally {
     provider.close();
     provider.closeAllConnections();

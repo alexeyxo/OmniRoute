@@ -165,6 +165,15 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .and_then(|(_, s)| s.split_once('/'))
         .map(|(id, _)| id);
     let policy = req.extensions().get::<keys::Policy>().cloned();
+    let principal = policy
+        .as_ref()
+        .map(|p| p.id.as_str())
+        .or_else(|| {
+            req.extensions()
+                .get::<mcp::Caller>()
+                .map(|c| c.owner.as_str())
+        })
+        .map(str::to_owned);
     let no_log = policy.as_ref().is_some_and(|p| p.no_log)
         || req
             .headers()
@@ -664,13 +673,13 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             && !compression_header.is_empty()
             && matches!(endpoint, "chat/completions" | "messages" | "responses")
         {
-            source = compression::apply_rtk(
+            source = compression::apply_chat(
                 &app,
                 source,
                 &compression_header,
                 &provider.id,
                 &t.model,
-                policy.as_ref().map(|p| p.id.as_str()),
+                principal.as_deref(),
                 no_log,
             )
             .await;

@@ -1366,6 +1366,7 @@ dependencies = [
  "fancy-regex",
  "flate2",
  "futures-util",
+ "hashlink",
  "hex",
  "hmac",
  "icu_collator",

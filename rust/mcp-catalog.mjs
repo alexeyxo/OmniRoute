@@ -27,6 +27,12 @@ const implemented = [
   "omniroute_sync_pricing",
   "omniroute_cache_stats",
   "omniroute_cache_flush",
+  "omniroute_ccr_store",
+  "omniroute_ccr_retrieve",
+  "omniroute_ccr_inspect",
+  "omniroute_ccr_list",
+  "omniroute_ccr_delete",
+  "omniroute_ccr_stats",
 ];
 const catalog = implemented
   .map((name) => {
@@ -122,9 +128,9 @@ const source = readFileSync(
   new URL("../open-sse/mcp-server/tools/advancedTools.ts", import.meta.url),
   "utf8"
 );
-const module = ts.createSourceFile("tools.ts", source, ts.ScriptTarget.Latest, true);
+const toolSource = ts.createSourceFile("tools.ts", source, ts.ScriptTarget.Latest, true);
 const config = {};
-for (const s of module.statements)
+for (const s of toolSource.statements)
   if (ts.isVariableStatement(s))
     for (const d of s.declarationList.declarations)
       if (["RESILIENCE_PROFILES", "TASK_FITNESS"].includes(d.name.text))

@@ -746,6 +746,182 @@
       }
     },
     {
+      "name": "omniroute_ccr_store",
+      "description": "Store verbatim content in the caller-isolated in-memory CCR store and return a ccr:// reference plus the compatible CCR marker. Entries expire automatically. Blocks up to 512 KiB can survive restarts when durable storage is enabled.",
+      "scopes": [
+        "write:compression"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Verbatim content to keep in the in-memory CCR store (maximum 2 MiB UTF-8)"
+          },
+          "contentType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 604800
+          }
+        },
+        "required": [
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_ccr_retrieve",
+      "description": "Retrieve caller-owned CCR content by hash. Full MCP responses are capped at 256 KiB; use head, tail, lines, grep, or stats for larger blocks.",
+      "scopes": [
+        "read:compression"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [
+        "/api/compression/retrieve"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "24-hex content hash from a CCR marker or ccr:// URI"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "full",
+              "head",
+              "tail",
+              "lines",
+              "grep",
+              "stats"
+            ]
+          },
+          "n": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 10000
+          },
+          "start": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "end": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "unique": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hash"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_ccr_inspect",
+      "description": "Inspect metadata for a caller-owned CCR block without returning its content.",
+      "scopes": [
+        "read:compression"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "24-hex content hash from a CCR marker or ccr:// URI"
+          }
+        },
+        "required": [
+          "hash"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_ccr_list",
+      "description": "List paginated metadata for CCR blocks owned by the current caller.",
+      "scopes": [
+        "read:compression"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      }
+    },
+    {
+      "name": "omniroute_ccr_delete",
+      "description": "Delete a caller-owned block from the in-memory CCR store.",
+      "scopes": [
+        "write:compression"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$",
+            "description": "24-hex content hash from a CCR marker or ccr:// URI"
+          }
+        },
+        "required": [
+          "hash"
+        ]
+      }
+    },
+    {
+      "name": "omniroute_ccr_stats",
+      "description": "Return caller-scoped CCR entry and byte usage, lifecycle counters, and in-memory store limits.",
+      "scopes": [
+        "read:compression"
+      ],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "omniroute_memory_search",
       "description": "Search a key's memories within a token budget",
       "scopes": [

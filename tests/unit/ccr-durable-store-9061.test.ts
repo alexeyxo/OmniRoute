@@ -103,6 +103,28 @@ describe("CCR engine survives losing its in-memory map (#9061)", () => {
     core.resetDbInstance();
   });
 
+  it("reports an owner-scoped delete before any read after restart", async () => {
+    const stored = ccr.tryStoreBlock("MCP cold deletion", "principal-cold");
+    await ccr.flushCcrDurableWrites();
+    const restarted = await import(`${ccrPath}?restart=mcp-delete`);
+    assert.equal(restarted.deleteCcrBlock(stored.hash, "principal-b"), false);
+    assert.equal(restarted.deleteCcrBlock(stored.hash, "principal-cold"), true);
+    assert.equal(restarted.deleteCcrBlock(stored.hash, "principal-cold"), false);
+    await restarted.flushCcrDurableWrites();
+    assert.equal(restarted.inspectCcrBlock(stored.hash, "principal-cold"), null);
+  });
+
+  it("restores metadata for the MCP preflight without crossing owners", async () => {
+    const stored = ccr.tryStoreBlock("MCP restart fixture", "principal-a");
+    await ccr.flushCcrDurableWrites();
+    const restarted = await import(`${ccrPath}?restart=mcp-metadata`);
+    assert.equal(restarted.inspectCcrBlock(stored.hash, "principal-b"), null);
+    assert.equal(restarted.inspectCcrBlock(stored.hash, "principal-a")?.hash, stored.hash);
+    restarted.deleteCcrBlock(stored.hash, "principal-a");
+    assert.equal(restarted.inspectCcrBlock(stored.hash, "principal-a"), null);
+    await restarted.flushCcrDurableWrites();
+  });
+
   it("retrieves a block from a fresh module instance, the way a restart sees it", async () => {
     const text = "x".repeat(2_000);
     const stored = ccr.tryStoreBlock(text, "principal-a");

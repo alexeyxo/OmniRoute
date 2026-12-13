@@ -4,8 +4,8 @@ export async function check({ request, provider }) {
   const rpc = (method, params) =>
     request("/api/mcp/stream", { jsonrpc: "2.0", id: ++id, method, params });
   const catalog = (await rpc("tools/list", {})).result.tools;
-  assert.equal(catalog.length, 28);
-  assert.equal((await request("/api/mcp/tools")).total, 21);
+  assert.equal(catalog.length, 34);
+  assert.equal((await request("/api/mcp/tools")).total, 27);
   const names = new Set(catalog.map((t) => t.name));
   async function call(short, args = {}, fails = false) {
     const name = "omniroute_" + short;
@@ -112,6 +112,13 @@ export async function check({ request, provider }) {
   const { id: apiKeyId } = await request("/api/keys", { name: "MCP owner" });
   const owner = { apiKeyId };
   const secret = "private fixture contents";
+  const saved = await call("ccr_store", { content: secret });
+  const ref = { hash: saved.reference.hash };
+  assert.equal((await call("ccr_inspect", ref)).found, true);
+  assert.equal((await call("ccr_retrieve", ref)).content, secret);
+  assert.equal((await call("ccr_list")).entries[0].reference.hash, ref.hash);
+  assert.ok((await call("ccr_stats")).entries >= 1);
+  assert.equal((await call("ccr_delete", ref)).deleted, true);
   const memory = await call("memory_add", {
     ...owner,
     type: "factual",
@@ -151,6 +158,6 @@ export async function check({ request, provider }) {
   await del("/api/combos/" + comboId);
   await request("/api/settings", { skillsEnabled: false }, true, "PATCH");
   console.log(
-    "MCP HTTP, 28 tools including two offline error paths, audit and budget checks passed"
+    "MCP HTTP, 34 tools including two offline error paths, audit and budget checks passed"
   );
 }

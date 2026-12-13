@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
-export async function checkRetrieve({ base, cookie, jwt, data, reference }) {
+export async function checkRetrieve({ base, cookie, jwt, data }) {
   const { POST } = await import("../../src/app/api/compression/retrieve/route.ts");
   const path = base + "/api/compression/retrieve";
   let checks = 0;
@@ -43,7 +43,11 @@ export async function checkRetrieve({ base, cookie, jwt, data, reference }) {
     await compare(invalid, 400);
   assert.deepEqual(await compare({ hash }), { found: false });
   const text = "first\r\nПривет 🎉\nerror: 12\nerror: 12\nerror: 25\nlast\n";
-  const dbs = [data, reference].map((dir) => new DatabaseSync(join(dir, "storage.sqlite")));
+  // Use the same SQLite driver and handle as the TypeScript application.
+  // Closing a second driver's handle can release process-wide WAL locks.
+  const { getDbInstance } = await import("../../src/lib/db/core.ts");
+  const nativeDb = new DatabaseSync(join(data, "storage.sqlite"));
+  const dbs = [nativeDb, getDbInstance()];
   try {
     for (const db of dbs) {
       const add = db.prepare(
@@ -117,7 +121,7 @@ export async function checkRetrieve({ base, cookie, jwt, data, reference }) {
     for (const unique of [true, false])
       await compare({ hash: "many-lines", mode: "grep", pattern: "hello", unique });
   } finally {
-    for (const db of dbs) db.close();
+    nativeDb.close();
   }
   console.log(checks + " paired CCR retrieval checks passed");
 }

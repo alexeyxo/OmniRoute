@@ -27,6 +27,7 @@ const env = {
   PATH: process.env.PATH,
   HOME: home,
   API_PORT: "0",
+  OMNIROUTE_MCP_SCOPES: "read:compression,write:compression",
   JWT_SECRET: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: randomBytes(24).toString("hex"),
   STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
@@ -37,21 +38,27 @@ const env = {
 Object.assign(process.env, env, { DATA_DIR: reference });
 delete process.env.OMNIROUTE_RTK_TRUST_PROJECT_FILTERS;
 await mkdir(reference);
-const server = spawn(resolve("target/debug/omniroute"), ["--server"], {
-  cwd: home,
-  env: { ...env, DATA_DIR: data },
-  stdio: ["ignore", "pipe", "inherit"],
-});
-const exit = once(server, "exit");
-let closeDbInstance;
-try {
+const binary = resolve("target/debug/omniroute");
+const launch = () =>
+  spawn(binary, ["--server"], {
+    cwd: home,
+    env: { ...env, DATA_DIR: data },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+let server = launch();
+let exit = once(server, "exit");
+async function origin() {
   const first = await Promise.race([
     once(server.stdout, "data"),
     exit.then(() => {
       throw Error("Server exited");
     }),
   ]);
-  const base = new URL(first[0].toString().trim().split(" ")[1]).origin;
+  return new URL(first[0].toString().trim().split(" ")[1]).origin;
+}
+let closeDbInstance;
+try {
+  const base = await origin();
   const login = await fetch(base + "/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -110,7 +117,9 @@ try {
   assert.equal((await fetch(root + "filters")).status, 401);
   assert.equal((await fetch(root + "import", { method: "POST", body: "{}" })).status, 401);
   const { checkRetrieve } = await import("./rust-ccr-retrieve.mjs");
-  await checkRetrieve({ base, cookie, jwt, data, reference });
+  const { checkMcpRestart } = await import("./rust-mcp-restart.mjs");
+  await checkMcpRestart({ base, cookie, jwt });
+  await checkRetrieve({ base, cookie, jwt, data });
   const { POST: runPreview } = await import("../../src/app/api/context/rtk/test/route.ts");
   let previews = 0;
   async function preview(body, status = 200, label = "") {
@@ -290,7 +299,7 @@ try {
   const { structuralChecks } = await import("./rust-rtk-structural.mjs");
   const customCheck = await structuralChecks({ base, cookie, jwt, preview });
   const { chatChecks } = await import("./rust-rtk-chat.mjs");
-  await chatChecks(base, cookie);
+  const verifyRestart = await chatChecks(base, cookie);
   const clean = await compare();
   assert.equal(clean.filters.length, 56);
   assert.deepEqual(clean.diagnostics, []);
@@ -644,6 +653,11 @@ try {
   await assert.rejects(stat(file(data) + ".bak"), { code: "ENOENT" });
   console.log(previews + " paired RTK previews, " + fixtures + " builtin examples");
   console.log(n + " paired RTK HTTP checks passed, concurrent native install passed");
+  server.kill("SIGTERM");
+  await exit;
+  server = launch();
+  exit = once(server, "exit");
+  await verifyRestart(await origin());
 } finally {
   process.chdir(original);
   closeDbInstance?.();

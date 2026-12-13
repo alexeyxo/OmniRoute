@@ -27,6 +27,7 @@ pub fn routes() -> Router<App> {
             get(tunnel::handle).post(tunnel::handle),
         )
         .route("/api/a2a/tasks/{id}/cancel", post(read))
+        .route("/api/mcp/restart", post(restart_mcp))
         .route("/api/mcp/stream", post(mcp).get(session).delete(session))
         .route("/api/acp/agents", get(read).post(read).delete(read))
         .route("/api/mcp/sse", get(open_stream).post(send_stream))
@@ -187,23 +188,10 @@ async fn read(
         .unwrap()
         .a2a_streams
         .load(std::sync::atomic::Ordering::Relaxed);
-    let transport = if uri.path() != "/api/mcp/status" {
-        None
-    } else if let Some(mode) = sessions(&app).await.values().next().map(|entry| entry.2) {
-        Some(mode)
-    } else if app
-        .server
-        .as_ref()
-        .unwrap()
-        .streams
-        .lock()
-        .await
-        .values()
-        .any(|s| !s.is_closed())
-    {
-        Some("sse")
+    let http = if uri.path() == "/api/mcp/status" {
+        http_status(&app, false).await
     } else {
-        None
+        Value::Null
     };
     let handle = move |db: &rusqlite::Connection| -> Result<Response> {
         let path = uri.path();
@@ -277,7 +265,7 @@ async fn read(
                     && if selected == "stdio" {
                         stdio::online(&heartbeat)
                     } else {
-                        transport == Some(selected)
+                        http["transport"] == selected
                     };
                 let mut activity = mcp_stats(db)?;
                 activity["totalCalls24h"] = activity
@@ -294,7 +282,7 @@ async fn read(
                 .unwrap_or_default();
                 activity["lastCallAt"] = last["createdAt"].clone();
                 activity["lastCallTool"] = last["toolName"].clone();
-                json!({"status":if online{"online"}else{"offline"},"online":online,"enabled":enabled,"transport":selected,"heartbeatPath":stdio::path(&data),"heartbeat":heartbeat,"activity":activity,"httpTransport":{"online":transport.is_some(),"transport":transport}})
+                json!({"status":if online{"online"}else{"offline"},"online":online,"enabled":enabled,"transport":selected,"heartbeatPath":stdio::path(&data),"heartbeat":heartbeat,"activity":activity,"httpTransport":http})
             }
             "/api/mcp/tools" => mcp::dashboard(),
             "/api/mcp/audit" => {
@@ -378,28 +366,113 @@ pub(crate) fn rpc_error(id: &Value, code: i32, message: &str) -> Response {
 pub(crate) fn rpc(id: &Value, result: Value) -> Response {
     Json(json!({"jsonrpc":"2.0","id":id,"result":result})).into_response()
 }
-type SessionMap = BTreeMap<
-    Uuid,
-    (
-        std::time::Instant,
-        tokio::sync::watch::Sender<()>,
-        &'static str,
-    ),
->;
+pub struct Session {
+    started: i64,
+    last: std::time::Instant,
+    closed: tokio::sync::watch::Sender<()>,
+    mode: &'static str,
+}
+type SessionMap = BTreeMap<Uuid, Session>;
+pub struct SseClient {
+    started: i64,
+    tx: tokio::sync::mpsc::Sender<String>,
+}
+
+// Always acquire these locks in the same order. Dropping the senders
+// terminates open response streams without interrupting the gateway.
+async fn http_status(app: &App, restart: bool) -> Value {
+    let mut sessions = sessions(app).await;
+    let mut streams = app.server.as_ref().unwrap().streams.lock().await;
+    if restart {
+        sessions.clear();
+        streams.clear();
+    } else {
+        streams.retain(|_, c| !c.tx.is_closed());
+    }
+    let now = chrono::Utc::now().timestamp_millis();
+    let times = sessions
+        .values()
+        .filter(|s| s.mode == "streamable-http")
+        .map(|s| s.started);
+    let oldest = times.clone().min();
+    let newest = times.clone().max();
+    let count = times.count();
+    let sse = streams
+        .values()
+        .map(|s| s.started)
+        .chain(
+            sessions
+                .values()
+                .filter(|s| s.mode == "sse")
+                .map(|s| s.started),
+        )
+        .min();
+    let start = oldest.or(sse);
+    let transport = if oldest.is_some() {
+        Some("streamable-http")
+    } else {
+        sse.map(|_| "sse")
+    };
+    json!({"online":start.is_some(),"transport":transport,"startedAt":start,
+        "uptime":start.map(|t|format!("{}s",(now-t).max(0)/1000)),
+        "sessionCount":count,"oldestSessionAt":oldest,"newestSessionAt":newest})
+}
+
+async fn restart_mcp(State(app): State<App>) -> Response {
+    let snapshot = match app.current().await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    if snapshot.settings.get("mcpEnabled") != Some(&Value::Bool(true)) {
+        return (
+            StatusCode::CONFLICT,
+            Json(json!({"error":"MCP is disabled; enable it first (`omniroute mcp enable`)."})),
+        )
+            .into_response();
+    }
+    let mode = snapshot
+        .settings
+        .get("mcpTransport")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("stdio");
+    if mode == "stdio" {
+        let message = concat!(
+            "MCP restart is not supported for the stdio transport — stdio clients spawn their ",
+            "own subprocess with no in-process handle to restart. Switch to sse/streamable-http ",
+            "(`omniroute mcp enable --transport sse`) or restart the client instead."
+        );
+        return (StatusCode::NOT_IMPLEMENTED, Json(json!({"error":message}))).into_response();
+    }
+    let status = http_status(&app, true).await;
+    Json(json!({"status":"restarted","enabled":true,"transport":mode,"httpTransport":status}))
+        .into_response()
+}
 pub type Sessions = Mutex<SessionMap>;
 fn session_id(h: &axum::http::HeaderMap) -> Option<Uuid> {
     h.get("mcp-session-id")?.to_str().ok()?.parse().ok()
 }
 async fn sessions(app: &App) -> tokio::sync::MutexGuard<'_, SessionMap> {
     let mut map = app.server.as_ref().unwrap().sessions.lock().await;
-    map.retain(|_, (last, _, _)| last.elapsed() < Duration::from_secs(900));
+    map.retain(|_, entry| entry.last.elapsed() < Duration::from_secs(900));
     map
 }
 async fn mcp(
     State(app): State<App>,
+    caller: Option<axum::Extension<mcp::Caller>>,
     headers: axum::http::HeaderMap,
     Json(request): Json<Value>,
 ) -> Response {
+    if let Some(axum::Extension(caller)) = caller {
+        let snapshot = match transport(&app, "streamable-http").await {
+            Ok(s) => s,
+            Err(r) => return r,
+        };
+        if request["jsonrpc"] != "2.0" {
+            return rpc_error(&request["id"], -32600, "Invalid JSON-RPC version");
+        }
+        return execute_scoped(app, request, snapshot, Some(&caller)).await;
+    }
     rpc_session(app, headers, request, "streamable-http").await
 }
 async fn rpc_session(
@@ -420,10 +493,10 @@ async fn rpc_session(
             return bad("Invalid MCP session");
         };
         let mut map = sessions(&app).await;
-        let Some((last, _, _)) = map.get_mut(&id).filter(|x| x.2 == mode) else {
+        let Some(entry) = map.get_mut(&id).filter(|x| x.mode == mode) else {
             return admin::missing();
         };
-        *last = std::time::Instant::now();
+        entry.last = std::time::Instant::now();
     }
     let mut response = dispatch(app.clone(), request, snapshot).await;
     if response.status() == StatusCode::OK
@@ -446,18 +519,19 @@ async fn rpc_session(
     }
     if init && response.status() == StatusCode::OK {
         let mut map = sessions(&app).await;
-        map.retain(|_, entry| entry.2 == mode);
+        map.retain(|_, entry| entry.mode == mode);
         if map.len() >= 128 {
             return error(StatusCode::TOO_MANY_REQUESTS, "Too many MCP sessions");
         }
         let id = Uuid::new_v4();
         map.insert(
             id,
-            (
-                std::time::Instant::now(),
-                tokio::sync::watch::channel(()).0,
+            Session {
+                started: chrono::Utc::now().timestamp_millis(),
+                last: std::time::Instant::now(),
+                closed: tokio::sync::watch::channel(()).0,
                 mode,
-            ),
+            },
         );
         response
             .headers_mut()
@@ -478,7 +552,7 @@ async fn session(
     };
     if method == Method::DELETE {
         let mut map = sessions(&app).await;
-        return if map.get(&id).is_some_and(|x| x.2 == "streamable-http") {
+        return if map.get(&id).is_some_and(|x| x.mode == "streamable-http") {
             map.remove(&id);
             (StatusCode::OK, [("mcp-session-id", id.to_string())]).into_response()
         } else {
@@ -497,14 +571,14 @@ async fn session_stream(app: &App, headers: &axum::http::HeaderMap, mode: &str) 
     };
     let mut closed = {
         let mut map = sessions(app).await;
-        let Some((last, tx, _)) = map.get_mut(&id).filter(|x| x.2 == mode) else {
+        let Some(entry) = map.get_mut(&id).filter(|x| x.mode == mode) else {
             return admin::missing();
         };
-        if tx.receiver_count() > 0 {
+        if entry.closed.receiver_count() > 0 {
             return error(StatusCode::CONFLICT, "Stream already open");
         }
-        *last = std::time::Instant::now();
-        tx.subscribe()
+        entry.last = std::time::Instant::now();
+        entry.closed.subscribe()
     };
     let mut stop = app.server.as_ref().unwrap().shutdown.subscribe();
     let events = async_stream::stream! {
@@ -520,9 +594,14 @@ async fn dispatch(app: App, request: Value, snapshot: Arc<Snapshot>) -> Response
     if request["jsonrpc"] != "2.0" {
         return rpc_error(id, -32600, "Invalid JSON-RPC version");
     }
-    execute(app, request, snapshot).await
+    execute_scoped(app, request, snapshot, None).await
 }
-pub(super) async fn execute(app: App, request: Value, snapshot: Arc<Snapshot>) -> Response {
+pub(super) async fn execute_scoped(
+    app: App,
+    request: Value,
+    snapshot: Arc<Snapshot>,
+    caller: Option<&mcp::Caller>,
+) -> Response {
     let id = &request["id"];
     match request["method"].as_str() {
         Some("initialize") => rpc(
@@ -531,8 +610,8 @@ pub(super) async fn execute(app: App, request: Value, snapshot: Arc<Snapshot>) -
         ),
         Some("notifications/initialized") => StatusCode::ACCEPTED.into_response(),
         Some("ping") => rpc(id, json!({})),
-        Some("tools/list") => rpc(id, json!({"tools":mcp::tools()})),
-        Some("tools/call") => mcp::call(app, snapshot, id, &request["params"]).await,
+        Some("tools/list") => rpc(id, json!({"tools":mcp::scoped_tools(caller)})),
+        Some("tools/call") => mcp::call(app, snapshot, id, &request["params"], caller).await,
         _ => rpc_error(id, -32601, "Method not found"),
     }
 }
@@ -605,7 +684,7 @@ async fn a2a(
     }
 }
 
-pub type Streams = Mutex<BTreeMap<Uuid, tokio::sync::mpsc::Sender<String>>>;
+pub type Streams = Mutex<BTreeMap<Uuid, SseClient>>;
 async fn open_stream(State(app): State<App>, headers: axum::http::HeaderMap) -> Response {
     use axum::response::{
         Sse,
@@ -621,11 +700,17 @@ async fn open_stream(State(app): State<App>, headers: axum::http::HeaderMap) -> 
     let (send, mut receive) = tokio::sync::mpsc::channel::<String>(16);
     {
         let mut clients = app.server.as_ref().unwrap().streams.lock().await;
-        clients.retain(|_, c| !c.is_closed());
+        clients.retain(|_, c| !c.tx.is_closed());
         if clients.len() >= 64 {
             return error(StatusCode::TOO_MANY_REQUESTS, "Too many MCP streams");
         }
-        clients.insert(id, send);
+        clients.insert(
+            id,
+            SseClient {
+                started: chrono::Utc::now().timestamp_millis(),
+                tx: send,
+            },
+        );
     }
     let mut stop = app.server.as_ref().unwrap().shutdown.subscribe();
     let events = async_stream::stream! {
@@ -668,7 +753,7 @@ async fn send_stream(
         .lock()
         .await
         .get(&id)
-        .cloned();
+        .map(|c| c.tx.clone());
     let Some(sender) = sender.filter(|s| !s.is_closed()) else {
         return admin::missing();
     };

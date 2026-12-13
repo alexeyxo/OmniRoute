@@ -1,78 +1,7 @@
-// Management retrieval has no principal parameter. Only the anonymous CCR
-// namespace belongs here, even if a caller supplies a principal in the body.
 use super::*;
 use fancy_regex::{Expr, RegexBuilder};
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
-struct Block {
-    content: Arc<str>,
-    expires: i64,
-    accessed: Instant,
-}
-#[derive(Default)]
-pub(crate) struct Blocks(Mutex<HashMap<String, Block>>);
-const CACHE_BYTES: usize = 16 * 1024 * 1024;
-const MAX_ENTRIES: usize = 5000;
-impl Blocks {
-    fn read(&self, db: &Connection, hash: &str) -> Option<Arc<str>> {
-        let now = chrono::Utc::now().timestamp_millis();
-        {
-            let mut blocks = self.0.lock().ok()?;
-            if let Some(hit) = blocks.get_mut(hash) {
-                if hit.expires > now {
-                    hit.accessed = Instant::now();
-                    return Some(hit.content.clone());
-                }
-                blocks.remove(hash);
-            }
-        }
-        if std::env::var("COMPRESSION_CCR_DURABLE_STORE").as_deref() == Ok("false") {
-            return None;
-        }
-        let (content,expires):(String,i64)=db.query_row(
-            "SELECT content,expires_at FROM ccr_blocks WHERE principal_id='__anon__' AND hash=?1",
-            [hash],|row|Ok((row.get(0)?,row.get(1)?))
-        ).ok()?;
-        if expires <= now {
-            let _=db.execute("DELETE FROM ccr_blocks WHERE principal_id='__anon__' AND hash=?1 AND expires_at<=?2",params![hash,now]);
-            return None;
-        }
-        let _ = db.execute(
-            "UPDATE ccr_blocks SET last_accessed_at=?2 WHERE principal_id='__anon__' AND hash=?1",
-            params![hash, now],
-        );
-        let content: Arc<str> = content.into();
-        if content.len() <= CACHE_BYTES
-            && let Ok(mut blocks) = self.0.lock()
-        {
-            blocks.retain(|_, v| v.expires > now);
-            let mut bytes = blocks.values().map(|v| v.content.len()).sum::<usize>();
-            while (blocks.len() >= MAX_ENTRIES || bytes + content.len() > CACHE_BYTES)
-                && let Some(key) = blocks
-                    .iter()
-                    .min_by_key(|(_, b)| b.accessed)
-                    .map(|(k, _)| k.clone())
-            {
-                if let Some(prior) = blocks.remove(&key) {
-                    bytes -= prior.content.len();
-                }
-            }
-            blocks.insert(
-                hash.to_owned(),
-                Block {
-                    content: content.clone(),
-                    expires,
-                    accessed: Instant::now(),
-                },
-            );
-        }
-        Some(content)
-    }
-}
 type Output = std::result::Result<String, &'static str>;
 const UNSAFE: &str = "pattern rejected: potentially catastrophic backtracking";
 const TIMEOUT: &str = "grep exceeded its 1000 ms time budget; use a narrower pattern";
@@ -153,7 +82,7 @@ fn grep(content: &str, body: &Value) -> Output {
     }
     Ok(matches.join("\n"))
 }
-fn query(content: &str, body: &Value) -> Output {
+pub(super) fn query(content: &str, body: &Value) -> Output {
     let mode = body["mode"].as_str().unwrap_or("full");
     if mode == "full" {
         return Ok(content.into());
@@ -207,7 +136,11 @@ pub(super) async fn post(State(app): State<App>, bytes: Bytes) -> Response {
     }
     let hash = body["hash"].as_str().unwrap_or_default().to_owned();
     let blocks = server.ccr.clone();
-    let Ok(Some(block)) = app.store.run(move |db| Ok(blocks.read(db, &hash))).await else {
+    let Ok(Some(block)) = app
+        .store
+        .run(move |db| Ok(blocks.management(db, &hash)))
+        .await
+    else {
         return Json(json!({"found":false})).into_response();
     };
     match tokio::task::spawn_blocking(move || query(&block, &body)).await {

@@ -304,6 +304,7 @@ export function applyCompression(
     compressionStage?: CompressionStage;
     config?: CompressionConfig;
     principalId?: string;
+    noLog?: boolean;
     /** Structural-renderer decision, resolved once at the entry point (see engines/rtk/structuralFlag.ts). */
     rtkStructuralRenderersEnabled?: boolean;
     /**
@@ -343,6 +344,7 @@ function runCompression(
     compressionStage?: CompressionStage;
     config?: CompressionConfig;
     principalId?: string;
+    noLog?: boolean;
     /** Structural-renderer decision, resolved once at the entry point (see engines/rtk/structuralFlag.ts). */
     rtkStructuralRenderersEnabled?: boolean;
     bailout?: BailoutConfig;
@@ -541,6 +543,7 @@ export async function applyCompressionAsync(
     compressionStage?: CompressionStage;
     config?: CompressionConfig;
     principalId?: string;
+    noLog?: boolean;
     /** Structural-renderer decision, resolved once at the entry point (see engines/rtk/structuralFlag.ts). */
     rtkStructuralRenderersEnabled?: boolean;
     onEngineStep?: (step: StackedCompressionStep) => void;
@@ -576,6 +579,7 @@ async function runCompressionAsync(
     compressionStage?: CompressionStage;
     config?: CompressionConfig;
     principalId?: string;
+    noLog?: boolean;
     /** Structural-renderer decision, resolved once at the entry point (see engines/rtk/structuralFlag.ts). */
     rtkStructuralRenderersEnabled?: boolean;
     onEngineStep?: (step: StackedCompressionStep) => void;
@@ -697,6 +701,7 @@ async function applyUltraAsync(
     supportsVision?: boolean | null;
     config?: CompressionConfig;
     principalId?: string;
+    noLog?: boolean;
     onEngineStep?: (step: StackedCompressionStep) => void;
   }
 ): Promise<CompressionResult> {
@@ -827,6 +832,7 @@ interface StackOptions {
   riskGate?: RiskGateConfig;
   /** Authenticated principal id — threaded through to CCR engine for store scoping. */
   principalId?: string;
+  noLog?: boolean;
   /** Structural-renderer decision, resolved once at the entry point (see engines/rtk/structuralFlag.ts). */
   rtkStructuralRenderersEnabled?: boolean;
   /** F3.3: called once per engine as it completes (live per-engine streaming). */

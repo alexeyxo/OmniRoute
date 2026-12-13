@@ -225,7 +225,6 @@ function warnDurableError(operation: string, error: unknown): void {
  */
 const MAX_PENDING_DURABLE_WRITES = 1_000;
 let pendingDurableWrites = 0;
-let droppedDurableWrites = 0;
 
 function deferDurable(operation: string, work: () => void, droppable = false): void {
   // Backpressure. A burst faster than SQLite drains would otherwise queue without bound
@@ -233,7 +232,6 @@ function deferDurable(operation: string, work: () => void, droppable = false): v
   // block is still in the map, and the client re-stores it under the same hash on its
   // next request. Deletes are never dropped, or a deleted block would come back.
   if (droppable && pendingDurableWrites >= MAX_PENDING_DURABLE_WRITES) {
-    droppedDurableWrites++;
     return;
   }
   pendingDurableWrites++;
@@ -254,9 +252,31 @@ function persistEntry(entry: CcrEntry): void {
   deferDurable("persist", () => persistCcrBlock(snapshot), true);
 }
 
+// Never reload a row between an explicit removal and the queued SQLite delete.
+const pendingDeletes = new Map<string, symbol>();
 function forgetEntry(hash: string, principalId: string): void {
   if (!durableTierEnabled()) return;
-  deferDurable("delete", () => deleteCcrBlockRow(principalId, hash));
+  const key = buildStoreKey(hash, principalId);
+  const token = Symbol();
+  pendingDeletes.set(key, token);
+  deferDurable("delete", () => {
+    try {
+      deleteCcrBlockRow(principalId, hash);
+    } finally {
+      if (pendingDeletes.get(key) === token) pendingDeletes.delete(key);
+    }
+  });
+}
+
+// A cold delete must check existence without admitting or touching the row.
+function loadDurableEntry(hash: string, principalId: string, now: number) {
+  if (!durableTierEnabled() || pendingDeletes.has(buildStoreKey(hash, principalId))) return null;
+  try {
+    return loadCcrBlock(principalId, hash, now);
+  } catch (error) {
+    warnDurableError("load", error);
+    return null;
+  }
 }
 
 /**
@@ -265,14 +285,7 @@ function forgetEntry(hash: string, principalId: string): void {
  * is also what a missing database looks like.
  */
 function rehydrateEntry(hash: string, principalId: string, now: number): CcrEntry | null {
-  if (!durableTierEnabled()) return null;
-  let row: ReturnType<typeof loadCcrBlock>;
-  try {
-    row = loadCcrBlock(principalId, hash, now);
-  } catch (error) {
-    warnDurableError("load", error);
-    return null;
-  }
+  const row = loadDurableEntry(hash, principalId, now);
   if (!row) return null;
 
   const entry: CcrEntry = {
@@ -475,6 +488,7 @@ export function tryStoreBlock(
     existing.expiresAt = now + normalizeTtlSeconds(options.ttlSeconds) * 1000;
     ccrStore.delete(key);
     ccrStore.set(key, existing);
+    persistEntry(existing);
     return { stored: true, hash, metadata: publicMetadata(existing) };
   }
 
@@ -614,7 +628,8 @@ export function inspectCcrBlock(
   principalId?: string,
   now = Date.now()
 ): CcrEntryMetadata | null {
-  const entry = getActiveEntry(buildStoreKey(hash, principalId), now);
+  const entry = getActiveEntry(buildStoreKey(hash, principalId), now)
+    ?? rehydrateEntry(hash, principalId ?? ANON, now);
   return entry ? publicMetadata(entry) : null;
 }
 
@@ -640,12 +655,14 @@ export function listCcrBlocks(
   };
 }
 
-export function deleteCcrBlock(hash: string, principalId?: string, _now = Date.now()): boolean {
+export function deleteCcrBlock(hash: string, principalId?: string, now = Date.now()): boolean {
   const removedFromCache = removeEntry(buildStoreKey(hash, principalId));
   // An explicit delete must reach the durable tier too, otherwise the next retrieve
   // rehydrates the block the caller just deleted.
-  forgetEntry(hash, principalId ?? ANON);
-  return removedFromCache;
+  const owner = principalId ?? ANON;
+  const existed = removedFromCache || Boolean(loadDurableEntry(hash, owner, now));
+  forgetEntry(hash, owner);
+  return existed;
 }
 
 export function getCcrStoreStats(principalId?: string, now = Date.now()): CcrStoreStats {
@@ -743,7 +760,10 @@ const MARKER_PREAMBLE_CHARS = 200;
  * original content followed by the retrieve marker, never the marker alone.
  */
 function buildCcrReplacementText(text: string, marker: string): string {
-  const preamble = text.slice(0, MARKER_PREAMBLE_CHARS).trimEnd();
+  // Keep the preview valid Unicode when its boundary bisects a surrogate pair.
+  const preview = text.slice(0, MARKER_PREAMBLE_CHARS);
+  const last = preview.charCodeAt(preview.length - 1);
+  const preamble = (last >= 0xd800 && last <= 0xdbff ? preview.slice(0, -1) : preview).trimEnd();
   return `${preamble}… ${marker}`;
 }
 
@@ -935,7 +955,7 @@ export const ccrEngine: CompressionEngine = {
   apply(body: Record<string, unknown>, options?: CompressionEngineApplyOptions): CompressionResult {
     const stepConfig = options?.stepConfig ?? {};
 
-    if (stepConfig["enabled"] === false) {
+    if (options?.noLog || stepConfig["enabled"] === false) {
       return { body, compressed: false, stats: null };
     }
 

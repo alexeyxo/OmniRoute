@@ -180,6 +180,10 @@ fn excluded(config: &Value, provider: &str, model: &str) -> bool {
                 .is_ok_and(|re| re.is_match(&model) || re.is_match(&full))
     })
 }
+enum Step {
+    Rtk(Value),
+    Ccr(Value),
+}
 fn selected(
     db: &Connection,
     settings: &Value,
@@ -187,58 +191,80 @@ fn selected(
     provider: &str,
     model: &str,
     estimate: usize,
-) -> Result<Option<Value>> {
+) -> Result<Vec<Step>> {
     if settings["enabled"] != true || excluded(settings, provider, model) {
-        return Ok(None);
+        return Ok(vec![]);
     }
-    let enabled = settings["engines"]["rtk"]["enabled"] == true;
-    let mut cfg = settings["rtkConfig"].clone();
-    if let Some(engine) = header.strip_prefix("engine:") {
-        return Ok((engine.trim() == "rtk" && enabled).then_some(cfg));
-    }
-    let active = if header == "allow-lossy" {
-        string(&settings["activeComboId"])
-    } else {
-        header
-    };
-    let profile = if active.is_empty() {
-        None
-    } else {
-        combos(db, None)?.into_iter().find(|c| {
-            string(&c["id"]).eq_ignore_ascii_case(active)
-                || string(&c["name"]).eq_ignore_ascii_case(active)
-        })
-    };
-    let threshold = settings["autoTriggerTokens"].as_u64().unwrap_or_default() as usize;
-    let steps = if let Some(ref profile) = profile {
-        &profile["pipeline"]
-    } else if header != "allow-lossy" {
-        return Ok(None);
-    } else if threshold > 0 && estimate >= threshold {
-        if settings["autoTriggerMode"] != "stacked" {
-            return Ok((settings["autoTriggerMode"] == "rtk").then_some(cfg));
+    let enabled = |id: &str| settings["engines"][id]["enabled"] == true;
+    let explicit = |id: &str| json!({"engine":id,"intensity":settings["engines"][id]["level"]});
+    let steps = if let Some(id) = header.strip_prefix("engine:") {
+        let id = id.trim();
+        if !enabled(id) {
+            return Ok(vec![]);
         }
-        &settings["stackedPipeline"]
-    } else if settings["enginesExplicit"] == true {
-        return Ok(enabled.then_some(cfg));
-    } else if settings["defaultMode"] == "stacked" {
-        &settings["stackedPipeline"]
+        vec![json!({"engine":id})]
     } else {
-        return Ok((settings["defaultMode"] == "rtk").then_some(cfg));
+        let active = if header == "allow-lossy" {
+            string(&settings["activeComboId"])
+        } else {
+            header
+        };
+        let profile = if active.is_empty() {
+            None
+        } else {
+            combos(db, None)?.into_iter().find(|c| {
+                string(&c["id"]).eq_ignore_ascii_case(active)
+                    || string(&c["name"]).eq_ignore_ascii_case(active)
+            })
+        };
+        let threshold = settings["autoTriggerTokens"].as_u64().unwrap_or_default() as usize;
+        if let Some(profile) = profile {
+            entries(&profile["pipeline"]).to_vec()
+        } else if header != "allow-lossy" {
+            return Ok(vec![]);
+        } else if threshold > 0 && estimate >= threshold {
+            if settings["autoTriggerMode"] == "stacked" {
+                entries(&settings["stackedPipeline"]).to_vec()
+            } else {
+                vec![json!({"engine":settings["autoTriggerMode"]})]
+            }
+        } else if settings["enginesExplicit"] == true {
+            // Stack priorities in engineCatalog.ts are 4 (CCR) and 10 (RTK).
+            ["ccr", "rtk"]
+                .into_iter()
+                .filter(|id| enabled(id))
+                .map(explicit)
+                .collect()
+        } else if settings["defaultMode"] == "stacked" {
+            entries(&settings["stackedPipeline"]).to_vec()
+        } else {
+            vec![json!({"engine":settings["defaultMode"]})]
+        }
     };
-    let Some(step) = entries(steps).iter().find(|s| s["engine"] == "rtk") else {
-        return Ok(None);
-    };
-    if step["config"]["enabled"] == false {
-        return Ok(None);
+    let mut result = vec![];
+    for step in steps {
+        if step["config"]["enabled"] == false {
+            continue;
+        }
+        let id = string(&step["engine"]);
+        let mut cfg = match id {
+            "ccr" => settings["ccr"].clone(),
+            "rtk" => settings["rtkConfig"].clone(),
+            _ => continue,
+        };
+        if step["config"].is_object() {
+            merge(&mut cfg, &step["config"])
+        }
+        if id == "ccr" {
+            result.push(Step::Ccr(cfg));
+        } else {
+            if let Some(level) = step["intensity"].as_str() {
+                cfg["intensity"] = json!(level)
+            }
+            result.push(Step::Rtk(normalize(&cfg)));
+        }
     }
-    if step["config"].is_object() {
-        merge(&mut cfg, &step["config"])
-    }
-    if let Some(level) = step["intensity"].as_str() {
-        cfg["intensity"] = json!(level)
-    }
-    Ok(Some(normalize(&cfg)))
+    Ok(result)
 }
 
 // Lossy engines are opt-in per request. Do no database or filesystem work
@@ -256,7 +282,7 @@ pub(crate) async fn apply(
         return body;
     };
     if matches!(header, "" | "off" | "default" | "safe")
-        || (!body["messages"].is_array() && !body["input"].is_array())
+        || (!body["messages"].is_array() && !body["input"].is_array() && !body["input"].is_string())
     {
         return body;
     }
@@ -268,38 +294,64 @@ pub(crate) async fn apply(
         .encode_utf16()
         .count()
         .div_ceil(4);
-    let Ok(Some((mut cfg, flag, settings))) = app
+    let Ok((steps, flag, settings)) = app
         .store
         .run(move |db| {
             let settings = read_config(db, "defaults")?;
-            let Some(cfg) = selected(db, &settings, &header, &provider, &model, estimate)? else {
-                return Ok(None);
-            };
-            let flag = structural::may_run(&cfg)
+            let steps = selected(db, &settings, &header, &provider, &model, estimate)?;
+            let flag = steps
+                .iter()
+                .any(|step| matches!(step,Step::Rtk(cfg) if structural::may_run(cfg)))
                 && crate::flags::disabled_by_default(db, structural::FLAG)?;
-            Ok(Some((cfg, flag, settings)))
+            Ok((steps, flag, settings))
         })
         .await
     else {
         return body;
     };
-    if no_log {
-        cfg["rawOutputRetention"] = json!("never")
-    }
-    let data = server.data.clone();
+    let has_ccr = steps.iter().any(|step| matches!(step, Step::Ccr(_)));
     let memo = principal
-        .filter(|id| settings["memoizeCompressionResults"] == true && !id.is_empty() && !no_log)
+        .filter(|id| {
+            !has_ccr
+                && steps.len() == 1
+                && settings["memoizeCompressionResults"] == true
+                && !id.is_empty()
+                && !no_log
+        })
         .map(|id| (server.compression_memo.clone(), id.to_owned()));
-    let mut modified = body.clone();
-    tokio::task::spawn_blocking(move || {
-        let apply = |body: &mut Value| rewrite(&Engine::new(&data, &cfg, flag), body);
-        if let Some((memo, principal)) = memo {
-            memo.run(&principal, (&settings, &cfg), flag, &mut modified, apply);
-        } else {
-            apply(&mut modified);
+    let mut body = body;
+    for step in steps {
+        match step {
+            Step::Ccr(cfg) => {
+                if !no_log {
+                    ccr::apply(app, &mut body, &cfg, principal.unwrap_or(ccr::ANON)).await;
+                }
+            }
+            Step::Rtk(mut cfg) => {
+                if no_log {
+                    cfg["rawOutputRetention"] = json!("never")
+                }
+                let data = server.data.clone();
+                let mut modified = body.clone();
+                let memo = memo
+                    .clone()
+                    .map(|(store, id)| (store, id, settings.clone()));
+                body = tokio::task::spawn_blocking(move || {
+                    let apply = |body: &mut Value| rewrite(&Engine::new(&data, &cfg, flag), body);
+                    if let Some((memo, principal, settings)) = memo {
+                        memo.run(&principal, (&settings, &cfg), flag, &mut modified, apply);
+                    } else {
+                        apply(&mut modified)
+                    }
+                    modified
+                })
+                .await
+                .unwrap_or(body);
+            }
         }
-        modified
-    })
-    .await
-    .unwrap_or(body)
+    }
+    if has_ccr && !no_log {
+        ccr::annotate(&mut body);
+    }
+    body
 }

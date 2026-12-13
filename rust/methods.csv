@@ -224,7 +224,7 @@ route,original,registered,missing,excluded
 /api/logs/export,GET,GET,,
 /api/mcp/audit,GET,GET,,
 /api/mcp/audit/stats,GET,GET,,
-/api/mcp/restart,POST,,POST,
+/api/mcp/restart,POST,POST,,
 /api/mcp/sse,GET POST,GET POST,,
 /api/mcp/status,GET,GET,,
 /api/mcp/stream,DELETE GET POST,DELETE GET POST,,

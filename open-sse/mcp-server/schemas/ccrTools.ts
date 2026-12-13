@@ -58,7 +58,7 @@ export const ccrStoreOutput = z.union([
 export const ccrStoreTool: McpToolDefinition<typeof ccrStoreInput, typeof ccrStoreOutput> = {
   name: "omniroute_ccr_store",
   description:
-    "Store verbatim content in the caller-isolated in-memory CCR store and return a ccr:// reference plus the compatible CCR marker. Entries expire automatically and are not persisted across restarts.",
+    "Store verbatim content in the caller-isolated in-memory CCR store and return a ccr:// reference plus the compatible CCR marker. Entries expire automatically. Blocks up to 512 KiB can survive restarts when durable storage is enabled.",
   inputSchema: ccrStoreInput,
   outputSchema: ccrStoreOutput,
   scopes: ["write:compression"],

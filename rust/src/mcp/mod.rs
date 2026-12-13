@@ -33,9 +33,9 @@ pub fn scopes() -> Vec<String> {
         .collect()
 }
 pub fn privileged() -> bool {
-    scopes()
-        .iter()
-        .any(|s| !s.starts_with("read:") || s == "read:memory")
+    scopes().iter().any(|s| {
+        !s.starts_with("read:") || matches!(s.as_str(), "read:memory" | "read:compression")
+    })
 }
 fn allowed(t: &Value, permissions: &[String]) -> bool {
     t["scopes"].as_array().unwrap().iter().all(|scope| {
@@ -56,15 +56,50 @@ pub fn dashboard() -> Value {
         .collect::<Vec<_>>();
     json!({"total":list.len(),"mappedTotal":list.len(),"tools":list})
 }
+#[derive(Clone)]
+pub(crate) struct Caller {
+    pub owner: String,
+    pub scopes: Vec<String>,
+}
+impl Caller {
+    pub fn compression(owner: String, scopes: &Value) -> Self {
+        let scopes = scopes
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter(|s| matches!(*s, "read:compression" | "write:compression"))
+            .map(str::to_owned)
+            .collect();
+        Self { owner, scopes }
+    }
+    pub fn master() -> Self {
+        Self::compression(
+            "env-key".into(),
+            &json!(["read:compression", "write:compression"]),
+        )
+    }
+}
+fn permitted(t: &Value, caller: Option<&Caller>) -> bool {
+    caller.is_none_or(|c| {
+        t["name"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("omniroute_ccr_"))
+            && allowed(t, &c.scopes)
+    })
+}
 pub fn tools() -> Vec<Value> {
+    scoped_tools(None)
+}
+pub(crate) fn scoped_tools(caller: Option<&Caller>) -> Vec<Value> {
     let permissions = scopes();
     definitions()
         .iter()
-        .filter(|t| allowed(t, &permissions))
+        .filter(|t| allowed(t, &permissions) && permitted(t, caller))
         .cloned()
         .collect()
 }
-fn valid(v: &Value, s: &Value) -> bool {
+fn valid(v: &Value, s: &Value, limit: u64) -> bool {
     if s["enum"].as_array().is_some_and(|items| !items.contains(v)) {
         return false;
     }
@@ -78,18 +113,18 @@ fn valid(v: &Value, s: &Value) -> bool {
                     .all(|k| obj.contains_key(k.as_str().unwrap()))
                     && obj
                         .iter()
-                        .all(|(k, v)| fields.get(k).is_some_and(|f| valid(v, f)))
+                        .all(|(k, v)| fields.get(k).is_some_and(|f| valid(v, f, limit)))
             } else {
                 true
             }
         }),
         Some("array") => v
             .as_array()
-            .is_some_and(|a| a.len() <= 4096 && a.iter().all(|v| valid(v, &s["items"]))),
+            .is_some_and(|a| a.len() <= 4096 && a.iter().all(|v| valid(v, &s["items"], limit))),
         Some("string") => v.as_str().is_some_and(|text| {
             let len = text.encode_utf16().count() as u64;
             len >= s["minLength"].as_u64().unwrap_or(0)
-                && len <= s["maxLength"].as_u64().unwrap_or(1_048_576)
+                && len <= s["maxLength"].as_u64().unwrap_or(limit)
         }),
         Some("boolean") => v.is_boolean(),
         Some(kind @ ("integer" | "number")) => v.as_f64().is_some_and(|n| {
@@ -101,18 +136,54 @@ fn valid(v: &Value, s: &Value) -> bool {
         _ => false,
     }
 }
-pub async fn call(app: App, snapshot: Arc<Snapshot>, id: &Value, params: &Value) -> Response {
+fn ccr_args(args: &mut Value) -> bool {
+    if args["hash"]
+        .as_str()
+        .is_some_and(|s| s.len() != 24 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
+        || args["content"]
+            .as_str()
+            .is_some_and(|s| s.len() > 2 * 1024 * 1024)
+    {
+        return false;
+    }
+    if let Some(text) = args["contentType"].as_str() {
+        if text.trim().is_empty() {
+            return false;
+        }
+        args["contentType"] = text.trim().into();
+    }
+    true
+}
+pub async fn call(
+    app: App,
+    snapshot: Arc<Snapshot>,
+    id: &Value,
+    params: &Value,
+    caller: Option<&Caller>,
+) -> Response {
     let name = params["name"].as_str().unwrap_or_default();
     let mut args = params.get("arguments").cloned().unwrap_or(json!({}));
     let start = std::time::Instant::now();
     let definition = definitions().iter().find(|t| t["name"] == name);
     let hash = hex::encode(Sha256::digest(args.to_string()));
+    let mut error_code: Option<&str> = None;
     let (response, success) = match definition {
         None => (rpc_error(id, -32602, "Unknown tool"), false),
-        Some(t) if !allowed(t, &scopes()) => {
+        Some(t) if !allowed(t, &scopes()) || !permitted(t, caller) => {
             (rpc_error(id, -32003, "Missing required MCP scope"), false)
         }
-        Some(t) if !valid(&args, &t["inputSchema"]) => {
+        Some(t)
+            if (name.starts_with("omniroute_ccr_") && !ccr_args(&mut args))
+                || !valid(
+                    &args,
+                    &t["inputSchema"],
+                    if name == "omniroute_ccr_store" {
+                        2_097_152
+                    } else {
+                        1_048_576
+                    },
+                ) =>
+        {
             (rpc_error(id, -32602, "Invalid tool arguments"), false)
         }
         Some(t) => {
@@ -124,8 +195,25 @@ pub async fn call(app: App, snapshot: Arc<Snapshot>, id: &Value, params: &Value)
                 }
             }
             let short = name.trim_start_matches("omniroute_");
-            let result = run::invoke(&app, snapshot, short, args).await;
+            let result = if short.starts_with("ccr_") {
+                let owner = caller.map_or(compression::ccr::ANON, |c| c.owner.as_str());
+                compression::ccr::invoke(&app, owner, short, args).await
+            } else {
+                run::invoke(&app, snapshot, short, args).await
+            };
             let ok = result.is_ok();
+            let audit_ok = result.as_ref().is_ok_and(|v| match short {
+                "ccr_inspect" => v["found"] == true,
+                "ccr_retrieve" if v.get("error").is_some() => {
+                    error_code = Some(if v["found"] == false {
+                        "NOT_FOUND"
+                    } else {
+                        "INVALID_QUERY"
+                    });
+                    false
+                }
+                _ => true,
+            });
             let text = match result {
                 Ok(v) => v.to_string(),
                 Err(e) => {
@@ -138,37 +226,44 @@ pub async fn call(app: App, snapshot: Arc<Snapshot>, id: &Value, params: &Value)
                     id,
                     json!({"content":[{"type":"text","text":text}],"isError":!ok}),
                 ),
-                ok,
+                audit_ok,
             )
         }
     };
     let tool = definition.map_or("unknown", |t| t["name"].as_str().unwrap());
     let elapsed = start.elapsed().as_millis() as u64;
+    let owner = caller.map(|c| c.owner.clone());
     if let Err(e)=app.store.run(move|db|{
-        db.execute("INSERT INTO mcp_tool_audit(tool_name,input_hash,duration_ms,success) VALUES(?,?,?,?)",params![tool,hash,elapsed,success])?;
+        db.execute(
+            "INSERT INTO mcp_tool_audit(tool_name,input_hash,duration_ms,success,api_key_id,error_code) VALUES(?,?,?,?,?,?)",
+            params![tool,hash,elapsed,success,owner,error_code],
+        )?;
         Ok(())
-    }).await{eprintln!("MCP audit failed: {e}");}
+    }).await {eprintln!("MCP audit failed: {e}");}
     response
 }
 #[test]
 fn catalog_and_validation() {
     let scopes = vec!["read:health".to_string()];
     let get = |n: &str| definitions().iter().find(|t| t["name"] == n).unwrap();
-    assert_eq!(dashboard()["total"], 21);
-    assert_eq!(definitions().len(), 28);
+    assert_eq!(dashboard()["total"], 27);
+    assert_eq!(definitions().len(), 34);
     assert!(!allowed(get("omniroute_cache_flush"), &scopes));
     assert!(!allowed(get("omniroute_simulate_route"), &scopes));
     let route = &get("omniroute_route_request")["inputSchema"];
     assert!(valid(
         &json!({"model":"test","messages":[{"role":"user","content":"text"}]}),
-        route
+        route,
+        1_048_576
     ));
     assert!(!valid(
         &json!({"model":"test","messages":[{"role":"user"}]}),
-        route
+        route,
+        1_048_576
     ));
     assert!(!valid(
         &json!({"model":"test","messages":[],"_meta":{"scopes":["*"]}}),
-        route
+        route,
+        1_048_576
     ));
 }

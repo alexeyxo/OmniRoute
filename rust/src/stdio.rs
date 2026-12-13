@@ -103,7 +103,17 @@ async fn reply(app: &App, raw: &[u8]) -> Result<Option<Value>> {
     if v["method"] == "notifications/initialized" {
         return Ok(None);
     }
-    let response = agents::execute(app.clone(), v, snapshot).await;
+    // The local stdio process has no HTTP headers. Match chat's environment
+    // principal for CCR only, leaving discovery and other tools unchanged.
+    let caller = (v["method"] == "tools/call"
+        && v["params"]["name"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("omniroute_ccr_"))
+        && ["OMNIROUTE_API_KEY", "ROUTER_API_KEY"]
+            .iter()
+            .any(|key| std::env::var(key).is_ok_and(|v| !v.is_empty())))
+    .then(mcp::Caller::master);
+    let response = agents::execute_scoped(app.clone(), v, snapshot, caller.as_ref()).await;
     if !response.status().is_success() {
         return Ok(Some(fault(&id, -32603, "Internal error")));
     }
