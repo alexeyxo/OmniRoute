@@ -1,0 +1,105 @@
+use super::*;
+use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
+use std::fmt;
+
+fn schema() -> &'static Value {
+    &CATALOG["schemas"]["settings"]["properties"]["rtkConfig"]
+}
+
+// SQLite may contain older values outside today's write bounds. Accept the
+// known keys, clamp persisted numbers and discard non-string filter names.
+pub(super) fn normalize(stored: &Value) -> Value {
+    let mut out = CATALOG["defaults"]["rtkConfig"].clone();
+    for (key, rule) in schema()["properties"].as_object().unwrap() {
+        let Some(v) = stored.get(key) else { continue };
+        if let Some(n) = v.as_f64()
+            && rule["type"] == "integer"
+        {
+            let min = rule["minimum"].as_i64().unwrap();
+            let max = rule["maximum"].as_i64().unwrap();
+            out[key] = json!((n.floor() as i64).clamp(min, max));
+        } else if let Some(a) = v.as_array()
+            && rule["type"] == "array"
+        {
+            out[key] = json!(a.iter().filter_map(Value::as_str).collect::<Vec<_>>());
+        } else if let Ok(value) = validation::field(rule, Some(v)) {
+            out[key] = value;
+        }
+    }
+    out
+}
+
+// Zod lists unrecognized keys in wire order. serde_json::Value sorts them,
+// so revisit only an invalid object and skip its field values.
+struct ExtraKeys;
+impl<'de> Visitor<'de> for ExtraKeys {
+    type Value = Vec<String>;
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a JSON object")
+    }
+    fn visit_map<M: MapAccess<'de>>(
+        self,
+        mut map: M,
+    ) -> std::result::Result<Self::Value, M::Error> {
+        let mut keys = vec![];
+        let mut seen = HashSet::new();
+        while let Some((k, _)) = map.next_entry::<String, IgnoredAny>()? {
+            if schema()["properties"].get(&k).is_none() && seen.insert(k.clone()) {
+                keys.push(k)
+            }
+        }
+        Ok(keys)
+    }
+}
+pub(super) fn input(body: &[u8]) -> std::result::Result<Value, Response> {
+    let patch: Value = serde_json::from_slice(body)
+        .map_err(|_| fail(StatusCode::BAD_REQUEST, "Invalid JSON body"))?;
+    if let Err(message) = validation::field(schema(), Some(&patch)) {
+        return Err(validation::invalid(vec![
+            json!({"field":"","message":message}),
+        ]));
+    }
+    let mut issues = vec![];
+    let props = &schema()["properties"];
+    for key in CATALOG["rtkFields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+    {
+        let Some(v) = patch.get(key) else { continue };
+        let rule = &props[key];
+        if let Err(message) = validation::field(rule, Some(v)) {
+            issues.push(json!({"field":key,"message":message}));
+        } else if let Some(list) = v.as_array() {
+            for (i, item) in list.iter().enumerate() {
+                if let Err(message) = validation::field(&rule["items"], Some(item)) {
+                    issues.push(json!({"field":format!("{key}.{i}"),"message":message}));
+                }
+            }
+        }
+    }
+    if patch
+        .as_object()
+        .unwrap()
+        .keys()
+        .any(|k| props.get(k).is_none())
+    {
+        let keys = serde_json::Deserializer::from_slice(body)
+            .deserialize_map(ExtraKeys)
+            .map_err(|_| fail(StatusCode::BAD_REQUEST, "Invalid JSON body"))?;
+        let suffix = if keys.len() == 1 { "" } else { "s" };
+        let list = keys
+            .iter()
+            .map(|k| json!(k).to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        issues.push(
+            json!({"field":"","keys":keys,"message":format!("Unrecognized key{suffix}: {list}")}),
+        );
+    }
+    if !issues.is_empty() {
+        return Err(validation::invalid(issues));
+    }
+    Ok(json!({"rtkConfig":patch}))
+}

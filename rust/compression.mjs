@@ -65,6 +65,7 @@ try {
     defaults,
     seed,
     accessibility: await getMcpAccessibilityConfig(),
+    rtkFields: Object.keys(schemas.settings.properties.rtkConfig.properties),
     schemas,
     engines: { engines },
     rules: { rules: getCavemanRuleMetadata() },

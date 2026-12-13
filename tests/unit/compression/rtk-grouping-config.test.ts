@@ -37,6 +37,20 @@ describe("RTK grouping config persistence (R5)", () => {
     else process.env.DATA_DIR = ORIGINAL_DATA_DIR;
   });
 
+  it("keeps raw output limits across writes and clamps legacy values", async () => {
+    const limits = { rawOutputMaxFiles: 79, rawOutputMaxAgeDays: 13 };
+    await updateCompressionSettings({ rtkConfig: { ...DEFAULT_RTK_CONFIG, ...limits } });
+    core.resetDbInstance();
+    const { rtkConfig } = await getCompressionSettings();
+    assert.equal(rtkConfig.rawOutputMaxFiles, limits.rawOutputMaxFiles);
+    assert.equal(rtkConfig.rawOutputMaxAgeDays, limits.rawOutputMaxAgeDays);
+    const { rtkConfig: clamped } = await updateCompressionSettings({
+      rtkConfig: { ...DEFAULT_RTK_CONFIG, rawOutputMaxFiles: 0, rawOutputMaxAgeDays: 9999 },
+    });
+    assert.equal(clamped.rawOutputMaxFiles, 1);
+    assert.equal(clamped.rawOutputMaxAgeDays, 3650);
+  });
+
   it("accepts enableGrouping / groupingThreshold on the write schema", () => {
     assert.equal(
       rtkConfigSchema.safeParse({ enableGrouping: true, groupingThreshold: 5 }).success,

@@ -225,6 +225,29 @@
     "collapseKeepTail": 5,
     "minLengthToProcess": 2000
   },
+  "rtkFields": [
+    "enabled",
+    "intensity",
+    "applyToToolResults",
+    "applyToCodeBlocks",
+    "applyToAssistantMessages",
+    "enabledFilters",
+    "disabledFilters",
+    "maxLinesPerResult",
+    "maxCharsPerResult",
+    "deduplicateThreshold",
+    "customFiltersEnabled",
+    "trustProjectFilters",
+    "rawOutputRetention",
+    "rawOutputMaxBytes",
+    "rawOutputMaxFiles",
+    "rawOutputMaxAgeDays",
+    "enableGrouping",
+    "groupingThreshold",
+    "stripCodeComments",
+    "preserveDocstrings",
+    "enableRenderers"
+  ],
   "schemas": {
     "create": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

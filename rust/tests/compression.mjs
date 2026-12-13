@@ -1,9 +1,15 @@
+import { SignJWT } from "jose";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
 export async function checkCompression({ base, api, cookie, data, refDb }) {
   let checks = 0;
+  const rtk = "context/rtk/config";
+  const jwt = await new SignJWT({ authenticated: true })
+    .setProtectedHeader({ alg: "HS256" })
+    .setExpirationTime("1h")
+    .sign(new TextEncoder().encode(process.env.JWT_SECRET));
   const compare = async (path, method = "GET", body, status = 200, id) => {
     const opts = {
       method,
@@ -12,7 +18,9 @@ export async function checkCompression({ base, api, cookie, data, refDb }) {
     };
     const template = id ? path.replace("/" + id, "/[id]") : path;
     const handlers = await import("../../src/app/api/" + template + "/route.ts");
-    const want = await handlers[method](new Request(base + "/api/" + path, opts), {
+    const request = new Request(base + "/api/" + path, opts);
+    if (path === rtk) request.headers.set("cookie", "auth_token=" + jwt);
+    const want = await handlers[method](request, {
       params: Promise.resolve({ id }),
     });
     const got = await api(path, opts);
@@ -45,6 +53,7 @@ export async function checkCompression({ base, api, cookie, data, refDb }) {
     }
     assert.deepEqual(actual, expected);
     checks++;
+    return actual;
   };
   const config = "settings/compression",
     access = config + "/mcp-accessibility",
@@ -76,6 +85,68 @@ export async function checkCompression({ base, api, cookie, data, refDb }) {
   await compare(access, "PUT", { enabled: false, maxTextChars: 900 });
   await compare(access, "PUT", { collapseThreshold: 8, maxTextChars: 20 });
   await compare(access);
+  for (const method of ["GET", "PUT"]) assert.equal((await api(rtk, { method })).status, 401);
+  const initial = await compare(rtk);
+  const limits = { rawOutputMaxFiles: 79, rawOutputMaxAgeDays: 13, rawOutputMaxBytes: 3024 };
+  const updated = await compare(rtk, "PUT", {
+    ...limits,
+    enabled: true,
+    intensity: "aggressive",
+    enabledFilters: ["rust", "rust", "json"],
+    maxLinesPerResult: 0,
+    enableGrouping: true,
+    groupingThreshold: 2,
+  });
+  assert.deepEqual(updated, {
+    ...initial,
+    ...limits,
+    enabled: true,
+    intensity: "aggressive",
+    enabledFilters: ["rust", "rust", "json"],
+    maxLinesPerResult: 0,
+    enableGrouping: true,
+    groupingThreshold: 2,
+  });
+  await compare(config);
+  const retained = await compare(rtk, "PUT", {
+    disabledFilters: ["other"],
+    rawOutputRetention: "failures",
+  });
+  assert.deepEqual(retained, {
+    ...updated,
+    disabledFilters: ["other"],
+    rawOutputRetention: "failures",
+  });
+  for (const patch of [
+    null,
+    [],
+    { enabled: "yes" },
+    { rawOutputMaxBytes: 1023 },
+    { rawOutputMaxFiles: 0, rawOutputMaxAgeDays: 3651 },
+    { intensity: "none", rawOutputRetention: "bad" },
+    { maxCharsPerResult: 3.1 },
+    { groupingThreshold: 101 },
+    { extra: 1 },
+    { maxLinesPerResult: -1, enabled: null, other: 1, more: true, enabledFilters: [false, 2] },
+  ])
+    await compare(rtk, "PUT", patch, 400);
+  for (const malformed of ["", "{"]) {
+    const got = await api(rtk, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: malformed,
+    });
+    assert.equal(got.status, 400);
+    assert.deepEqual(await got.json(), { error: "Invalid JSON body" });
+  }
+  assert.deepEqual(await compare(rtk), retained);
+  await compare(rtk, "PUT", {
+    rawOutputMaxAgeDays: 3650,
+    rawOutputMaxFiles: 10000000,
+    maxCharsPerResult: 1000000,
+    enableRenderers: true,
+  });
+  assert.deepEqual(await compare(rtk, "PUT", initial), initial);
   await compare(config, "PUT", { enabled: true, cacheMinutes: 10 });
   await compare(def);
   await compare("context/caveman/config", "PUT", {

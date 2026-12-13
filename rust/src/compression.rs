@@ -12,6 +12,7 @@ static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../schema/compression.json")).expect("compression catalog")
 });
 mod analytics;
+mod rtk;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()
         .route("/api/analytics/compression", get(analytics::summary))
@@ -33,6 +34,7 @@ pub fn routes() -> Router<App> {
             get(settings).put(settings),
         )
         .route("/api/settings/compression", get(settings).put(settings))
+        .route("/api/context/rtk/config", get(settings).put(settings))
         .route("/api/context/caveman/config", get(settings).put(settings));
     for (path, key) in [
         ("/api/compression/engines", "engines"),
@@ -218,6 +220,9 @@ fn read_config(db: &Connection, key: &str) -> Result<Value> {
     if let Some(stored) = dashboard::values(db, "compression")?.get(key) {
         merge(&mut config, stored);
     }
+    if key == "defaults" {
+        config["rtkConfig"] = rtk::normalize(&config["rtkConfig"])
+    }
     if key == "defaults" && config["enginesExplicit"] != true {
         let combo = combos(db, None)?
             .into_iter()
@@ -262,6 +267,7 @@ fn merge(current: &mut Value, update: &Value) {
     }
 }
 async fn settings(State(app): State<App>, uri: Uri, method: Method, body: Bytes) -> Response {
+    let rtk = uri.path().ends_with("/rtk/config");
     let access = uri.path().ends_with("mcp-accessibility");
     let key = if access { "accessibility" } else { "defaults" };
     app.store
@@ -269,11 +275,14 @@ async fn settings(State(app): State<App>, uri: Uri, method: Method, body: Bytes)
             let tx = db.unchecked_transaction()?;
             let mut config = read_config(&tx, key)?;
             if method == Method::PUT {
-                let mut patch =
-                    match input(if access { "accessibility" } else { "settings" }, &body) {
-                        Ok(v) => v,
-                        Err(r) => return Ok(r),
-                    };
+                let mut patch = match if rtk {
+                    rtk::input(&body)
+                } else {
+                    input(if access { "accessibility" } else { "settings" }, &body)
+                } {
+                    Ok(v) => v,
+                    Err(r) => return Ok(r),
+                };
                 if access {
                     if patch["maxTextChars"].as_u64().is_some_and(|v| v < 600) {
                         patch["maxTextChars"] = CATALOG[key]["maxTextChars"].clone();
@@ -301,6 +310,9 @@ async fn settings(State(app): State<App>, uri: Uri, method: Method, body: Bytes)
                 native::put(&tx, "compression", key, &config)?;
                 config = read_config(&tx, key)?;
                 tx.commit()?;
+            }
+            if rtk {
+                config = config["rtkConfig"].take();
             }
             Ok(Json(config).into_response())
         })

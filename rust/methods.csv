@@ -121,7 +121,7 @@ route,original,registered,missing,excluded
 /api/context/combos/[id],DELETE GET PUT,DELETE GET PUT,,
 /api/context/combos/default,GET POST PUT,GET POST PUT,,
 /api/context/combos,GET POST,GET POST,,
-/api/context/rtk/config,GET PUT,,GET PUT,
+/api/context/rtk/config,GET PUT,GET PUT,,
 /api/context/rtk/discover,GET,,GET,
 /api/context/rtk/filters,GET,,GET,
 /api/context/rtk/import,POST,,POST,

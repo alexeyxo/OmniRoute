@@ -232,6 +232,18 @@ function normalizeRtkConfig(value: unknown): RtkConfig {
       1024,
       10_000_000
     ),
+    rawOutputMaxFiles: boundedInt(
+      record.rawOutputMaxFiles,
+      DEFAULT_RTK_CONFIG.rawOutputMaxFiles ?? 100_000,
+      1,
+      10_000_000
+    ),
+    rawOutputMaxAgeDays: boundedInt(
+      record.rawOutputMaxAgeDays,
+      DEFAULT_RTK_CONFIG.rawOutputMaxAgeDays ?? 30,
+      1,
+      3650
+    ),
     enableGrouping:
       typeof record.enableGrouping === "boolean"
         ? record.enableGrouping
