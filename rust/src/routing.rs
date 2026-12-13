@@ -33,6 +33,9 @@ pub struct Combo {
     pub is_hidden: bool,
 }
 impl Combo {
+    pub(crate) fn strategy_name(&self) -> Value {
+        serde_json::json!(self.strategy)
+    }
     pub fn mode(&self) -> &str {
         match self.strategy {
             Strategy::CostOptimized => "cost",
@@ -53,6 +56,8 @@ impl Combo {
 pub enum Entry {
     Name(String),
     Weighted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
         #[serde(alias = "comboName")]
         model: String,
         #[serde(default)]
@@ -60,10 +65,23 @@ pub enum Entry {
     },
 }
 impl Entry {
+    pub(crate) fn step_id(&self, combo: &str, index: usize, nested: bool) -> String {
+        if let Self::Weighted { id: Some(id), .. } = self
+            && !id.trim().is_empty()
+        {
+            return id.trim().chars().take(200).collect();
+        }
+        crate::admin::step_id(
+            combo,
+            if nested { "ref" } else { "model" },
+            index,
+            self.pair().0,
+        )
+    }
     pub fn pair(&self) -> (&str, f64) {
         match self {
             Self::Name(s) => (s, 0.),
-            Self::Weighted { model, weight } => (model, *weight),
+            Self::Weighted { model, weight, .. } => (model, *weight),
         }
     }
 }
@@ -98,6 +116,7 @@ pub struct Routes {
     pub default: Option<String>,
     pub aliases: BTreeMap<String, String>,
 }
+pub(crate) const MAX_EXPANDED_TARGETS: usize = 256;
 impl Routes {
     fn index(&self, id: &str) -> Result<usize> {
         self.providers
@@ -119,7 +138,7 @@ impl Routes {
             })
             .unwrap_or(id)
     }
-    fn target(&self, id: &str, pin: Option<&str>) -> Result<Target> {
+    pub(crate) fn target(&self, id: &str, pin: Option<&str>) -> Result<Target> {
         ensure!(
             !id.trim().is_empty() && id.len() <= 512 && !id.chars().any(char::is_control),
             "Invalid model"
@@ -204,7 +223,7 @@ impl Routes {
         out: &mut Vec<Target>,
         validate: bool,
     ) -> Result<()> {
-        ensure!(out.len() < 256, "Too many expanded routes");
+        ensure!(out.len() < MAX_EXPANDED_TARGETS, "Too many expanded routes");
         if let Some(alias) = self.aliases.get(name) {
             ensure!(depth < 4, "Cyclic or deeply nested alias: {name}");
             return self.expand(alias, combos, stats, depth + 1, out, validate);

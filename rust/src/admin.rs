@@ -6,6 +6,7 @@ use axum::{
     extract::{Path, Query},
     http::Method,
 };
+pub(crate) use combos::step_id;
 use rusqlite::{Connection, params, types::ValueRef};
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -166,7 +167,9 @@ async fn change_combo(State(app): State<App>, req: Request) -> Response {
         if let Some(fields) = patch.as_object() {
             options.as_object_mut().unwrap().extend(fields.clone())
         }
-        if !serde_json::from_value::<Combo>(options).is_ok_and(|c| c.models.len() <= 64) {
+        if !serde_json::from_value::<Combo>(options)
+            .is_ok_and(|c| c.models.len() <= crate::routing::MAX_EXPANDED_TARGETS)
+        {
             return bad("Invalid model entries or unsupported combo strategy");
         }
     }

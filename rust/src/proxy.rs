@@ -1,6 +1,10 @@
 mod transcription;
 use super::*;
-use crate::{config::Format, routing::Target};
+use crate::{
+    combo_trace::{Skip, Trace},
+    config::Format,
+    routing::Target,
+};
 use axum::{
     body::{Body, Bytes},
     extract::{FromRequest, Multipart},
@@ -118,9 +122,17 @@ pub fn forward(
     state: State<App>,
     req: Request,
 ) -> futures_util::future::BoxFuture<'static, Response> {
-    Box::pin(forward_inner(state, req))
+    Box::pin(async move {
+        let mut trace = None;
+        let mut response = forward_inner(&state.0, req, &mut trace).await;
+        if let (Some(trace), Some(server)) = (trace, &state.0.server) {
+            trace.finish(&server.combo_traces, &mut response);
+        }
+        response
+    })
 }
-async fn forward_inner(State(app): State<App>, req: Request) -> Response {
+async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -> Response {
+    let app = gateway.clone();
     let preview = req.extensions().get::<TranslatorPreview>().is_some();
     let summary = req.extensions().get::<handoff::SummaryRequest>().cloned();
     let path = req.uri().path().to_owned();
@@ -540,6 +552,9 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     let mut group_end = 0;
     let mut locked = false;
     let model_endpoint = matches!(endpoint, "chat/completions" | "messages" | "responses");
+    if !preview && model_endpoint && app.server.is_some() && pin.is_none() {
+        *trace = Trace::begin(&snapshot, requested, &targets);
+    }
     for pos in 0..targets.len() {
         if app.server.is_some() && pos >= group_end {
             let first = &targets[pos];
@@ -567,6 +582,9 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
                 quota::tokens::check(&app, &p.id, Some(&provider.id), &t.model).await
         {
             // A key-specific limit must never cool down the shared provider account.
+            if let Some(tr) = trace.as_mut() {
+                tr.record(pos, Some(Skip::Quota));
+            }
             last = Some(denial);
             continue;
         }
@@ -578,6 +596,9 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
                 .await
                 .active(&provider.id, connection, &t.model)
         {
+            if let Some(tr) = trace.as_mut() {
+                tr.record(pos, Some(Skip::Lockout));
+            }
             locked = true;
             continue;
         }
@@ -600,7 +621,12 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         let kiro = provider.kiro_profile.as_deref();
         let (path, conversion) = match (endpoint, provider.format) {
             ("chat/completions" | "messages", _) if kiro.is_some() => (endpoint, None),
-            _ if kiro.is_some() => continue,
+            _ if kiro.is_some() => {
+                if let Some(tr) = trace.as_mut() {
+                    tr.record(pos, Some(Skip::Unavailable));
+                }
+                continue;
+            }
             ("responses", Format::Openai)
                 if app.server.is_some()
                     && !provider.responses_only
@@ -693,6 +719,9 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             }
         }
         if provider.responses_only && path != "responses" {
+            if let Some(tr) = trace.as_mut() {
+                tr.record(pos, Some(Skip::Unavailable));
+            }
             continue;
         }
         if let Some(relay) = &handoff {
@@ -727,7 +756,18 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             .await
         {
             Ok(p) => p,
-            Err(response) => return usage::client_response(response, allowance, tags),
+            Err(response) => {
+                // A cached reply completes this step without an upstream send.
+                if let Some(tr) = trace.as_mut()
+                    && response
+                        .extensions()
+                        .get::<cache::CachedProvider>()
+                        .is_some()
+                {
+                    tr.record(pos, None);
+                }
+                return usage::client_response(response, allowance, tags);
+            }
         };
         let (client, egress) = match egress::client(
             &app,
@@ -801,7 +841,12 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
                 .await
             {
                 Ok(p) => p,
-                Err(_) => return error(StatusCode::TOO_MANY_REQUESTS, "Provider queue timeout"),
+                Err(_) => {
+                    if let Some(tr) = trace.as_mut() {
+                        tr.record(pos, Some(Skip::Concurrency));
+                    }
+                    return error(StatusCode::TOO_MANY_REQUESTS, "Provider queue timeout");
+                }
             }
         } else {
             None
@@ -815,11 +860,19 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
                 .await
             {
                 Ok(ticket) => ticket,
-                Err(err) => return error(StatusCode::TOO_MANY_REQUESTS, err),
+                Err(err) => {
+                    if let Some(tr) = trace.as_mut() {
+                        tr.record(pos, Some(Skip::Concurrency));
+                    }
+                    return error(StatusCode::TOO_MANY_REQUESTS, err);
+                }
             }
         } else {
             None
         };
+        if let Some(tr) = trace.as_mut() {
+            tr.record(pos, None);
+        }
         let upstream = req.send().await;
         drop(permit);
         let status = match &upstream {

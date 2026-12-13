@@ -683,7 +683,7 @@ route,original,registered,missing,excluded
 /api/usage/combo-health-dashboard,GET,,GET,
 /api/usage/combo-health,GET,GET,,
 /api/usage/combo-scoring-inspector,GET,,GET,
-/api/usage/combo-trace/[id],GET,,GET,
+/api/usage/combo-trace/[id],GET,GET,,
 /api/usage/glm-reset-card,GET POST,,GET POST,
 /api/usage/history,GET,GET,,
 /api/usage/key-quota,DELETE GET POST,DELETE GET POST,,

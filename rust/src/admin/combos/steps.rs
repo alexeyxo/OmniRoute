@@ -14,6 +14,11 @@ fn slug(name: &str) -> String {
         value.into()
     }
 }
+pub(crate) fn step_id(name: &str, kind: &str, i: usize, seed: &str) -> String {
+    let mut id = format!("{}-{kind}-{}-{}", slug(name), i + 1, slug(seed));
+    id.truncate(200);
+    id
+}
 fn step(input: &Value, name: &str, i: usize, names: &HashSet<String>) -> Option<Value> {
     let text = |k: &str| input[k].as_str().map(str::trim).filter(|v| !v.is_empty());
     let explicit_ref = input["kind"] == "combo-ref";
@@ -93,11 +98,11 @@ fn step(input: &Value, name: &str, i: usize, names: &HashSet<String>) -> Option<
     if kind != "wildcard" && input["fallbackOnlyOnQuotaExhaustion"] == true {
         out["fallbackOnlyOnQuotaExhaustion"] = json!(true)
     }
-    out["id"] = json!(text("id").map(String::from).unwrap_or_else(|| {
-        let mut id = format!("{}-{kind}-{}-{}", slug(name), i + 1, slug(&seed));
-        id.truncate(200);
-        id
-    }));
+    out["id"] = json!(
+        text("id")
+            .map(String::from)
+            .unwrap_or_else(|| step_id(name, kind, i, &seed))
+    );
     Some(out)
 }
 fn normalize_list(v: &mut Value, name: &str, names: &HashSet<String>) {

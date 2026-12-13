@@ -13,6 +13,7 @@ use std::{collections::HashSet, sync::LazyLock};
 mod portable;
 mod presets;
 mod steps;
+pub(crate) use steps::step_id;
 mod validate;
 static SPEC: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../schema/combo-contract.json")).unwrap()

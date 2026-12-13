@@ -302,4 +302,6 @@ export async function checkCombos({ api, base, cookie, dbs }) {
     await pair("presets", { preset }, preset === "unknown" ? 400 : 200);
   await pair("export");
   console.log(n + " paired combo operations and replace rollback passed");
+  const { checkComboTrace } = await import("../../tests/integration/rust-combo-trace.mjs");
+  await checkComboTrace({ base, api, cookie, jwt });
 }

@@ -175,6 +175,7 @@ pub fn routes() -> Router<App> {
         .route("/api/monitoring/health", axum::routing::delete(state))
         .route("/api/policies", get(state).post(state))
         .route("/api/compliance/audit-log", get(state))
+        .route("/api/usage/combo-trace/{id}", get(crate::combo_trace::read))
         .route("/api/usage/quota", get(state))
         .route("/api/usage/utilization", get(state))
         .route("/api/usage/combo-health", get(state))

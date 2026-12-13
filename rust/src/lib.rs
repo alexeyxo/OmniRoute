@@ -23,6 +23,7 @@ mod cache;
 mod catalog;
 mod cli;
 mod cloud_sync;
+mod combo_trace;
 mod compat;
 mod compression;
 mod config;

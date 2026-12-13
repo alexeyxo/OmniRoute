@@ -5,6 +5,7 @@ const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/mi
 pub struct Server {
     pub arena: crate::intelligence::Arena,
     pub health_history: std::sync::Arc<crate::resilience::History>,
+    pub combo_traces: crate::combo_trace::History,
     pub model_locks: std::sync::Arc<tokio::sync::Mutex<crate::resilience::model_locks::Locks>>,
     pub handoffs: crate::handoff::Pending,
     pub key_devices: crate::keys::devices::Tracker,
@@ -316,6 +317,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         provider_reports: Default::default(),
         arena: Default::default(),
         health_history: Default::default(),
+        combo_traces: Default::default(),
         model_locks: Default::default(),
         cli: Default::default(),
         managed: Default::default(),

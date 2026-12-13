@@ -123,9 +123,14 @@ pub fn combo_rows(db: &Connection) -> Result<Vec<Value>> {
 pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot> {
     let tx = db.unchecked_transaction()?;
     let mut combos = vec![];
+    let max_entries = if native {
+        crate::routing::MAX_EXPANDED_TARGETS
+    } else {
+        64
+    };
     for row in combo_rows(&tx)? {
         match serde_json::from_value::<Combo>(row) {
-            Ok(combo) if combo.models.len() <= 64 => combos.push(combo),
+            Ok(combo) if combo.models.len() <= max_entries => combos.push(combo),
             Ok(_) if !native => anyhow::bail!("Combo too large"),
             Err(e) if !native => return Err(e.into()),
             _ => continue,
