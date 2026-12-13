@@ -37,6 +37,7 @@ pub fn routes() -> Router<App> {
         .merge(billing::routes())
         .merge(price_sync::routes())
         .merge(reports::routes())
+        .merge(qdrant::routes())
         .merge(providers::routes())
         .merge(quota::routes())
         .merge(reasoning::routes())
@@ -425,6 +426,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     response
 }
+mod qdrant;
 mod settings_view;
 pub fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
     db.execute(

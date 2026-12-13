@@ -238,11 +238,17 @@ export async function checkQdrantHealth(options?: { allowDisabled?: boolean }): 
   }
 }
 
-async function ensureCollection(cfg: QdrantConfig, vectorSize: number): Promise<void> {
+export async function ensureCollection(cfg: QdrantConfig, vectorSize: number): Promise<void> {
   const getRes = await qdrantFetch(cfg, `/collections/${encodeURIComponent(cfg.collection)}`, {
     method: "GET",
   });
   if (getRes.ok) return;
+  // Only a missing collection permits creation. Never turn a failed read into a write.
+  if (getRes.status !== 404) {
+    const text = await getRes.text().catch(() => "");
+    const safe = cfg.apiKey ? text.replaceAll(cfg.apiKey, "***") : text;
+    throw new Error(safe.slice(0, 300) || `HTTP ${getRes.status}`);
+  }
 
   // Quantization only applies to NEW collections — an existing collection is left
   // untouched (the GET above returns early). Switching modes on a populated

@@ -65,3 +65,28 @@ const selectorsFile = new URL("./schema/memory-providers.json", import.meta.url)
 if (process.argv.includes("--check"))
   assert.deepEqual(JSON.parse(readFileSync(selectorsFile)), selectors);
 else writeFileSync(selectorsFile, JSON.stringify(selectors, null, 2) + "\n");
+
+// Preserve the dashboard's registry merge order and optional credential policy.
+import { providerAllowsOptionalApiKey } from "../src/shared/constants/providers.ts";
+import {
+  buildRegistryEmbeddingOptions,
+  mergeEmbeddingOptions,
+} from "../src/app/api/settings/qdrant/embedding-models/catalog.ts";
+const quickSelect = mergeEmbeddingOptions(
+  data.embedding.map(({ id, name, dimensions }) => ({
+    value: id,
+    label: id + " - " + name + (dimensions ? " (" + dimensions + "d)" : ""),
+    ...(dimensions ? { dimensions } : {}),
+  })),
+  buildRegistryEmbeddingOptions()
+);
+const quickFile = new URL("./schema/qdrant-models.json", import.meta.url);
+const quickCatalog = {
+  models: quickSelect,
+  keyless: [...new Set(quickSelect.map((m) => m.value.split("/")[0]))].filter(
+    providerAllowsOptionalApiKey
+  ),
+};
+if (process.argv.includes("--check"))
+  assert.deepEqual(JSON.parse(readFileSync(quickFile)), quickCatalog);
+else writeFileSync(quickFile, JSON.stringify(quickCatalog, null, 2) + "\n");

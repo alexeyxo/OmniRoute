@@ -80,6 +80,8 @@ try {
     await checkKeyGroups({ base, api, cookie, dbs });
     const { checkRotation } = await import("./key-rotation.mjs");
     await checkRotation({ base, api, cookie, dbs });
+    const { checkQdrant } = await import("./qdrant.mjs");
+    await checkQdrant({ api, base, cookie, dbs });
   } finally {
     dbs[0].close();
     const { flushPayloadTraffic } = await import("../../src/lib/db/proxyTraffic.ts");
