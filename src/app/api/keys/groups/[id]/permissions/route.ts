@@ -71,7 +71,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
     if (!permissionId) {
       return NextResponse.json({ error: "permissionId query param required" }, { status: 400 });
     }
-    const removed = removeGroupPermission(permissionId);
+    const removed = removeGroupPermission(permissionId, id);
     if (!removed) {
       return NextResponse.json({ error: "Permission not found" }, { status: 404 });
     }

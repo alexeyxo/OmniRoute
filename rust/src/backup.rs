@@ -295,6 +295,7 @@ async fn backups(
                 dest.execute_batch(crate::cache::SCHEMA)?;
                 dest.execute_batch(crate::maintenance::SCHEMA)?;
                 dest.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;
+                dest.execute_batch(include_str!("../schema/native020_key_groups.sql"))?;
                 job_registry::register(&dest)?;
                 let mut output = database_counts(&dest)?;
                 output["success"] = json!(true);
@@ -489,6 +490,9 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "provider_nodes",
         "provider_connections",
         "api_keys",
+        "key_groups",
+        "group_model_permissions",
+        "key_group_members",
         "teams",
         "quota_consumption",
         "provider_plans",

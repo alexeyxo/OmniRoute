@@ -87,6 +87,7 @@ fn service(
         if policy.is_some_and(|p| {
             !p.connections.is_empty()
                 || p.provider.as_ref().is_some_and(|v| v != name)
+                || p.groups.as_ref().is_some_and(|g| !g.target(name, name, id))
                 || !(p.allows(id) || p.allows(&format!("{name}/{id}")))
         }) {
             continue;

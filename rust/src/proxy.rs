@@ -371,6 +371,14 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             }
         }
     }
+    // An alias or combo grant alone cannot authorize an ungranted resolved target.
+    if let Some(groups) = policy.as_ref().and_then(|p| p.groups.as_ref()) {
+        targets
+            .retain(|t| groups.target(&providers[t.index].id, &providers[t.index].alias, &t.model));
+        if targets.is_empty() {
+            return error(StatusCode::FORBIDDEN, "Model not allowed");
+        }
+    }
     if let Some(name) = policy.as_ref().and_then(|p| p.provider.as_ref()) {
         targets.retain(|t| &providers[t.index].id == name);
         if targets.is_empty() {

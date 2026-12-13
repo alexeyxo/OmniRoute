@@ -66,7 +66,7 @@ describe("apiKeyGroups", () => {
     const group = createKeyGroup(`rmperm-${Date.now()}`);
     addGroupPermission(group.id, "claude-*", "allow");
     const perms = getGroupPermissions(group.id);
-    removeGroupPermission(perms[0].id);
+    removeGroupPermission(perms[0].id, group.id);
     assert.equal(getGroupPermissions(group.id).length, 0);
   });
 

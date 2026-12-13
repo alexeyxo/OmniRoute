@@ -1,0 +1,64 @@
+// Exercise the real TypeScript handlers against an isolated reference database.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { randomBytes } from "node:crypto";
+import { mkdtemp, rm, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import "tsx/esm";
+const home = await mkdtemp(join(tmpdir(), "omni-key-policies-"));
+const data = join(home, "native");
+const reference = join(home, "reference");
+const password = randomBytes(24).toString("hex");
+const env = {
+  PATH: process.env.PATH,
+  HOME: home,
+  OMNIROUTE_CHAT_VIRTUAL_LANES: "0",
+  EXPOSE_CC_DISCOVERY_ALIASES: "true",
+  JWT_SECRET: randomBytes(32).toString("hex"),
+  STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+  INITIAL_PASSWORD: password,
+  API_PORT: "0",
+  OMNIROUTE_LOG_EXPORT_CRON: "0 0 1 " + (((new Date().getUTCMonth() + 1) % 12) + 1) + " *",
+  OMNIROUTE_BATCH_POLL_MS: "60000",
+};
+await mkdir(reference);
+Object.assign(process.env, env, { DATA_DIR: reference });
+const server = spawn("target/debug/omniroute", ["--server"], {
+  env: { ...env, DATA_DIR: data },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+const exit = once(server, "exit");
+try {
+  const first = await Promise.race([
+    once(server.stdout, "data"),
+    exit.then(() => {
+      throw Error("Startup failed");
+    }),
+  ]);
+  const base = new URL(first[0].toString().split(" ")[1]).origin;
+  const api = (path, options = {}) => fetch(base + "/api/" + path, options);
+  const login = await api("auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const { getDbInstance, closeDbInstance } = await import("../../src/lib/db/core.ts");
+  const refDb = getDbInstance();
+  const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
+  const { checkKeyGroups } = await import("./key-groups.mjs");
+  try {
+    await checkKeyGroups({ base, api, cookie, dbs });
+  } finally {
+    dbs[0].close();
+    closeDbInstance();
+  }
+} finally {
+  server.kill("SIGTERM");
+  await exit;
+  await rm(home, { recursive: true, force: true });
+}

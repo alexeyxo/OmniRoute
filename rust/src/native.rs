@@ -63,6 +63,7 @@ pub fn routes() -> Router<App> {
         .merge(resilience::routes())
         .merge(oauth::routes())
         .merge(catalog::routes())
+        .merge(keys::groups::routes())
         .route("/api/keys", get(keys::manage).post(keys::manage))
         .route(
             "/api/keys/{id}",

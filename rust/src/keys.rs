@@ -1,3 +1,4 @@
+pub(crate) mod groups;
 use super::*;
 use axum::{extract::Query, http::Method};
 use chrono::{Datelike, Timelike};
@@ -6,6 +7,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub(crate) groups: Option<Arc<groups::Access>>,
     pub(crate) quotas: quota::Access,
     pub(crate) budget_denial: Option<billing::Denial>,
     pub billing_team: Option<String>,
@@ -18,6 +20,9 @@ pub struct Policy {
 }
 impl Policy {
     pub fn allows(&self, model: &str) -> bool {
+        if self.groups.as_ref().is_some_and(|g| !g.allows(model)) {
+            return false;
+        }
         if let Some(names) = &self.quotas.models {
             return names.iter().any(|name| name == model);
         }
@@ -228,8 +233,10 @@ fn authorize_identity(
     }
     let mut connections = serde_json::from_value(v["allowedConnections"].clone())?;
     let quotas = quota::access(&tx, &v, &mut connections)?;
+    let groups = groups::access(&tx, &id)?;
     tx.commit()?;
     Ok(Ok(Policy {
+        groups,
         quotas,
         budget_denial,
         billing_team,

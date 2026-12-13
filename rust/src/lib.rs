@@ -166,7 +166,7 @@ async fn authenticate(State(app): State<App>, req: Request, next: Next) -> Respo
 fn visible_models(s: &Snapshot, policy: Option<&keys::Policy>) -> Vec<Value> {
     if let Some(names) = policy.and_then(|p| p.quotas.models.as_ref()) {
         let created = routing::timestamp();
-        return names.iter().map(|name|json!({"id":name,"object":"model","created":created,"owned_by":"combo","root":name,"parent":null,"permission":[]})).collect();
+        return names.iter().filter(|name|policy.is_none_or(|p|p.allows(name))).map(|name|json!({"id":name,"object":"model","created":created,"owned_by":"combo","root":name,"parent":null,"permission":[]})).collect();
     }
     let mut data = s.routes.catalog(&s.combos);
     let mut seen = std::collections::HashSet::new();
@@ -175,6 +175,12 @@ fn visible_models(s: &Snapshot, policy: Option<&keys::Policy>) -> Vec<Value> {
         seen.insert(id.to_owned())
             && policy.is_none_or(|p| {
                 p.allows(id)
+                    && p.groups.as_ref().is_none_or(|g| {
+                        row["owned_by"] == "combo"
+                            || id.split_once('/').is_some_and(|(prefix, model)| {
+                                g.target(row["owned_by"].as_str().unwrap_or(prefix), prefix, model)
+                            })
+                    })
                     && p.provider
                         .as_ref()
                         .is_none_or(|name| row["owned_by"] == *name)

@@ -185,9 +185,11 @@ export function addGroupPermission(
   return getGroupPermissions(groupId).find((p) => p.id === id)!;
 }
 
-export function removeGroupPermission(permissionId: string): boolean {
+export function removeGroupPermission(permissionId: string, groupId: string): boolean {
   const db = getDbInstance() as any;
-  const result = db.prepare("DELETE FROM group_model_permissions WHERE id = ?").run(permissionId);
+  const result = db
+    .prepare("DELETE FROM group_model_permissions WHERE id = ? AND group_id = ?")
+    .run(permissionId, groupId);
   if (result.changes > 0) {
     invalidateModelCatalogCache();
   }

@@ -87,3 +87,22 @@ test("ungrouped keys stay unrestricted by group policy", async () => {
   assert.equal(groups.checkKeyModelAccess(key.id, "unlisted").allowed, true);
   assert.equal(await keys.isModelAllowedForKey(key.key, "openai/gpt-4o-mini"), true);
 });
+
+test("a group can only delete its own model permissions", async () => {
+  const route = await import("../../src/app/api/keys/groups/[id]/permissions/route.ts");
+  const a = groups.createKeyGroup("scope-a");
+  const b = groups.createKeyGroup("scope-b");
+  const rule = groups.addGroupPermission(a.id, "model", "deny");
+  const remove = (id: string) =>
+    route.DELETE(
+      new Request(
+        "http://localhost/api/keys/groups/" + id + "/permissions?permissionId=" + rule.id,
+        { method: "DELETE" }
+      ),
+      { params: Promise.resolve({ id }) }
+    );
+  assert.equal((await remove(b.id)).status, 404);
+  assert.deepEqual(groups.getGroupPermissions(a.id), [rule]);
+  assert.equal((await remove(a.id)).status, 200);
+  assert.deepEqual(groups.getGroupPermissions(a.id), []);
+});
