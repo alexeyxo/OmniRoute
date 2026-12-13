@@ -57,6 +57,48 @@ try {
       },
     });
   }
+  const { rtkFilterSchema } =
+    await import("../open-sse/services/compression/engines/rtk/filterSchema.ts");
+  const { rtkTomlFileSchema } =
+    await import("../open-sse/services/compression/engines/rtk/tomlCompatibility.ts");
+  const { loadRtkFilters } =
+    await import("../open-sse/services/compression/engines/rtk/filterLoader.ts");
+  const { SEVERITY_ALTERNATION, STATUS_MARKER_WORDS } =
+    await import("../open-sse/services/compression/engines/rtk/severityVocabulary.ts");
+  // Only release data belongs in the binary. Never read the operator's custom packs here.
+  const builtin = loadRtkFilters({ customFiltersEnabled: false, refresh: true }).map(
+    ({ id, name, description, commandTypes, category, priority, source, sourceFormat }) => ({
+      id,
+      name,
+      description,
+      commandTypes,
+      category,
+      priority,
+      source,
+      sourceFormat,
+    })
+  );
+  assert(builtin.length > 0 && builtin.every((f) => f.source === "builtin"));
+  function ordered(schema) {
+    const value = z.toJSONSchema(schema, { io: "input" });
+    return JSON.parse(
+      JSON.stringify(value, (_, v) =>
+        v?.properties ? { ...v, order: Object.keys(v.properties) } : v
+      )
+    );
+  }
+  const rtkData = {
+    builtin,
+    json: ordered(rtkFilterSchema),
+    toml: ordered(rtkTomlFileSchema),
+    severity: SEVERITY_ALTERNATION,
+    status: STATUS_MARKER_WORDS,
+  };
+  const rtkDest = new URL("./schema/rtk.json", import.meta.url);
+  const rtkText = JSON.stringify(rtkData) + "\n";
+  if (process.argv.includes("--check"))
+    assert.equal(rtkText, await readFile(rtkDest, "utf8"), "Refresh RTK metadata");
+  else await writeFile(rtkDest, rtkText);
   const defaults = await getCompressionSettings();
   const [seed] = listCompressionCombos();
   delete seed.createdAt;

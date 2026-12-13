@@ -37,9 +37,11 @@ ring = "0.17"
 hmac = "0.12"
 base64 = "0.22"
 regex = "1"
+fancy-regex = "0.16"
 zip = {version="4",default-features=false,features=["deflate"]}
 toml_edit = "0.23"
 tar = "0.4"
 flate2 = "1"
 if-addrs = "0.14"
 jsonschema = { version = "0.37", default-features = false }
+icu_collator = { version = "2", default-features = false, features = ["compiled_data"] }

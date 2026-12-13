@@ -167,6 +167,17 @@ try {
     try {
       await page.goto(url + params, { waitUntil: "domcontentloaded", timeout: 15000 });
       await page.locator("#root > *").first().waitFor({ timeout: 6000 });
+      if (path === "context/rtk") {
+        const catalog = page.getByRole("button", { name: /Filter Catalog/i });
+        await catalog.waitFor({ timeout: 6000 });
+        if ((await catalog.getAttribute("aria-expanded")) !== "true") {
+          await catalog.click({ timeout: 5000 });
+        }
+        const git = page.getByRole("checkbox", { name: "Git Status", exact: true });
+        await git.waitFor({ timeout: 6000 });
+        assert(await git.isChecked());
+        console.log("RTK filter catalog displayed Git Status as enabled");
+      }
       if (path === "analytics/combo-health") {
         const title = page.getByRole("heading", { name: "browser-combo", exact: true });
         await title.waitFor({ timeout: 6000 });

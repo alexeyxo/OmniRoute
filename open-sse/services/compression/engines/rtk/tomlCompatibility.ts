@@ -50,7 +50,7 @@ const inlineTestSchema = z
   })
   .strict();
 
-const fileSchema = z
+export const rtkTomlFileSchema = z
   .object({
     schema_version: z.literal(1),
     filters: z.record(z.string().min(1), filterSchema).default({}),
@@ -219,7 +219,7 @@ export function parseRtkTomlV1(content: string): RtkTomlCompatibilityResult {
     throw compatibilityError(`invalid TOML syntax${tomlSyntaxLocation(error)}`);
   }
 
-  const parsed = fileSchema.safeParse(raw);
+  const parsed = rtkTomlFileSchema.safeParse(raw);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue?.path.length ? issue.path.join(".") : "document";

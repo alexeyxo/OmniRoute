@@ -34,6 +34,11 @@ pub fn routes() -> Router<App> {
             get(settings).put(settings),
         )
         .route("/api/settings/compression", get(settings).put(settings))
+        .route("/api/context/rtk/discover", get(rtk::discover))
+        .route("/api/context/rtk/learn", get(rtk::learn))
+        .route("/api/context/rtk/raw-output/{id}", get(rtk::raw))
+        .route("/api/context/rtk/filters", get(rtk::filters))
+        .route("/api/context/rtk/import", axum::routing::post(rtk::import))
         .route("/api/context/rtk/config", get(settings).put(settings))
         .route("/api/context/caveman/config", get(settings).put(settings));
     for (path, key) in [

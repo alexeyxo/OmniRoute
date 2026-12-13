@@ -220,12 +220,15 @@ function parseFilterFile(source: FilterSource): RtkFilterDefinition[] {
       sourceFormat: definition.sourceFormat ?? source.format,
     }));
   } catch (error) {
+    // JSON.parse diagnostics can include a fragment of a private filter file.
     const message =
-      error instanceof RtkTomlCompatibilityError
-        ? error.publicMessage
-        : error instanceof Error
-          ? error.message
-          : String(error);
+      source.format === "omniroute-json" && error instanceof SyntaxError
+        ? "Invalid JSON syntax"
+        : error instanceof RtkTomlCompatibilityError
+          ? error.publicMessage
+          : error instanceof Error
+            ? error.message
+            : String(error);
     if (source.source === "builtin") {
       throw new Error(`Invalid RTK filter ${path.basename(source.path)}: ${message}`);
     }

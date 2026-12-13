@@ -157,20 +157,46 @@ export function maybePersistRtkRawOutput(
   };
 }
 
+// Only regular files in real RTK directories are samples. A link may
+// otherwise make an unrelated local file visible in the dashboard.
+function isSampleDirectory(dir: string): boolean {
+  try {
+    return fs.lstatSync(dir).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function readSampleFile(file: string): string | null {
+  try {
+    if (!fs.lstatSync(file).isFile()) return null;
+    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+    const fd = fs.openSync(file, flags);
+    try {
+      return fs.readFileSync(fd, "utf8");
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+}
+
 export function readRtkRawOutput(pointerId: string): string | null {
+  if (!/^[a-f0-9]{24}$/.test(pointerId)) return null;
   const dir = rawOutputDir();
-  if (!fs.existsSync(dir)) return null;
+  if (!isSampleDirectory(path.dirname(dir)) || !isSampleDirectory(dir)) return null;
 
   // Bucketed layout first (new writes): one tiny subdir read instead of a full-store scan.
   const bucket = bucketDir(pointerId);
-  if (fs.existsSync(bucket)) {
+  if (isSampleDirectory(bucket)) {
     const entry = fs
       .readdirSync(bucket)
       .find((file) => file.endsWith(".log") && file.includes(pointerId));
     if (entry) {
       const fullPath = path.join(bucket, entry);
-      if (!fullPath.startsWith(dir)) return null;
-      return fs.readFileSync(fullPath, "utf8");
+      const content = readSampleFile(fullPath);
+      if (content !== null) return content;
     }
   }
 
@@ -187,8 +213,7 @@ export function readRtkRawOutput(pointerId: string): string | null {
   const entry = entries.find((file) => file.endsWith(".log") && file.includes(pointerId));
   if (!entry) return null;
   const fullPath = path.join(dir, entry);
-  if (!fullPath.startsWith(dir)) return null;
-  return fs.readFileSync(fullPath, "utf8");
+  return readSampleFile(fullPath);
 }
 
 /** Recover the command for a `.log` from its filename slug (legacy, sidecar-less captures). */
@@ -226,13 +251,7 @@ function collectRawOutputLogFiles(dir: string): Array<{ name: string; fullPath: 
   for (const entry of entries) {
     if (entry.length !== RAW_OUTPUT_BUCKET_LEN) continue;
     const subPath = path.join(dir, entry);
-    let isDir = false;
-    try {
-      isDir = fs.statSync(subPath).isDirectory();
-    } catch {
-      continue;
-    }
-    if (!isDir) continue;
+    if (!isSampleDirectory(subPath)) continue;
     let subEntries: string[];
     try {
       subEntries = fs.readdirSync(subPath);
@@ -257,7 +276,7 @@ function collectRawOutputLogFiles(dir: string): Array<{ name: string; fullPath: 
  */
 export function listRtkCommandSamples(opts: { limit?: number } = {}): CommandSample[] {
   const dir = rawOutputDir();
-  if (!fs.existsSync(dir)) return [];
+  if (!isSampleDirectory(path.dirname(dir)) || !isSampleDirectory(dir)) return [];
   const limit = Math.max(1, Math.floor(opts.limit ?? 500));
 
   const logs = collectRawOutputLogFiles(dir);
@@ -267,16 +286,11 @@ export function listRtkCommandSamples(opts: { limit?: number } = {}): CommandSam
   const samples: CommandSample[] = [];
   for (const { name, fullPath } of logs) {
     if (samples.length >= limit) break;
-    let output: string;
-    try {
-      output = fs.readFileSync(fullPath, "utf8");
-    } catch {
-      continue;
-    }
-    if (output.trim().length === 0) continue;
+    const output = readSampleFile(fullPath);
+    if (output === null || output.trim().length === 0) continue;
     let command = "";
     try {
-      const metaRaw = fs.readFileSync(fullPath.replace(/\.log$/, ".meta.json"), "utf8");
+      const metaRaw = readSampleFile(fullPath.replace(/\.log$/, ".meta.json")) ?? "{}";
       const meta = JSON.parse(metaRaw) as { command?: unknown };
       if (typeof meta.command === "string" && meta.command.trim()) command = meta.command.trim();
     } catch {

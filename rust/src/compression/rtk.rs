@@ -1,3 +1,30 @@
+mod catalog;
+mod document;
+mod rules;
+mod samples;
+mod suggestions;
+mod validate;
+
+pub(super) use catalog::{filters, import};
+pub(super) use samples::{discover, learn, raw};
+
+static COLLATOR: LazyLock<icu_collator::CollatorBorrowed<'static>> = LazyLock::new(|| {
+    icu_collator::Collator::try_new(Default::default(), Default::default()).expect("RTK collation")
+});
+static RTK: LazyLock<Value> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../schema/rtk.json")).expect("RTK catalog")
+});
+fn entries(v: &Value) -> &[Value] {
+    v.as_array().map(Vec::as_slice).unwrap_or_default()
+}
+fn string(v: &Value) -> &str {
+    v.as_str().unwrap_or_default()
+}
+fn digest(content: &str) -> String {
+    use sha2::Digest;
+    hex::encode(sha2::Sha256::digest(content.as_bytes()))
+}
+
 use super::*;
 use serde::de::{Deserializer, IgnoredAny, MapAccess, Visitor};
 use std::fmt;

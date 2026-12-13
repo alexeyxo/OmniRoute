@@ -78,10 +78,8 @@ const rtkFilterPackSchema = z
     category: rtkFilterCategorySchema,
     priority: z.number().int().min(0).max(100).default(50),
     match: rtkFilterMatchSchema,
-    rules: rtkFilterRulesSchema.default({} as unknown as z.infer<typeof rtkFilterRulesSchema>),
-    preserve: rtkFilterPreserveSchema.default(
-      {} as unknown as z.infer<typeof rtkFilterPreserveSchema>
-    ),
+    rules: rtkFilterRulesSchema.prefault({}),
+    preserve: rtkFilterPreserveSchema.prefault({}),
     tests: z.array(rtkInlineTestSchema).default([]),
   })
   .strict();
