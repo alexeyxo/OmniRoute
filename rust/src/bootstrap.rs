@@ -109,6 +109,8 @@ fn rejects_foreign_schema() -> Result<()> {
 
 pub(crate) fn ensure_call_columns(db: &Connection) -> Result<()> {
     for field in [
+        "combo_step_id TEXT",
+        "combo_execution_key TEXT",
         "session_tag TEXT",
         "context_token_counts TEXT",
         "correlation_id TEXT",
@@ -128,6 +130,7 @@ pub(crate) fn ensure_call_columns(db: &Connection) -> Result<()> {
             db.execute_batch(&format!("ALTER TABLE call_logs ADD COLUMN {field}"))?;
         }
     }
+    db.execute_batch("CREATE INDEX IF NOT EXISTS idx_cl_combo_target ON call_logs(combo_name,combo_execution_key,timestamp)")?;
     db.execute_batch("CREATE INDEX IF NOT EXISTS idx_cl_native_run ON call_logs(native_run_hash) WHERE native_run_hash IS NOT NULL")?;
     Ok(())
 }

@@ -26,6 +26,7 @@ impl Details {
     }
 }
 pub struct Attempt {
+    pub(crate) combo: Option<crate::combo_trace::CallTarget>,
     pub(crate) _ticket: Option<crate::pace::admission::Ticket>,
     pub run_hash: Option<String>,
     pub session_tag: Option<String>,
@@ -217,7 +218,29 @@ impl Attempt {
                     db.execute("INSERT OR REPLACE INTO key_value(namespace,key,value) SELECT 'lkgp',name||':'||coalesce(nullif(id,''),name),json_quote(?2) FROM combos WHERE name=?1",params![self.requested,self.provider])?;
                 }
                 let call = self.call_id;
-                db.execute("INSERT INTO call_logs(id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,account,session_tag,context_token_counts,correlation_id,native_run_hash,tokens_cache_creation_5m,tokens_cache_creation_1h,cache_creation_tier_status) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'POST',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT name FROM combos WHERE name=?),(SELECT name FROM provider_connections WHERE id=?),?,?,?,?,?,?,?)",params![call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write.total,tokens.reasoning,self.details.is_some(),id,name,self.requested,self.requested,self.connection,self.session_tag,self.context_counts,call,if self.session_tag.is_some(){self.run_hash}else{None},tokens.cache_write.short,tokens.cache_write.long,tokens.cache_write.status()])?;
+                let combo = self.combo.as_ref();
+                db.execute(
+                    "INSERT INTO call_logs(
+                       id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,
+                       duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,
+                       has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,combo_step_id,
+                       combo_execution_key,account,session_tag,context_token_counts,correlation_id,native_run_hash,
+                       tokens_cache_creation_5m,tokens_cache_creation_1h,cache_creation_tier_status
+                     ) VALUES(
+                       ?1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'POST',?2,?3,?4,?5,?6,?7,?8,
+                       ?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,
+                       coalesce(?19,(SELECT name FROM combos WHERE name=?18)),?20,?21,
+                       (SELECT name FROM provider_connections WHERE id=?8),?22,?23,?1,?24,?25,?26,?27
+                     )",
+                    params![
+                        call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,
+                        elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write.total,tokens.reasoning,
+                        self.details.is_some(),id,name,self.requested,combo.map(|c|&c.name),
+                        combo.map(|c|&c.step_id),combo.map(|c|&c.execution_key),self.session_tag,self.context_counts,
+                        if self.session_tag.is_some(){self.run_hash}else{None},tokens.cache_write.short,
+                        tokens.cache_write.long,tokens.cache_write.status()
+                    ]
+                )?;
                 if id.is_some()
                     && !crate::billing::flat_rate(&self.provider)
                     && let Some(rates) = rates

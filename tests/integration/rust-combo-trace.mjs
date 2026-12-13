@@ -147,6 +147,43 @@ export async function checkComboTrace({ base, api, cookie, jwt }) {
     );
     await check(large, ["candidate-0"]);
     await read(id);
+    // The response stream finishes before its usage write. Wait for the
+    // final invocation, then check the list, search and detail contracts.
+    async function logs(query = "") {
+      const response = await api("usage/call-logs" + query, { headers });
+      assert.equal(response.status, 200);
+      return response.json();
+    }
+    const deadline = Date.now() + 5000;
+    let all;
+    do {
+      all = await logs();
+      if (all.some((r) => r.comboName === large.name)) break;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    } while (Date.now() < deadline);
+    const direct = all.find((r) => r.model === "direct");
+    assert.equal(direct.comboStepId, null);
+    assert.equal(direct.comboExecutionKey, null);
+    const largeRow = all.find((r) => r.comboName === large.name);
+    assert.equal(largeRow.comboStepId, "entry-0");
+    assert.equal(largeRow.comboExecutionKey, "entry-0");
+    const [failed, passed] = resolveComboTargets(nested, combos);
+    for (const target of [failed, passed]) {
+      const rows = await logs("?search=" + encodeURIComponent(target.executionKey));
+      assert.equal(rows.length, 1);
+      const row = rows[0];
+      assert.equal(row.comboName, nested.name);
+      assert.equal(row.comboStepId, target.stepId);
+      assert.equal(row.comboExecutionKey, target.executionKey);
+      assert.equal(row.status, target === failed ? 503 : 200);
+      const response = await api("usage/call-logs/" + row.id, { headers });
+      assert.equal(response.status, 200);
+      const detail = await response.json();
+      assert.equal(detail.comboStepId, row.comboStepId);
+      assert.equal(detail.comboExecutionKey, row.comboExecutionKey);
+    }
+    assert.equal(all.filter((r) => r.comboName === locked.name && r.model === "missing").length, 1);
+    console.log("Combo step ids and nested execution keys in call logs, search and details passed");
     console.log(
       "Combo trace auth, direct bypass, 7 recorded invocations, SSE, fallback, model lockout and terminal failure passed"
     );

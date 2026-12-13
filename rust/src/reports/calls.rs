@@ -8,14 +8,14 @@ fn view(row: &Value) -> Value {
         "tokens":{"in":row["tokensIn"].as_u64().unwrap_or_default(),"out":row["tokensOut"].as_u64().unwrap_or_default(),
             "cacheRead":row["tokensCacheRead"],"cacheWrite":row["tokensCacheCreation"],"reasoning":row["tokensReasoning"]},
         "sourceFormat":row["sourceFormat"],"targetFormat":row["targetFormat"],"error":row["error"],
-        "comboName":row["comboName"],"apiKeyId":row["apiKeyId"],"apiKeyName":row["apiKeyName"],
+        "comboName":row["comboName"],"comboStepId":row["comboStepId"],"comboExecutionKey":row["comboExecutionKey"],"apiKeyId":row["apiKeyId"],"apiKeyName":row["apiKeyName"],
         "hasPipelineDetails":row["hasPipelineDetails"]==1
     })
 }
 pub(super) fn list(db: &Connection, q: &QueryMap, limit: u32) -> Result<Value> {
     let mut sql=String::from("SELECT id,timestamp,method,path,status,model,requested_model,provider,account,duration,
     tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,source_format,target_format,
-    error,combo_name,api_key_id,api_key_name,has_pipeline_details,length(request_body)>0 has_request_body,
+    error,combo_name,combo_step_id,combo_execution_key,api_key_id,api_key_name,has_pipeline_details,length(request_body)>0 has_request_body,
     length(response_body)>0 has_response_body FROM call_logs WHERE 1");
     let mut values = vec![];
     for (field, columns) in [
@@ -34,6 +34,8 @@ pub(super) fn list(db: &Connection, q: &QueryMap, limit: u32) -> Result<Value> {
                 "api_key_name",
                 "api_key_id",
                 "combo_name",
+                "combo_step_id",
+                "combo_execution_key",
                 "CAST(status AS TEXT)",
             ],
         ),
@@ -109,6 +111,7 @@ fn filters_and_detail() -> Result<()> {
     db.execute_batch(include_str!(
         "../../schema/018_call_logs_detailed_tokens.sql"
     ))?;
+    crate::bootstrap::ensure_call_columns(&db)?;
     db.execute_batch("INSERT INTO call_logs(id,timestamp,status,requested_model,api_key_id,tokens_cache_read,tokens_cache_creation,tokens_reasoning,request_body,error) VALUES('a','now',200,'alias','key-id',7,2,3,'{}','error')")?;
     let filters = QueryMap::from([
         ("search".into(), "200".into()),

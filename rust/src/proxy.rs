@@ -962,6 +962,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 && app.server.is_some()
                 && !policy.as_ref().is_some_and(|p| p.no_log);
             let attempt = usage::Attempt {
+                combo: trace.as_ref().and_then(|tr| tr.call_target(pos)),
                 _ticket: ticket,
                 run_hash: run_hash.clone(),
                 session_tag: (measure

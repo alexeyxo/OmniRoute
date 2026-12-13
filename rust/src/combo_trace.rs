@@ -70,7 +70,13 @@ pub(crate) struct Trace {
     steps: Vec<Step>,
 }
 
+pub(crate) struct CallTarget {
+    pub name: String,
+    pub execution_key: String,
+    pub step_id: String,
+}
 struct Step {
+    leaf: String,
     id: String,
     target: String,
     decided: bool,
@@ -108,7 +114,7 @@ fn collect_steps(
     combo: &Combo,
     path: &str,
     depth: usize,
-    steps: &mut HashMap<Target, (String, String)>,
+    steps: &mut HashMap<Target, (String, String, String)>,
 ) {
     if depth > 3 || !combo.is_active {
         return;
@@ -118,7 +124,7 @@ fn collect_steps(
         let nested = snapshot.combos.iter().find(|c| c.name == name);
         let id = entry.step_id(&combo.name, index, nested.is_some());
         let step = if path.is_empty() {
-            id
+            id.clone()
         } else {
             format!("{path}>{id}")
         };
@@ -135,13 +141,22 @@ fn collect_steps(
             if let Ok(target) = snapshot.routes.target(model, None) {
                 steps
                     .entry(target)
-                    .or_insert_with(|| (step, name.to_owned()));
+                    .or_insert_with(|| (step, id, name.to_owned()));
             }
         }
     }
 }
 
 impl Trace {
+    pub(crate) fn call_target(&self, index: usize) -> Option<CallTarget> {
+        let step = self.steps.get(index)?;
+        Some(CallTarget {
+            name: self.combo_name.clone(),
+            execution_key: step.id.clone(),
+            step_id: step.leaf.clone(),
+        })
+    }
+
     pub(crate) fn begin(snapshot: &Snapshot, name: &str, targets: &[Target]) -> Option<Self> {
         let combo = snapshot.combos.iter().find(|c| c.name == name)?;
         let mut by_target = HashMap::new();
@@ -151,12 +166,14 @@ impl Trace {
             .take(MAX_EVENTS)
             .enumerate()
             .map(|(index, t)| {
-                let (id, target) = by_target.remove(t).unwrap_or_else(|| {
+                let (id, leaf, target) = by_target.remove(t).unwrap_or_else(|| {
                     let provider = &snapshot.routes.providers[t.index];
                     let target = format!("{}/{}", provider.alias, t.model);
-                    (crate::admin::step_id(name, "model", index, &target), target)
+                    let key = crate::admin::step_id(name, "model", index, &target);
+                    (key.clone(), key, target)
                 });
                 Step {
+                    leaf,
                     id,
                     target,
                     decided: false,
@@ -278,6 +295,7 @@ mod tests {
         let mut tr = trace(1);
         tr.steps = (0..MAX_EVENTS + 1)
             .map(|n| Step {
+                leaf: n.to_string(),
                 id: n.to_string(),
                 target: "lab/a".into(),
                 decided: false,
