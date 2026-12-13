@@ -61,6 +61,10 @@ try {
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
+    const { checkUsageReceipts } = await import("./usage-receipts.mjs");
+    await checkUsageReceipts({ api, cookie, base, dbs });
+    const { checkKeyQuota } = await import("./key-quota.mjs");
+    await checkKeyQuota({ api, base, cookie, dbs });
     const { checkProviderHealth } = await import("./provider-health.mjs");
     await checkProviderHealth({ api, cookie, base, dbs });
     const { checkRankings } = await import("./rankings.mjs");

@@ -1,3 +1,4 @@
+pub(crate) mod cache_write;
 pub(crate) mod context;
 pub(crate) mod tool_latency;
 use crate::db::Store;
@@ -26,6 +27,7 @@ impl Details {
 }
 pub struct Attempt {
     pub(crate) _ticket: Option<crate::pace::admission::Ticket>,
+    pub run_hash: Option<String>,
     pub session_tag: Option<String>,
     pub context_counts: Option<String>,
     pub billing_team: Option<String>,
@@ -49,8 +51,8 @@ pub struct Attempt {
 struct Tokens {
     tool: tool_latency::Timing,
     reasoning: Option<u64>,
-    cache_read: u64,
-    cache_write: u64,
+    cache_read: Option<u64>,
+    cache_write: cache_write::Receipt,
     input: u64,
     output: u64,
 }
@@ -78,11 +80,9 @@ impl Tokens {
                 .or_else(|| usage["prompt_tokens_details"]["cached_tokens"].as_u64())
                 .or_else(|| usage["input_tokens_details"]["cached_tokens"].as_u64())
             {
-                self.cache_read = n;
+                self.cache_read = Some(n);
             }
-            if let Some(n) = usage["cache_creation_input_tokens"].as_u64() {
-                self.cache_write = n;
-            }
+            self.cache_write.observe(usage);
             if let Some(n) = usage["completion_tokens_details"]["reasoning_tokens"]
                 .as_u64()
                 .or_else(|| usage["output_tokens_details"]["reasoning_tokens"].as_u64())
@@ -112,7 +112,10 @@ impl Attempt {
             }
             let (id, name) = self.key.unzip();
             let mut db = db.unchecked_transaction()?;
-            let price = if self.native {
+            let crate::billing::Charge {
+                amount: price,
+                rates,
+            } = if self.native {
                 crate::billing::charge(
                     &db,
                     id.as_deref()
@@ -123,12 +126,31 @@ impl Attempt {
                     tokens.output,
                 )?
             } else {
-                0.
+                Default::default()
             };
             if self.native
                 && (200..300).contains(&status)
                 && let Some(key) = id.as_deref()
             {
+                let separate_reasoning = tokens
+                    .reasoning
+                    .filter(|n| *n > tokens.output)
+                    .unwrap_or_default();
+                let billable = tokens
+                    .input
+                    .saturating_add(tokens.output)
+                    .saturating_add(separate_reasoning);
+                crate::quota::key::record(
+                    &db,
+                    key,
+                    billable,
+                    self.private,
+                    if crate::billing::flat_rate(&self.provider) {
+                        Some(0.)
+                    } else {
+                        rates.map(|_| price)
+                    },
+                )?;
                 crate::quota::record(
                     &db,
                     key,
@@ -174,7 +196,7 @@ impl Attempt {
             }
             db.execute("INSERT INTO usage_history(api_key_id,api_key_name,provider,model,connection_id,tokens_input,tokens_output,tokens_cache_read,tokens_cache_creation,status,success,latency_ms,ttft_ms,timestamp)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
-                params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write,status.to_string(),(200..300).contains(&status),elapsed,first])?;
+                params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read.unwrap_or_default(),tokens.cache_write.total.unwrap_or_default(),status.to_string(),(200..300).contains(&status),elapsed,first])?;
             if self.native {
                 if let Some(team) = &self.billing_team {
                     db.execute("UPDATE usage_history SET billing_team_id=?,calculated_cost_usd=?,tokens_reasoning=? WHERE id=last_insert_rowid()",params![team,team_cost,tokens.reasoning])?;
@@ -187,7 +209,19 @@ impl Attempt {
                     db.execute("INSERT OR REPLACE INTO key_value(namespace,key,value) SELECT 'lkgp',name||':'||coalesce(nullif(id,''),name),json_quote(?2) FROM combos WHERE name=?1",params![self.requested,self.provider])?;
                 }
                 let call = self.call_id;
-                db.execute("INSERT INTO call_logs(id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,account,session_tag,context_token_counts) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'POST',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT name FROM combos WHERE name=?),(SELECT name FROM provider_connections WHERE id=?),?,?)",params![call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write,tokens.reasoning,self.details.is_some(),id,name,self.requested,self.requested,self.connection,self.session_tag,self.context_counts])?;
+                db.execute("INSERT INTO call_logs(id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,account,session_tag,context_token_counts,correlation_id,native_run_hash,tokens_cache_creation_5m,tokens_cache_creation_1h,cache_creation_tier_status) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'POST',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,(SELECT name FROM combos WHERE name=?),(SELECT name FROM provider_connections WHERE id=?),?,?,?,?,?,?,?)",params![call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write.total,tokens.reasoning,self.details.is_some(),id,name,self.requested,self.requested,self.connection,self.session_tag,self.context_counts,call,if self.session_tag.is_some(){self.run_hash}else{None},tokens.cache_write.short,tokens.cache_write.long,tokens.cache_write.status()])?;
+                if id.is_some()
+                    && !crate::billing::flat_rate(&self.provider)
+                    && let Some(rates) = rates
+                {
+                    db.execute("INSERT INTO request_cost_ledger(api_key_id,provider,model,tokens_input,tokens_output,
+                        tokens_cache_read,tokens_cache_creation,tokens_reasoning,unit_price_input,unit_price_output,
+                        amount_usd,success,timestamp,request_id)
+                        SELECT api_key_id,provider,model,coalesce(tokens_in,0),coalesce(tokens_out,0),
+                        coalesce(tokens_cache_read,0),coalesce(tokens_cache_creation,0),coalesce(tokens_reasoning,0),
+                        ?,?,?,?,timestamp,correlation_id FROM call_logs WHERE id=?",
+                        params![rates.0,rates.1,price,(200..300).contains(&status),call])?;
+                }
                 db.execute(
                     "INSERT INTO native_route_events(call_id,cost,attempt) VALUES(?,?,?)",
                     params![call, price, self.attempt],

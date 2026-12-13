@@ -25,6 +25,9 @@ pub(crate) fn estimate(
     input: u64,
     output: u64,
 ) -> Result<Option<f64>> {
+    Ok(rates(db, provider, model)?.map(|(a, b)| (a * input as f64 + b * output as f64) / 1e6))
+}
+fn rates(db: &Connection, provider: &str, model: &str) -> Result<Option<(f64, f64)>> {
     // Look up just this model on the request path, even with a large synced catalog.
     let rate:Value=db.query_row("SELECT coalesce((SELECT m.value FROM key_value k, json_each(k.value) m
         WHERE k.key=? AND m.key=? AND k.namespace IN ('pricing','models_dev_pricing','pricing_synced')
@@ -38,20 +41,26 @@ pub(crate) fn estimate(
     if !rate.is_object() {
         return Ok(None);
     }
-    let cost = (rate["input"].as_f64().unwrap_or_default() * input as f64
-        + rate["output"].as_f64().unwrap_or_default() * output as f64)
-        / 1e6;
-    Ok(Some(cost))
+    Ok(Some((
+        rate["input"].as_f64().unwrap_or_default(),
+        rate["output"].as_f64().unwrap_or_default(),
+    )))
 }
-pub fn charge(
+#[derive(Default)]
+pub(crate) struct Charge {
+    pub amount: f64,
+    pub rates: Option<(f64, f64)>,
+}
+pub(crate) fn charge(
     db: &Connection,
     key: Option<&str>,
     provider: &str,
     model: &str,
     input: u64,
     output: u64,
-) -> Result<f64> {
-    let price = estimate(db, provider, model, input, output)?;
+) -> Result<Charge> {
+    let rates = rates(db, provider, model)?;
+    let price = rates.map(|(a, b)| (a * input as f64 + b * output as f64) / 1e6);
     let cost = price.unwrap_or_default();
     if let Some(key) = key {
         if price.is_none() && (input > 0 || output > 0) {
@@ -59,7 +68,10 @@ pub fn charge(
         }
         db.execute("INSERT INTO domain_cost_history(api_key_id,cost,timestamp) VALUES(?,?,unixepoch('subsec')*1000)",params![key,cost])?;
     }
-    Ok(cost)
+    Ok(Charge {
+        amount: cost,
+        rates,
+    })
 }
 mod budget;
 pub(crate) use budget::{Denial, blocked, flat_rate, reset_all};

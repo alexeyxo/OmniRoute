@@ -151,9 +151,14 @@ pub(crate) fn authorize_client(
         true,
     )?;
     Ok(policy.map_err(|status| match rejected {
-        Some(budget) => teams::denied(&budget, anthropic),
+        Some(Rejection::Team(budget)) => teams::denied(&budget, anthropic),
+        Some(Rejection::Quota(message)) => (status, Json(json!({"error":{"message":message,"type":"rate_limit_error","code":"rate_limit_exceeded"}}))).into_response(),
         None => error(status, "API key rejected or request limit reached"),
     }))
+}
+enum Rejection {
+    Team(Value),
+    Quota(&'static str),
 }
 enum Identity {
     Secret(String),
@@ -164,7 +169,7 @@ fn authorize_identity(
     identity: Identity,
     session: Option<String>,
     count: bool,
-    rejected: &mut Option<Value>,
+    rejected: &mut Option<Rejection>,
     client: bool,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
     let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
@@ -212,7 +217,7 @@ fn authorize_identity(
         && let Some(team) = &billing_team
         && let Some(budget) = teams::blocked(&tx, team)?
     {
-        *rejected = Some(budget);
+        *rejected = Some(Rejection::Team(budget));
         tx.commit()?;
         return Ok(Err(StatusCode::BAD_REQUEST));
     }
@@ -222,6 +227,11 @@ fn authorize_identity(
         None
     };
     if !client && budget_denial.is_some() {
+        tx.commit()?;
+        return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
+    }
+    if count && let Some(message) = quota::key::denial(&tx, &id)? {
+        *rejected = Some(Rejection::Quota(message));
         tx.commit()?;
         return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
     }

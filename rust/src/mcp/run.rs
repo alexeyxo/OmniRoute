@@ -320,7 +320,7 @@ async fn search_and_pricing_tools() -> Result<()> {
         assert_eq!(sync["modelCount"], 2);
         let price = app
             .store
-            .run(|db| billing::charge(db, None, "cx", "mcp-fixture", 1000000, 0))
+            .run(|db| billing::charge(db, None, "cx", "mcp-fixture", 1000000, 0).map(|v| v.amount))
             .await?;
         assert_eq!(price, if dry { 0. } else { 2. });
     }

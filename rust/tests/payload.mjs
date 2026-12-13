@@ -89,6 +89,26 @@ export async function checkPayload({ base, api, cookie }) {
     const body = JSON.parse(raw);
     received.push(body);
     const message = body.messages[0].content;
+    if (message === "run-receipt") {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const chunks = [
+        {
+          choices: [],
+          usage: {
+            prompt_tokens: 23,
+            cache_read_input_tokens: 8,
+            cache_creation: { ephemeral_5m_input_tokens: 12 },
+          },
+        },
+        {
+          choices: [],
+          usage: { completion_tokens: 4, cache_creation: { ephemeral_1h_input_tokens: 2 } },
+        },
+      ];
+      for (const event of chunks) res.write("data: " + JSON.stringify(event) + "\n\n");
+      res.end("data: [DONE]\n\n");
+      return;
+    }
     if (message === "hold-concurrency-stream") {
       streams.push(res);
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -176,6 +196,93 @@ export async function checkPayload({ base, api, cookie }) {
     assert.equal(received.length, 0);
     await both({ filter: [] });
     await both();
+    const checkRun = async (value, runId) => {
+      const response = await fetch(base + "/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + value,
+          "x-omniroute-session-id": runId,
+        },
+        body: JSON.stringify({
+          model: "rules/model",
+          stream: true,
+          messages: [{ role: "user", content: "run-receipt" }],
+        }),
+      });
+      const raw = await response.text();
+      assert.equal(response.status, 200, raw);
+      assert(raw.includes("[DONE]"));
+      received.shift();
+      const costs = await api("usage/by-run?run_id=" + encodeURIComponent(runId), { headers });
+      assert.equal(costs.status, 200);
+      return (await costs.json()).rows;
+    };
+    const price = await api("pricing", {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ rules: { model: { input: 1, output: 2 } } }),
+    });
+    assert.equal(price.status, 200);
+    const measured = await create("keys", {
+      name: "Quota receipt",
+      allowedModels: ["rules/model"],
+    });
+    const quotaPath = "usage/key-quota";
+    const limits = (body) => create(quotaPath, { apiKeyId: measured.id, ...body });
+    await limits({ rpmLimit: 0.1, tpmLimit: 1, monthlyAmountUsd: 0.00002 });
+    const ledger = await checkRun(measured.key, "fixture/run-1");
+    assert.equal(ledger.length, 1);
+    assert.equal(ledger[0].tokensInput, 23);
+    assert.equal(ledger[0].tokensOutput, 4);
+    assert.equal(ledger[0].tokensCacheRead, 8);
+    assert.equal(ledger[0].tokensCacheCreation, 14);
+    assert.equal(ledger[0].amountUsd, 0.000031);
+    const blocked = async (reason) => {
+      const before = received.length;
+      const response = await fetch(base + "/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + measured.key },
+        body: JSON.stringify({
+          model: "rules/model",
+          messages: [{ role: "user", content: "must not dispatch" }],
+        }),
+      });
+      assert.equal(response.status, 429);
+      const error = await response.json();
+      assert.equal(error.error.message, reason);
+      assert.equal(received.length, before);
+    };
+    await blocked("Token-per-minute quota exceeded for this API key");
+    await limits({ tpmLimit: null });
+    await blocked("Request-per-minute quota exceeded for this API key");
+    await limits({ rpmLimit: 0 });
+    await blocked("Monthly USD quota exceeded for this API key");
+    await limits({ monthlyAmountUsd: 1 });
+    const privacy = await create("keys", {
+      name: "Private Run",
+      noLog: true,
+      allowedModels: ["rules/model"],
+    });
+    assert.deepEqual(await checkRun(privacy.key, "fixture/run-private"), []);
+    const cache = await (await api("usage/cache-health?model=rules%2Fmodel", { headers })).json();
+    assert.equal(cache.cacheWrite5mTotal, 12);
+    assert.equal(cache.cacheWrite1hTotal, 2);
+    assert.equal(
+      (await api("pricing?provider=rules&model=model", { method: "DELETE", headers })).status,
+      200
+    );
+    assert.deepEqual(await checkRun(measured.key, "fixture/unpriced"), []);
+    await blocked(
+      "Monthly USD quota cannot be enforced: a model without a price was used this month"
+    );
+    assert.equal(
+      (await api(quotaPath + "?apiKeyId=" + measured.id, { method: "DELETE", headers })).status,
+      200
+    );
+    console.log(
+      "Live SSE session costs, split cache counters, private runs and key quota enforcement passed"
+    );
     const { checkModelLocks } = await import("./model-locks.mjs");
     await checkModelLocks({
       base,

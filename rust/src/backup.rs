@@ -301,6 +301,9 @@ async fn backups(
                 dest.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;
                 dest.execute_batch(include_str!("../schema/native020_key_groups.sql"))?;
                 dest.execute_batch(include_str!("../schema/native021_model_intelligence.sql"))?;
+                dest.execute_batch(include_str!("../schema/native022_request_cost_ledger.sql"))?;
+                dest.execute_batch(include_str!("../schema/native023_key_quota.sql"))?;
+                bootstrap::ensure_call_columns(&dest)?;
                 job_registry::register(&dest)?;
                 let mut output = database_counts(&dest)?;
                 output["success"] = json!(true);
@@ -576,6 +579,10 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "compression_engine_breakdown",
         "compression_run_telemetry",
         "native_route_events",
+        "request_cost_ledger",
+        "api_key_quota_limits",
+        "api_key_quota_counters",
+        "native_private_monthly_spend",
         "request_detail_logs",
         "proxy_registry",
         "proxy_assignments",

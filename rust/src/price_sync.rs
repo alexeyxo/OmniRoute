@@ -376,7 +376,7 @@ mod tests {
         let (p, _) = convert(&data, Source::Lite, false)?;
         assert_eq!(p["cx"].len(), 1);
         persist(&db, Source::Lite, p, None, json!({}))?;
-        let charge = || billing::charge(&db, None, "cx", "test", 1000000, 0);
+        let charge = || billing::charge(&db, None, "cx", "test", 1000000, 0).map(|v| v.amount);
         assert_eq!(charge()?, 2.);
         let data = json!({"openai":{"models":{"test":{"cost":{"input":3},"tool_call":true,"limit":{"context":2048}}}}});
         let (p, c) = convert(&data, Source::Models, true)?;

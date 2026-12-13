@@ -106,6 +106,31 @@ fn rejects_foreign_schema() -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn ensure_call_columns(db: &Connection) -> Result<()> {
+    for field in [
+        "session_tag TEXT",
+        "context_token_counts TEXT",
+        "correlation_id TEXT",
+        "native_run_hash TEXT",
+        "tokens_cache_creation_5m INTEGER",
+        "tokens_cache_creation_1h INTEGER",
+        "cache_creation_tier_status TEXT",
+        "cache_write_cost_usd REAL",
+        "cache_write_priced_tokens INTEGER",
+    ] {
+        let (name, _) = field.split_once(' ').unwrap();
+        if !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('call_logs') WHERE name=?)",
+            [name],
+            |r| r.get::<_, bool>(0),
+        )? {
+            db.execute_batch(&format!("ALTER TABLE call_logs ADD COLUMN {field}"))?;
+        }
+    }
+    db.execute_batch("CREATE INDEX IF NOT EXISTS idx_cl_native_run ON call_logs(native_run_hash) WHERE native_run_hash IS NOT NULL")?;
+    Ok(())
+}
+
 pub fn init(dir: &Path, port: u16) -> Result<Server> {
     if !dir.exists() {
         let mut b = fs::DirBuilder::new();
@@ -154,11 +179,8 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             [version, name],
         )?;
     }
+    ensure_call_columns(&tx)?;
     for (table, fields) in [
-        (
-            "call_logs",
-            &["session_tag TEXT", "context_token_counts TEXT"][..],
-        ),
         (
             "compression_analytics",
             &[

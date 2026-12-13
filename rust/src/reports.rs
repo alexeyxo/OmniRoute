@@ -1,5 +1,7 @@
+mod cache_health;
 mod calls;
 mod providers;
+mod receipts;
 pub(crate) use providers::ProviderReports;
 mod history;
 use super::*;
@@ -12,6 +14,9 @@ type QueryMap = BTreeMap<String, String>;
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
         .route("/api/provider-stats", get(providers::stats))
+        .route("/api/usage/local-summary", get(receipts::local))
+        .route("/api/usage/by-run", get(receipts::by_run))
+        .route("/api/usage/cache-health", get(cache_health::report))
         .route(
             "/api/settings/checkin",
             get(providers::checkin).patch(providers::checkin),

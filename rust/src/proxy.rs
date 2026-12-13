@@ -166,6 +166,15 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         && suffix.is_none())
     .then(|| keys::devices::Device::from_headers(req.headers()));
     let session = cache.relay_session(req.headers());
+    // Relay namespaces remain scoped to the authenticated client. Use a
+    // separate digest for exact run lookups without logging the raw header.
+    let run_hash = req
+        .headers()
+        .get("x-omniroute-session-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.encode_utf16().count() <= 256)
+        .map(keys::secret::fingerprint);
     let mut tags = app
         .server
         .as_ref()
@@ -838,6 +847,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
                 && !policy.as_ref().is_some_and(|p| p.no_log);
             let attempt = usage::Attempt {
                 _ticket: ticket,
+                run_hash: run_hash.clone(),
                 session_tag: (measure
                     && std::env::var("OMNIROUTE_DISABLE_CONVERSATION_TRACKING").as_deref()
                         != Ok("1"))

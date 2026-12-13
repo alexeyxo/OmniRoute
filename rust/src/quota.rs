@@ -18,6 +18,7 @@ mod availability;
 mod combos;
 mod enforce;
 mod history;
+pub(crate) mod key;
 mod usage;
 pub(crate) use enforce::record;
 mod pools;
@@ -31,6 +32,10 @@ static SPEC: LazyLock<Value> = LazyLock::new(|| {
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/api/providers/quota-windows", get(availability::handle))
+        .route(
+            "/api/usage/key-quota",
+            get(key::handle).post(key::handle).delete(key::handle),
+        )
         .route("/api/usage/availability", get(availability::handle))
         .route("/api/settings/banked-reset-auto/history", get(handle))
         .route("/api/quota/groups", get(handle).post(handle))
