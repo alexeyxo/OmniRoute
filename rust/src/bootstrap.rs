@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use std::{env, fs, io::Write, path::Path};
 const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 pub struct Server {
+    pub(crate) relay: crate::native::relay::Runtime,
     pub(crate) passkey_challenges: crate::auth::ceremony::Challenges,
     pub(crate) login_attempts: crate::auth::Attempts,
     pub(crate) conversations: crate::conversations::Pending,
@@ -307,6 +308,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     db.execute_batch(crate::maintenance::SCHEMA)?;
     Ok(Server {
         passkey_challenges: Default::default(),
+        relay: Default::default(),
         login_attempts: Default::default(),
         handoffs: Default::default(),
         key_devices: Default::default(),

@@ -28,8 +28,12 @@
  * @see src/app/api/v1/relay/chat/completions/route.ts (the TS relay fallback)
  */
 
+import { admitRelayRequest } from "../admission";
 import { CORS_HEADERS, handleCorsOptions } from "@/shared/utils/cors";
-import { stripSensitiveResponseHeaders } from "@omniroute/open-sse/utils/upstreamResponseHeaders";
+import {
+  stripSensitiveResponseHeaders,
+  stripStaleEncodingHeaders,
+} from "@omniroute/open-sse/utils/upstreamResponseHeaders";
 import { createInjectionGuard } from "@/middleware/promptInjectionGuard";
 import { wouldRefuseAgent } from "@/lib/guardrails/agentGuard/enforcement";
 import * as log from "@/sse/utils/logger";
@@ -140,14 +144,7 @@ export async function POST(request: Request) {
     const tokenHash = hashToken(rawToken);
     const token = getRelayTokenByHash(tokenHash);
     if (!token) {
-      recordRelayUsage("unknown", {
-        requestId: request.headers.get("x-request-id") || undefined,
-        status: "auth_failed",
-        statusCode: 401,
-        latencyMs: Date.now() - startTime,
-        clientIp,
-        userAgent,
-      });
+      // relay_logs and relay_rate_limits require an existing token foreign key.
       return new Response(JSON.stringify(buildErrorBody(401, "Invalid relay token")), {
         status: 401,
         headers: JSON_CORS_HEADERS,
@@ -262,21 +259,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const allowedModels: string[] = JSON.parse(token.allowedModels);
-    if (allowedModels.length > 0 && !allowedModels.includes("*")) {
-      const model = (body as { model?: string }).model || "";
-      const allowed = allowedModels.some(
-        (p) => model === p || (p.endsWith("*") && model.startsWith(p.slice(0, -1)))
-      );
-      if (!allowed) {
-        return new Response(
-          JSON.stringify(buildErrorBody(403, `Model "${model}" not allowed by this relay token`)),
-          { status: 403, headers: JSON_CORS_HEADERS }
-        );
-      }
-    }
+    const refusal = admitRelayRequest(token, body, request, startTime, clientIp, userAgent);
+    if (refusal) return refusal;
 
-    // 3. Decide streaming vs. unary
     const wantsStream = Boolean((body as { stream?: boolean }).stream) && BIFROST_STREAMING_ENABLED;
 
     // 4. Forward to bifrost
@@ -309,6 +294,15 @@ export async function POST(request: Request) {
       });
     } catch (error) {
       clearTimeout(tid);
+      recordRelayUsage(token.id, {
+        reserved: true,
+        requestId: request.headers.get("x-request-id") || undefined,
+        status: "error",
+        statusCode: error instanceof Error && error.name === "AbortError" ? 504 : 502,
+        latencyMs: Date.now() - startTime,
+        clientIp,
+        userAgent,
+      });
       throw error;
     }
 
@@ -317,6 +311,7 @@ export async function POST(request: Request) {
     const recordUsage: RelayUsageRecorder = (status, statusCode) => {
       recordRelayUsage(token.id, {
         requestId: request.headers.get("x-request-id") || undefined,
+        reserved: true,
         status,
         statusCode,
         latencyMs: Date.now() - startTime,
@@ -336,7 +331,7 @@ export async function POST(request: Request) {
       newHeaders.set("Content-Type", upstream.headers.get("Content-Type") ?? "application/json");
     }
 
-    if (wantsStream && upstream.body) {
+    if (upstream.ok && wantsStream && upstream.body) {
       const stream = finalizeReadableStream(upstream.body, (error) => {
         clearTimeout(tid);
         const statusCode = timedOut ? 504 : upstream.status;
@@ -362,14 +357,15 @@ export async function POST(request: Request) {
         sanitizeErrorMessage(parsed.message),
         parsed.responseBody
       );
-      newHeaders.set("Content-Type", "application/json");
+      const errorHeaders = stripStaleEncodingHeaders(newHeaders);
+      errorHeaders.set("Content-Type", "application/json");
       if (parsed.retryAfterMs && parsed.retryAfterMs > 0) {
-        newHeaders.set("Retry-After", String(Math.ceil(parsed.retryAfterMs / 1000)));
+        errorHeaders.set("Retry-After", String(Math.ceil(parsed.retryAfterMs / 1000)));
       }
       recordUsage("error", parsed.statusCode);
       return new Response(JSON.stringify(errorBody), {
         status: parsed.statusCode,
-        headers: newHeaders,
+        headers: errorHeaders,
       });
     }
 

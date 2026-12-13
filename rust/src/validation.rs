@@ -328,7 +328,7 @@ pub fn invalid(details: Vec<Value>) -> Response {
         .into_response()
 }
 
-fn kind(v: Option<&Value>) -> &'static str {
+pub(crate) fn kind(v: Option<&Value>) -> &'static str {
     match v {
         None => "undefined",
         Some(Value::Null) => "null",

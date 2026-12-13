@@ -1,6 +1,7 @@
 mod cloud_agents;
 mod discovery_results;
 pub(crate) mod management;
+pub(crate) mod relay;
 use super::*;
 use axum::http::{Method, header};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -18,6 +19,7 @@ pub(super) const CORS: [(&str, &str); 2] = [
 type Map = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
+        .merge(relay::routes())
         .route(
             "/api/admin/concurrency",
             get(pace::admission::handle).post(pace::admission::handle),
@@ -207,6 +209,19 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             .allows(client)
     {
         return error(StatusCode::FORBIDDEN, "IP is not allowed");
+    }
+    if relay::matches(&path) {
+        // Relay uses its own credentials, after the common host, origin and peer checks.
+        let mut response = next.run(req).await;
+        if cross && let Some(origin) = origin {
+            response
+                .headers_mut()
+                .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+            response
+                .headers_mut()
+                .append(header::VARY, HeaderValue::from_static("Origin"));
+        }
+        return response;
     }
     if path == "/api/cli/connect" {
         return next.run(req).await;

@@ -43,14 +43,11 @@ fn hash(parts: &[&[u8]]) -> Key {
     }
     h.finalize().into()
 }
-pub fn headers(headers: &HeaderMap, policy: Option<&keys::Policy>) -> RequestCache {
-    if policy.is_some_and(|p| p.no_log) {
-        return RequestCache::default();
-    }
+pub fn headers(headers: &HeaderMap, principal: Option<&str>) -> RequestCache {
     let get = |name: &str| headers.get(name).map_or(&[][..], |v| v.as_bytes());
     let namespace = hash(&[
         b"omniroute-cache-v1",
-        policy.map_or(&[][..], |p| p.id.as_bytes()),
+        principal.map_or(&[][..], str::as_bytes),
         get("authorization"),
         get("x-api-key"),
         get("cookie"),

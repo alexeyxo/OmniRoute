@@ -117,6 +117,8 @@ try {
         });
         const localPreflight =
           route === "/a2a" ||
+          route === "/api/v1/relay/chat/completions" ||
+          route === "/api/v1/relay/chat/completions/bifrost" ||
           route === "/api/free-provider-rankings" ||
           route === "/api/free-tier/summary" ||
           route.startsWith("/api/radar/") ||
@@ -129,6 +131,7 @@ try {
               ? "*"
               : localPreflight ||
                   route.startsWith("/api/playground/presets") ||
+                  route === "/api/v1/provider-plugin-manifest" ||
                   route.startsWith("/api/v1/agents/")
                 ? null
                 : origin) &&

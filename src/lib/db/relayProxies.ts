@@ -239,7 +239,8 @@ export function toggleRelayToken(id: string, enabled: boolean): RelayToken | nul
 
 export function checkRateLimit(
   tokenId: string,
-  existingToken?: RelayToken
+  existingToken?: RelayToken,
+  now = Math.floor(Date.now() / 1000)
 ): {
   allowed: boolean;
   remaining: number;
@@ -254,7 +255,6 @@ export function checkRateLimit(
     token = rowToCamel(row) as unknown as RelayToken;
   }
 
-  const now = Math.floor(Date.now() / 1000);
   const minuteWindow = Math.floor(now / 60) * 60;
   const dayWindow = Math.floor(now / 86400) * 86400;
 
@@ -290,10 +290,36 @@ export function checkRateLimit(
   return { allowed: true, remaining, resetIn: 60 - (now % 60) };
 }
 
+// Reserve before awaiting a sidecar or the local inference pipeline. A shared
+// SQLite write lock makes the check atomic across both paths and processes.
+export function reserveRelayRequest(token: RelayToken): ReturnType<typeof checkRateLimit> | null {
+  const db = getDbInstance();
+  let result: ReturnType<typeof checkRateLimit> | null = null;
+  db.immediate(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const current = getRelayTokenByHash(token.tokenHash);
+    if (
+      !current ||
+      current.allowedModels !== token.allowedModels ||
+      (current.expiresAt && current.expiresAt < now)
+    )
+      return;
+    result = checkRateLimit(token.id, current, now);
+    if (result.allowed) {
+      db.prepare(
+        `INSERT INTO relay_rate_limits (token_id,window_start,request_count,cost)
+        VALUES (?,?,1,0) ON CONFLICT(token_id,window_start) DO UPDATE SET request_count=request_count+1`
+      ).run(token.id, now - (now % 60));
+    }
+  });
+  return result;
+}
+
 export function recordRelayUsage(
   tokenId: string,
   params: {
     requestId?: string;
+    reserved?: boolean;
     model?: string;
     promptTokens?: number;
     completionTokens?: number;
@@ -309,16 +335,17 @@ export function recordRelayUsage(
   const now = Math.floor(Date.now() / 1000);
   const minuteWindow = Math.floor(now / 60) * 60;
 
-  // Update rate limit window
-  db.prepare(
-    `
+  // Forwarded requests were already charged when admitted.
+  if (!params.reserved)
+    db.prepare(
+      `
     INSERT INTO relay_rate_limits (token_id, window_start, request_count, cost)
     VALUES (?, ?, 1, ?)
     ON CONFLICT(token_id, window_start) DO UPDATE SET
       request_count = request_count + 1,
       cost = cost + ?
   `
-  ).run(tokenId, minuteWindow, params.cost || 0, params.cost || 0);
+    ).run(tokenId, minuteWindow, params.cost || 0, params.cost || 0);
 
   // Update last_used_at
   db.prepare("UPDATE relay_tokens SET last_used_at = ? WHERE id = ?").run(now, tokenId);

@@ -170,6 +170,11 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .map(|p| p.id.as_str())
         .or_else(|| {
             req.extensions()
+                .get::<Arc<native::relay::Principal>>()
+                .map(|p| p.0.as_str())
+        })
+        .or_else(|| {
+            req.extensions()
                 .get::<mcp::Caller>()
                 .map(|c| c.owner.as_str())
         })
@@ -183,11 +188,12 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
             });
     let cache = if app.server.is_some()
+        && !policy.as_ref().is_some_and(|p| p.no_log)
         && matches!(
             *endpoint,
             "chat/completions" | "messages" | "completions" | "responses"
         ) {
-        cache::headers(req.headers(), policy.as_ref())
+        cache::headers(req.headers(), principal.as_deref())
     } else {
         cache::RequestCache::default()
     };

@@ -6,6 +6,7 @@
  * to the internal OmniRoute chat completions pipeline.
  */
 
+import { admitRelayRequest } from "./admission";
 import { CORS_HEADERS, handleCorsOptions } from "@/shared/utils/cors";
 import { stripSensitiveResponseHeaders } from "@omniroute/open-sse/utils/upstreamResponseHeaders";
 import { handleChat } from "@/sse/handlers/chat";
@@ -64,6 +65,7 @@ function recordUsage(
   statusCode: number
 ) {
   recordRelayUsage(tokenId, {
+    reserved: true,
     requestId: request.headers.get("x-request-id") || undefined,
     status,
     statusCode,
@@ -226,14 +228,7 @@ async function postHandler(request: Request) {
     const tokenHash = hashToken(rawToken);
     const token = getRelayTokenByHash(tokenHash);
     if (!token) {
-      recordRelayUsage("unknown", {
-        requestId: request.headers.get("x-request-id") || undefined,
-        status: "auth_failed",
-        statusCode: 401,
-        latencyMs: Date.now() - startTime,
-        clientIp,
-        userAgent,
-      });
+      // relay_logs and relay_rate_limits require an existing token foreign key.
       return new Response(JSON.stringify(buildErrorBody(401, "Invalid relay token")), {
         status: 401,
         headers: JSON_CORS_HEADERS,
@@ -291,59 +286,42 @@ async function postHandler(request: Request) {
     }
 
     // 3. Clone request and forward to internal handler
-    const cloned = request.clone();
-
-    let parsedBody: unknown = null;
-
-    // Prompt injection guard (same as main endpoint)
-    try {
-      parsedBody = await cloned.json().catch(() => null);
-      if (parsedBody) {
-        const { blocked, result } = injectionGuard(parsedBody);
-        if (blocked) {
-          recordRelayUsage(token.id, {
-            requestId: request.headers.get("x-request-id") || undefined,
-            status: "error",
-            statusCode: 400,
-            latencyMs: Date.now() - startTime,
-            clientIp,
-            userAgent,
-          });
-          const injectionBody = buildErrorBody(
-            400,
-            "Request blocked: potential prompt injection detected"
-          );
-          return new Response(
-            JSON.stringify({
-              ...injectionBody,
-              detections: result.detections.length,
-            }),
-            { status: 400, headers: JSON_CORS_HEADERS }
-          );
-        }
-
-        // Check allowed models
-        const allowedModels: string[] = JSON.parse(token.allowedModels);
-        if (allowedModels.length > 0 && !allowedModels.includes("*")) {
-          const model = (parsedBody as { model?: string }).model || "";
-          const allowed = allowedModels.some(
-            (p) => model === p || (p.endsWith("*") && model.startsWith(p.slice(0, -1)))
-          );
-          if (!allowed) {
-            // Echo the requested model string back through buildErrorBody so any
-            // accidental path/stack leakage in `model` is sanitized.
-            return new Response(
-              JSON.stringify(
-                buildErrorBody(403, `Model "${model}" not allowed by this relay token`)
-              ),
-              { status: 403, headers: JSON_CORS_HEADERS }
-            );
-          }
-        }
-      }
-    } catch {
-      // Continue even if guard fails
+    const parsedBody: unknown = await request
+      .clone()
+      .json()
+      .catch(() => null);
+    if (parsedBody === null) {
+      return new Response(JSON.stringify(buildErrorBody(400, "Invalid JSON body")), {
+        status: 400,
+        headers: JSON_CORS_HEADERS,
+      });
     }
+    const { blocked, result } = injectionGuard(parsedBody);
+    if (blocked) {
+      recordRelayUsage(token.id, {
+        requestId: request.headers.get("x-request-id") || undefined,
+        status: "error",
+        statusCode: 400,
+        latencyMs: Date.now() - startTime,
+        clientIp,
+        userAgent,
+      });
+      const injectionBody = buildErrorBody(
+        400,
+        "Request blocked: potential prompt injection detected"
+      );
+      return new Response(
+        JSON.stringify({
+          ...injectionBody,
+          detections: result.detections.length,
+        }),
+        { status: 400, headers: JSON_CORS_HEADERS }
+      );
+    }
+
+    // Check allowed models
+    const refusal = admitRelayRequest(token, parsedBody, request, startTime, clientIp, userAgent);
+    if (refusal) return refusal;
 
     const backend = resolveRelayRoutingBackend();
     const bifrostConfig = getBifrostRoutingConfig();
@@ -404,6 +382,7 @@ async function postHandler(request: Request) {
     const latencyMs = Date.now() - startTime;
     recordRelayUsage(token.id, {
       requestId: request.headers.get("x-request-id") || undefined,
+      reserved: true,
       status: response.status < 500 ? "success" : "error",
       statusCode: response.status,
       latencyMs,
