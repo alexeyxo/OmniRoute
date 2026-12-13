@@ -63,8 +63,15 @@ fn due(db: &Connection) -> Result<Vec<(String, String)>> {
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?)
 }
-async fn renew(app: &App) -> Result<()> {
+pub(crate) async fn renew(app: &App) -> Result<i64> {
+    if env::var("OMNIROUTE_DISABLE_TOKEN_HEALTHCHECK")
+        .is_ok_and(|s| s == "1" || s.eq_ignore_ascii_case("true"))
+        || env::var("NEXT_PHASE").as_deref() == Ok("phase-production-build")
+    {
+        return Ok(0);
+    }
     let jobs = app.store.run(due).await?;
+    let swept = jobs.len() as i64;
     stream::iter(jobs)
         .for_each_concurrent(4, |(id, previous)| async move {
             let result = oauth::renew(app.clone(), id.to_owned(), Some(previous.to_owned())).await;
@@ -76,7 +83,7 @@ async fn renew(app: &App) -> Result<()> {
             }
         })
         .await;
-    Ok(())
+    Ok(swept)
 }
 fn failure(db: &Connection, id: &str, previous: &str) -> Result<()> {
     db.execute("INSERT INTO native_refresh_failures(connection_id,attempts,retry_at)
@@ -122,7 +129,6 @@ pub fn start(app: &App) {
                 db.execute("DELETE FROM context_handoffs WHERE julianday(expires_at)<=julianday('now')",[])?;
                 cache::cleanup(db)
             }).await;
-            tokio::select! {_=other.changed()=>break,result=renew(&app)=>if let Err(e)=result{eprintln!("Provider health check failed: {e}")}}
             wait = Duration::from_secs(60);
         }
     });

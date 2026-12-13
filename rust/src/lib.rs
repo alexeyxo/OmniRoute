@@ -36,6 +36,7 @@ mod flags;
 mod gamification;
 mod handoff;
 mod ip_filter;
+mod job_registry;
 mod jobs;
 mod keys;
 mod kiro;
@@ -395,6 +396,7 @@ fn router(state: App) -> Result<Router> {
     if state.server.is_some() {
         price_sync::start(&state);
         maintenance::start(&state);
+        job_registry::start(&state);
         jobs::start(&state);
         app = app.merge(native::routes());
     }

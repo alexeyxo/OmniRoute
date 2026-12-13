@@ -21,6 +21,7 @@ const env = {
   STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
   API_PORT: "0",
+  OMNIROUTE_LOG_EXPORT_CRON: "0 0 1 " + (((new Date().getUTCMonth() + 1) % 12) + 1) + " *",
   OMNIROUTE_BATCH_POLL_MS: "60000",
 };
 await mkdir(reference);
@@ -108,6 +109,10 @@ try {
     await checkResetHistory({ base, api, cookie, dbs });
     const { checkLogExport } = await import("./log-export.mjs");
     await checkLogExport({ base, api, cookie, dbs });
+    const { checkDelivery } = await import("./log-delivery.mjs");
+    await checkDelivery({ base, api, cookie, dbs });
+    const { checkJobRegistry } = await import("./job-registry.mjs");
+    await checkJobRegistry({ base, api, cookie, dbs });
     const { checkReasoning } = await import("./reasoning.mjs");
     await checkReasoning({ base, api, cookie, dbs });
     const { checkGamification } = await import("./gamification.mjs");

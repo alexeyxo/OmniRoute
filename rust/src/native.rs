@@ -42,6 +42,7 @@ pub fn routes() -> Router<App> {
         .merge(reasoning::routes())
         .merge(gamification::routes())
         .merge(log_export::routes())
+        .merge(job_registry::routes())
         .merge(teams::routes())
         .merge(preferences::routes())
         .merge(provider_options::routes())

@@ -1,4 +1,264 @@
 {
+  "bigQueryTable": {
+    "fields": [
+      {
+        "name": "id",
+        "type": "STRING",
+        "mode": "REQUIRED"
+      },
+      {
+        "name": "timestamp",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "method",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "path",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "status",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "model",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "requested_model",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "provider",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "provider_display",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "account",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "connection_id",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "duration_ms",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "ttft_ms",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "tokens_in",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "tokens_out",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "usage_evidence",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "usage_estimated",
+        "type": "BOOL",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "tokens_cache_read",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "tokens_cache_write",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "tokens_reasoning",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "tokens_compressed",
+        "type": "INT64",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "cache_source",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "request_type",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "source_format",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "target_format",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "api_key_id",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "api_key_name",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "combo_name",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "combo_step_id",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "combo_execution_key",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "error_summary",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "error_type",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "correlation_id",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "session_tag",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "model_pinned",
+        "type": "BOOL",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "detail_state",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "has_request_body",
+        "type": "BOOL",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "has_response_body",
+        "type": "BOOL",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "has_pipeline_details",
+        "type": "BOOL",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "request_body",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "response_body",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_route_decision",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_client_request",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_openai_request",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_provider_request",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_provider_response",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_client_response",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "pipeline_error",
+        "type": "STRING",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "bodies_truncated",
+        "type": "BOOL",
+        "mode": "NULLABLE"
+      },
+      {
+        "name": "exported_at",
+        "type": "TIMESTAMP",
+        "mode": "NULLABLE"
+      }
+    ]
+  },
+  "clustering": [
+    "api_key_name",
+    "provider",
+    "model",
+    "status"
+  ],
   "types": [
     {
       "id": "bigquery",

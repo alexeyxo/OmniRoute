@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 export async function checkLogExport({ api, base, cookie, dbs }) {
+  const { getJobRegistry } = await import("../../src/lib/jobRegistry/index.ts");
+  const { registerLogExportJob } = await import("../../src/lib/jobs/logExportJob.ts");
+  registerLogExportJob(getJobRegistry());
   const ids = new Map();
   const { decrypt } = await import("../../src/lib/db/encryption.ts");
   let checks = 0;

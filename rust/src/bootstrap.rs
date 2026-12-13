@@ -7,6 +7,9 @@ pub struct Server {
     pub handoffs: crate::handoff::Pending,
     pub devices: crate::oauth::Devices,
     pub vacuum_lock: std::sync::Arc<tokio::sync::Mutex<()>>,
+    pub job_timers: [std::sync::Arc<tokio::sync::Notify>; 2],
+    pub job_runs: crate::job_registry::Runs,
+    pub active_exports: std::sync::Mutex<std::collections::HashSet<String>>,
     pub limits_lock: tokio::sync::Mutex<()>,
     pub refresh_locks: [tokio::sync::Mutex<()>; 64],
     pub cache: crate::cache::Cache,
@@ -256,6 +259,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     let machine = tx.query_row("SELECT value FROM db_meta WHERE key='machineId'", [], |r| {
         r.get(0)
     })?;
+    crate::job_registry::register(&tx)?;
     tx.commit()?;
     db.execute_batch(crate::cache::SCHEMA)?;
     db.execute_batch(crate::maintenance::SCHEMA)?;
@@ -263,6 +267,9 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         handoffs: Default::default(),
         devices: Default::default(),
         vacuum_lock: Default::default(),
+        job_timers: Default::default(),
+        job_runs: Default::default(),
+        active_exports: Default::default(),
         limits_lock: Default::default(),
         refresh_locks: std::array::from_fn(|_| Default::default()),
         cache: Default::default(),

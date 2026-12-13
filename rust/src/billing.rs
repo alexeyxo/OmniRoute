@@ -62,7 +62,7 @@ pub fn charge(
     Ok(cost)
 }
 mod budget;
-pub(crate) use budget::{Denial, blocked, flat_rate};
+pub(crate) use budget::{Denial, blocked, flat_rate, reset_all};
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/pricing", get(handle).patch(handle).delete(handle))

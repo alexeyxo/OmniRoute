@@ -8,13 +8,27 @@ use chrono::{SecondsFormat, Utc};
 use rusqlite::{Connection, params};
 use std::{collections::BTreeMap, sync::LazyLock};
 use uuid::Uuid;
+mod bigquery;
+mod otlp;
+mod runner;
+mod schedule;
+mod source;
 mod validate;
+pub(crate) use schedule::{due, expression, run_all};
 
 static SPEC: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../schema/log-export.json")).unwrap());
 const MASK: &str = "__stored__";
 pub(crate) fn routes() -> Router<App> {
     Router::new()
+        .route(
+            "/api/log-export/destinations/{id}/test",
+            post(runner::execute),
+        )
+        .route(
+            "/api/log-export/destinations/{id}/run",
+            post(runner::execute),
+        )
         .route("/api/log-export/types", get(handle))
         .route("/api/log-export/status", get(handle))
         .route("/api/log-export/destinations", get(handle).post(handle))
@@ -162,9 +176,7 @@ async fn handle(
                     let mut value =
                         json!({"destinations":all.into_iter().map(view).collect::<Vec<_>>()});
                     if uri.path() == "/api/log-export/status" {
-                        // No export scheduler is registered in the native job registry yet.
-                        value["job"] = Value::Null;
-                        value["runs"] = json!([]);
+                        schedule::status(&tx, &mut value)?;
                         value["maxCallLogRowId"] = json!(max_id(&tx)?);
                     }
                     value

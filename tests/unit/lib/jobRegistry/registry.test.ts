@@ -761,7 +761,11 @@ for (const type of ["interval", "cron"] as const) {
     if (type === "cron") t.mock.timers.tick(1000);
     await settle();
     assert.equal(calls, 1);
-    assert.equal(errors.mock.callCount(), 1);
+    // Node 22 can emit its one-time MockTimers warning through console.error.
+    const logged = errors.mock.calls
+      .map((call) => String(call.arguments[0]))
+      .filter((message) => !message.includes("ExperimentalWarning: The MockTimers API"));
+    assert.deepEqual(logged, ["[JobRegistry] Failed to prune runs for j:"]);
 
     fault.recover();
     t.mock.timers.tick(1000);

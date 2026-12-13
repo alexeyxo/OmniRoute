@@ -294,6 +294,8 @@ async fn backups(
                 dest.restore("main", &file, None::<fn(rusqlite::backup::Progress)>)?;
                 dest.execute_batch(crate::cache::SCHEMA)?;
                 dest.execute_batch(crate::maintenance::SCHEMA)?;
+                dest.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;
+                job_registry::register(&dest)?;
                 let mut output = database_counts(&dest)?;
                 output["success"] = json!(true);
                 output["restored"] = json!(true);
@@ -516,6 +518,8 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "user_badges",
         "audit_log",
         "log_export_destinations",
+        "jobs",
+        "job_runs",
         "xp_audit_log",
         "xp_action_counts",
         "token_ledger",
@@ -590,6 +594,8 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
     dashboard::values(&tx, "settings")?;
     dashboard::combo_rows(&tx)?;
     log_export::check_import(&tx, secrets)?;
+    tx.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;
+    job_registry::register(&tx)?;
     for row in native::rows(
         &tx,
         "SELECT api_key credential,access_token oauth,refresh_token refresh FROM provider_connections",

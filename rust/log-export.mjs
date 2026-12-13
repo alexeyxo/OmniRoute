@@ -1,3 +1,7 @@
+import {
+  BIGQUERY_TABLE_SCHEMA,
+  BIGQUERY_CLUSTERING_FIELDS,
+} from "../src/lib/logExport/destinations/bigquery.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
@@ -19,6 +23,8 @@ function fields(schema) {
   ]);
 }
 const spec = {
+  bigQueryTable: BIGQUERY_TABLE_SCHEMA,
+  clustering: BIGQUERY_CLUSTERING_FIELDS,
   types: describeLogExportDestinationTypes(),
   create: fields(createDestinationSchema),
   update: fields(updateDestinationSchema),

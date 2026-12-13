@@ -113,6 +113,27 @@ impl Budget {
     }
 }
 
+pub(crate) fn reset_all(db: &Connection) -> Result<i64> {
+    let tx = db.unchecked_transaction()?;
+    let now = Utc::now();
+    let ids = tx
+        .prepare("SELECT api_key_id FROM domain_budgets")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let count = || {
+        tx.query_row("SELECT count(*) FROM domain_budget_reset_logs", [], |r| {
+            r.get::<_, i64>(0)
+        })
+    };
+    let before = count()?;
+    for id in ids {
+        Budget::load(&tx, &id, now)?;
+    }
+    let resets = count()? - before;
+    tx.commit()?;
+    Ok(resets)
+}
+
 pub(super) fn unpriced(db: &Connection, id: &str) -> Result<()> {
     if let Some(b) = Budget::load(db, id, Utc::now())?
         && let Some(start) = b.periods().map(|i| b.windows[i].0).max()
