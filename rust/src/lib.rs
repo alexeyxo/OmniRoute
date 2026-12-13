@@ -29,6 +29,7 @@ mod compression;
 mod config;
 mod connections;
 mod console;
+mod conversations;
 mod dashboard;
 mod database;
 mod db;

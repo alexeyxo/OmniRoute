@@ -427,7 +427,7 @@ export interface MultiTurnConversationRow extends AgenticConversationRow {
  * them permanently invisible despite having a rich multi-turn transcript
  * (2026-08-06, request 1785975096139-6627d2 / conv_36fff6fa...: turn_count=1,
  * 398 real conversation_turn_nodes rows). Joined to each
- * conversation's most recent call_logs row (by MAX(timestamp) per
+ * conversation's most recent call_logs row (by timestamp, then rowid per
  * session_tag) in a single query rather than one lookup per row, since this
  * is a list view that can have many conversations.
  */
@@ -485,14 +485,10 @@ const MULTI_TURN_CONVERSATION_SELECT = `
          latest.artifact_relpath as last_artifact_relpath,
          latest.api_key_id as last_api_key_id
   FROM agentic_conversations ac
-  LEFT JOIN (
-    SELECT cl1.id, cl1.session_tag, cl1.model, cl1.provider, cl1.status,
-           cl1.artifact_relpath, cl1.api_key_id
-    FROM call_logs cl1
-    WHERE cl1.timestamp = (
-      SELECT MAX(cl2.timestamp) FROM call_logs cl2 WHERE cl2.session_tag = cl1.session_tag
-    )
-  ) latest ON latest.session_tag = ac.id
+  LEFT JOIN call_logs latest ON latest.rowid = (
+    SELECT rowid FROM call_logs WHERE session_tag = ac.id
+    ORDER BY timestamp DESC, rowid DESC LIMIT 1
+  )
 `;
 
 /**

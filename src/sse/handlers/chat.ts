@@ -21,14 +21,12 @@ import {
   getProviderCredentialsWithQuotaPreflight,
   markAccountUnavailable,
   buildExhaustionOptions,
-  isValidApiKey,
   extractSessionAffinityKey,
 } from "../services/auth";
 import { resolveClientApiKey } from "../services/clientApiKeyResolver";
 import {
   getRuntimeProviderProfile,
   clearModelLock,
-  lockModel,
   recordModelLockoutFailure,
   isDailyQuotaExhausted,
 } from "@omniroute/open-sse/services/accountFallback.ts";
@@ -59,7 +57,6 @@ import { resolveCcDiscoveryAliasStrip } from "@/lib/ccDiscoveryAliasResolve";
 import { handleComboChat, shouldSkipConnDisable } from "@omniroute/open-sse/services/combo.ts";
 import "./chat/syncedModelsReader";
 import type { ComboLike, SingleModelTarget } from "@omniroute/open-sse/services/combo/types.ts";
-import { mergeAbortSignals } from "@omniroute/open-sse/executors/base.ts";
 import { resolveRequestAutoControls } from "@omniroute/open-sse/services/autoCombo/requestControls.ts";
 import { isVerifiedNativeCodexRequest } from "@omniroute/open-sse/config/codexIdentity.ts";
 import { runWithTurnExecutionOwnership } from "@omniroute/open-sse/handlers/chatCore/turnExecutionContext.ts";
@@ -139,7 +136,6 @@ import {
   comboTargetCredentialProviderId,
   checkPipelineGates,
   checkResourcePressureBeforeProviderWork,
-  executeChatWithBreaker,
   findShadowedCompatibleNode,
   handleNoCredentials,
   safeResolveProxy,
@@ -161,6 +157,7 @@ import {
   resolveClientSessionId,
   resolveConversationId,
 } from "@omniroute/open-sse/services/conversationTracker.ts";
+import { resolveNoLogEnabled } from "@omniroute/open-sse/handlers/chatCore/headers.ts";
 import { isRequestShapeError } from "../services/requestShape";
 import {
   classifyProviderBreakerResult,
@@ -227,12 +224,10 @@ import {
 } from "./chatCredentialSelection.ts";
 import { RequestTelemetry, recordTelemetry } from "../../shared/utils/requestTelemetry";
 import { generateRequestId } from "../../shared/utils/requestId";
-import { logAuditEvent } from "../../lib/compliance/index";
 import { authorizeRequiredApiKeyStream } from "@/shared/utils/requiredApiKeyTransport";
 import { enforceApiKeyPolicy } from "../../shared/utils/apiKeyPolicy";
 import { rejectIfMeteredBudgetExceeded } from "@/lib/usage/meteredBudgetPolicy";
 import { hasProviderQuotaBypassScope } from "../../shared/constants/apiKeyPolicyScopes";
-import { cloneBoundedForLog } from "@omniroute/open-sse/utils/requestLogger.ts";
 import { handleInternalUsageCommand } from "@/lib/usage/internalUsageCommand";
 import {
   applyTaskAwareRouting,
@@ -978,6 +973,7 @@ async function handleAdmittedChat(
   let conversationId: string | null = null;
   try {
     ({ conversationId } = await resolveConversationId({
+      noLog: resolveNoLogEnabled(apiKeyInfo, request.headers),
       body: body as Record<string, unknown>,
       model: modelStr,
       apiKeyId: apiKeyInfo?.id ?? null,
@@ -1056,7 +1052,6 @@ async function handleAdmittedChat(
   // T05 — Task-Aware Smart Routing
   // Detect the semantic task type and optionally route to the optimal model
   let resolvedModelStr = modelStr;
-  let taskRouteInfo: { taskType: string; wasRouted: boolean } | null = null;
   if (getTaskRoutingConfig().enabled) {
     telemetry.startPhase("task-route");
     const tr = applyTaskAwareRouting(modelStr, body);
@@ -1070,7 +1065,6 @@ async function handleAdmittedChat(
     } else if (tr.taskType !== "chat") {
       log.debug("T05", `Task-Aware: detected="${tr.taskType}" (no override configured)`);
     }
-    taskRouteInfo = { taskType: tr.taskType, wasRouted: tr.wasRouted };
     telemetry.endPhase();
   }
 
@@ -1952,7 +1946,6 @@ async function handleSingleModelChat(
   let requestRetryLastError = null;
   let requestRetryLastErrorCode: string | null = null; // see chat/retryErrorCode.ts
   let requestRetryLastStatus = null;
-  let requestRetryLastCooldownMs = 0;
   // Bug #3758: per-request counter bounding the early-close (STREAM_EARLY_EOF)
   // re-attempt to exactly one for the whole request. Declared outside both retry
   // loops so it can never reset and loop.
@@ -2020,7 +2013,6 @@ async function handleSingleModelChat(
     const excludedConnectionIds = new Set<string>(agy.on ? agy.attempted : []);
     let lastError = requestRetryLastError;
     let lastStatus = requestRetryLastStatus;
-    let lastCooldownMs = requestRetryLastCooldownMs;
     let preselectedCredentials = initialPreselectedCredentials;
     initialPreselectedCredentials = null;
 
@@ -2813,7 +2805,7 @@ async function handleSingleModelChat(
 
       if (isAntigravityStreamReadinessFailure) {
         const classificationError = resolveStreamReadinessClassificationError(result);
-        const { shouldFallback, cooldownMs } = await markAccountUnavailable(
+        const { shouldFallback } = await markAccountUnavailable(
           credentials.connectionId,
           result.status || HTTP_STATUS.BAD_GATEWAY,
           classificationError,
@@ -2828,10 +2820,6 @@ async function handleSingleModelChat(
             "AUTH",
             `Antigravity connection ${accountId}... produced no useful stream content, trying fallback connection`
           );
-          if (Number.isFinite(cooldownMs) && cooldownMs > 0) {
-            lastCooldownMs = cooldownMs;
-            requestRetryLastCooldownMs = cooldownMs;
-          }
           if (runtimeOptions.sessionAffinityKey) {
             try {
               const affinity = getSessionAccountAffinity(
@@ -2864,7 +2852,7 @@ async function handleSingleModelChat(
           result.errorCode === ANTIGRAVITY_PRE_RESPONSE_TIMEOUT_CODE);
 
       if (isAntigravityPreResponseTimeout) {
-        const { shouldFallback, cooldownMs } = await markAccountUnavailable(
+        const { shouldFallback } = await markAccountUnavailable(
           credentials.connectionId,
           result.status,
           result.error || ANTIGRAVITY_PRE_RESPONSE_TIMEOUT_CODE,
@@ -2879,10 +2867,6 @@ async function handleSingleModelChat(
             "AUTH",
             `Antigravity connection ${accountId}... timed out before response headers, trying fallback connection`
           );
-          if (Number.isFinite(cooldownMs) && cooldownMs > 0) {
-            lastCooldownMs = cooldownMs;
-            requestRetryLastCooldownMs = cooldownMs;
-          }
           if (runtimeOptions.sessionAffinityKey) {
             try {
               const affinity = getSessionAccountAffinity(
@@ -3158,8 +3142,8 @@ async function handleSingleModelChat(
             })
           : null;
 
-      const { shouldFallback, cooldownMs } = skipConnectionDisable
-        ? { shouldFallback: false, cooldownMs: 0 }
+      const { shouldFallback } = skipConnectionDisable
+        ? { shouldFallback: false }
         : await runWithCodexResponseFence(result.response, () =>
             markAccountUnavailable(
               credentials.connectionId,
@@ -3201,10 +3185,6 @@ async function handleSingleModelChat(
       // stream-readiness / pre-response-timeout and account-semaphore paths above
       // already apply.
       if (shouldFallback && !hasForcedConnection) {
-        if (Number.isFinite(cooldownMs) && cooldownMs > 0) {
-          lastCooldownMs = cooldownMs;
-          requestRetryLastCooldownMs = cooldownMs;
-        }
         log.warn("AUTH", `Account ${accountId}... unavailable (${result.status}), trying fallback`);
         // #6219: evict the sticky pin when its account fails over, so it is not reused.
         // Connection matching preserves pins for other healthy accounts.

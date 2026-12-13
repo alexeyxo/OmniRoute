@@ -94,6 +94,10 @@ try {
     await checkCatalog({ base, cookie, api });
     const { checkDiscovery } = await import("./discovery.mjs");
     await checkDiscovery({ base, cookie, dbs });
+    const { checkFindings } = await import("./discovery-results.mjs");
+    await checkFindings({ api, base, cookie, dbs });
+    const { checkConversations } = await import("./conversations.mjs");
+    await checkConversations({ api, base, cookie, dbs });
     const { checkProviderStats } = await import("./provider-stats.mjs");
     await checkProviderStats({ base, api, cookie, dbs });
     const { checkConnectionHealth } = await import("./resilience-connections.mjs");

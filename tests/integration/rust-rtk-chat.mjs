@@ -10,6 +10,7 @@ import {
 
 export async function chatChecks(base, cookie) {
   const sent = [];
+  const hold = {};
   const provider = createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -24,6 +25,12 @@ export async function chatChecks(base, cookie) {
         choices: [{ index: 0, delta: { content: "stream-ok" }, finish_reason: null }],
       };
       res.write("data: " + JSON.stringify(chunk) + "\n\n");
+      if (payload.messages?.at(-1)?.content === "hold SSE") {
+        await new Promise((resolve) => {
+          hold.release = resolve;
+          res.once("close", resolve);
+        });
+      }
       res.end("data: [DONE]\n\n");
       return;
     }
@@ -273,6 +280,8 @@ export async function chatChecks(base, cookie) {
     configuration = await settings({ memoizeCompressionResults: false, rtkConfig: config });
     await checkMemo(first, false);
     await snapshot(1, 5);
+    const { conversationChat } = await import("./rust-conversations.mjs");
+    const verifyConversations = await conversationChat({ base, cookie, send, hold });
     const { checkCcrChat } = await import("./rust-ccr-chat.mjs");
     const verifyRestart = await checkCcrChat({ base, cookie, send, settings, sent });
     await settings({ exclusions: ["de*"] });
@@ -280,7 +289,10 @@ export async function chatChecks(base, cookie) {
     await settings({ exclusions: [], engines: { rtk: { enabled: false } } });
     await compare(result(), "engine:rtk", false);
     console.log(checks + " RTK requests verified at loopback provider");
-    return verifyRestart;
+    return async (origin) => {
+      await verifyConversations(origin);
+      await verifyRestart(origin);
+    };
   } finally {
     provider.close();
     provider.closeAllConnections();

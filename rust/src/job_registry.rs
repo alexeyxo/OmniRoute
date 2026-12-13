@@ -1,7 +1,7 @@
 // Native handlers share the same job and run-history tables as the web dashboard.
 use super::*;
 use axum::{
-    extract::{Path, Request},
+    extract::Path,
     http::{HeaderMap, Uri},
 };
 use chrono::{SecondsFormat, Utc};
@@ -226,26 +226,7 @@ pub(crate) fn routes() -> Router<App> {
         .route("/api/jobs/{id}/disable", post(action))
         .route("/api/jobs/{id}/runs", get(action))
         .route("/api/jobs/{id}/run-now", post(action))
-        .route_layer(axum::middleware::from_fn(local))
-}
-async fn local(req: Request, next: axum::middleware::Next) -> Response {
-    let direct = req
-        .extensions()
-        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
-        .is_some_and(|ip| ip.0.ip().to_canonical().is_loopback());
-    if !direct
-        || [
-            "forwarded",
-            "x-forwarded-for",
-            "x-real-ip",
-            "x-forwarded-host",
-        ]
-        .iter()
-        .any(|h| req.headers().contains_key(*h))
-    {
-        return error(StatusCode::FORBIDDEN, "Local access required");
-    }
-    next.run(req).await
+        .route_layer(axum::middleware::from_fn(crate::native::direct_local))
 }
 fn failed(message: &str) -> Response {
     (StatusCode::INTERNAL_SERVER_ERROR,Json(json!({"error":{"message":message,"type":"server_error","code":"internal_server_error"}}))).into_response()

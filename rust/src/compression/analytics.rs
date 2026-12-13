@@ -105,7 +105,8 @@ fn breakdown(db: &Connection, window: &str) -> Result<Value> {
     let cutoff = instant(Utc::now() - Duration::days(if window == "day" { 1 } else { 7 }));
     let scope = if window == "session" {
         format!(
-            "session_tag=(SELECT session_tag FROM call_logs WHERE {MEASURED}
+            "coalesce(native_context_tag,session_tag)=(SELECT coalesce(native_context_tag,session_tag)
+            FROM call_logs WHERE {MEASURED}
             AND session_tag IS NOT NULL ORDER BY timestamp DESC,id DESC LIMIT 1)"
         )
     } else {

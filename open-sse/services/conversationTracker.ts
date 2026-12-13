@@ -61,6 +61,7 @@ interface CanonicalTurn {
 }
 
 export interface ResolveConversationIdInput {
+  noLog?: boolean;
   body: JsonRecord | null | undefined;
   model: string | null;
   apiKeyId: string | null;
@@ -621,7 +622,7 @@ function reconnectToCandidates(
 export async function resolveConversationId(
   input: ResolveConversationIdInput
 ): Promise<ResolveConversationIdResult> {
-  if (process.env.OMNIROUTE_DISABLE_CONVERSATION_TRACKING === "1") {
+  if (input.noLog || process.env.OMNIROUTE_DISABLE_CONVERSATION_TRACKING === "1") {
     return { conversationId: null, isNewConversation: false };
   }
 

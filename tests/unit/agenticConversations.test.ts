@@ -25,6 +25,7 @@ const {
   updateAgenticConversation,
   touchOrCreateExternalConversation,
   listMultiTurnConversations,
+  getMultiTurnConversationById,
   getConversationTurnIndex,
   insertConversationTurnNodes,
   getConversationTurnPage,
@@ -274,6 +275,19 @@ test("listMultiTurnConversations only returns conversations with >= 2 actual tur
   assert.equal(found?.lastCallLogId, "multi-turn-2");
   assert.equal(found?.lastModel, "gemma-4");
   assert.equal(found?.lastProvider, "gemini");
+
+  // Two completed attempts can share a millisecond. Return one summary,
+  // with the same latest request in both the table and the modal.
+  db.prepare("INSERT INTO call_logs (id,timestamp,status,session_tag) VALUES (?,?,?,?)").run(
+    "multi-turn-3",
+    "2026-03-01T00:01:00.000Z",
+    201,
+    multi.id
+  );
+  const matches = listMultiTurnConversations().rows.filter((r) => r.id === multi.id);
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0]?.lastCallLogId, "multi-turn-3");
+  assert.deepEqual(getMultiTurnConversationById(multi.id), matches[0]);
 });
 
 test("resolveCallLogIdsByCorrelationIds bulk-resolves correlation_id to call_logs.id", () => {

@@ -3,6 +3,7 @@ use rusqlite::Connection;
 use std::{env, fs, io::Write, path::Path};
 const MIGRATIONS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/migrations.rs"));
 pub struct Server {
+    pub(crate) conversations: crate::conversations::Pending,
     pub(crate) ccr: std::sync::Arc<crate::compression::ccr::Blocks>,
     pub(crate) compression_memo: std::sync::Arc<crate::compression::memo::Memo>,
     pub arena: crate::intelligence::Arena,
@@ -117,6 +118,7 @@ pub(crate) fn ensure_call_columns(db: &Connection) -> Result<()> {
         "context_token_counts TEXT",
         "correlation_id TEXT",
         "native_run_hash TEXT",
+        "native_context_tag TEXT",
         "tokens_cache_creation_5m INTEGER",
         "tokens_cache_creation_1h INTEGER",
         "cache_creation_tier_status TEXT",
@@ -286,6 +288,8 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     CREATE TABLE IF NOT EXISTS native_cost(usage_id INTEGER PRIMARY KEY REFERENCES usage_history(id) ON DELETE CASCADE,cost REAL);
     CREATE TABLE IF NOT EXISTS native_requests(key_id TEXT,session TEXT,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS idx_cl_session_tag ON call_logs(session_tag);
+    CREATE INDEX IF NOT EXISTS idx_cl_session_time ON call_logs(session_tag,timestamp);
+    CREATE INDEX IF NOT EXISTS idx_cl_correlation_time ON call_logs(correlation_id,timestamp);
     CREATE INDEX IF NOT EXISTS native_requests_by_key ON native_requests(key_id,at);
     CREATE TABLE IF NOT EXISTS native_audit(id INTEGER PRIMARY KEY,method TEXT,path TEXT,status INTEGER,elapsed INTEGER,created TEXT DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')));
     INSERT OR IGNORE INTO db_meta(key,value) VALUES('machineId',lower(hex(randomblob(16))));")?;
@@ -317,6 +321,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         update_lock: Default::default(),
         sync_lock: Default::default(),
         task_stats: Default::default(),
+        conversations: Default::default(),
         ccr: Default::default(),
         compression_memo: Default::default(),
         pace: Default::default(),

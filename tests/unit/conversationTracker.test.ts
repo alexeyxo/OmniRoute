@@ -144,6 +144,25 @@ test("computeFingerprintHash: identical apiKeyId/model/toolNames produce the sam
   assert.equal(a, b);
 });
 
+test("resolveConversationId: no-log skips both generated and explicit conversation ids", async () => {
+  const { getDbInstance } = await import("../../src/lib/db/core.ts");
+  const db = getDbInstance();
+  const count = () => db.prepare("SELECT count(*) AS total FROM agentic_conversations").get();
+  const before = count();
+  for (const clientSessionIdHeader of [null, "private-session"]) {
+    const result = await resolveConversationId({
+      noLog: true,
+      body: { messages: [{ role: "user", content: "private" }] },
+      model: "fixture",
+      apiKeyId: "fixture-key",
+      clientSessionIdHeader,
+      correlationId: "private-request",
+    });
+    assert.deepEqual(result, { conversationId: null, isNewConversation: false });
+  }
+  assert.deepEqual(count(), before);
+});
+
 test("resolveConversationId: disabled tracking skips database access and message parsing", async () => {
   const { getDbInstance } = await import("../../src/lib/db/core.ts");
   const db = getDbInstance();

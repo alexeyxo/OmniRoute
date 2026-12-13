@@ -202,8 +202,8 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         && suffix.is_none())
     .then(|| keys::devices::Device::from_headers(req.headers()));
     let session = cache.relay_session(req.headers());
-    // Relay namespaces remain scoped to the authenticated client. Use a
-    // separate digest for exact run lookups without logging the raw header.
+    let identity = conversations::Identity::new(req.headers());
+    // Keep the run-receipt digest independent from conversation grouping.
     let run_hash = req
         .headers()
         .get("x-omniroute-session-id")
@@ -573,6 +573,12 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
     let mut group_end = 0;
     let mut locked = false;
     let model_endpoint = matches!(endpoint, "chat/completions" | "messages" | "responses");
+    let conversation =
+        if model_endpoint && !preview && !no_log && summary.is_none() && suffix.is_none() {
+            conversations::start(&app, identity, principal.as_deref(), requested, &body).await
+        } else {
+            None
+        };
     if !preview && model_endpoint && app.server.is_some() && pin.is_none() {
         *trace = Trace::begin(&snapshot, requested, &targets);
     }
@@ -803,7 +809,10 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 {
                     tr.record(pos, None);
                 }
-                return usage::client_response(response, allowance, tags);
+                return conversations::stamp(
+                    usage::client_response(response, allowance, tags),
+                    conversation.as_deref(),
+                );
             }
         };
         let (client, egress) = match egress::client(
@@ -992,7 +1001,11 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 status.as_u16(),
                 401 | 403 | 408 | 409 | 425 | 429 | 500..=599
             );
-        let call_id = uuid::Uuid::new_v4().to_string();
+        let call_id = conversation
+            .as_ref()
+            .filter(|_| !retry || pos + 1 == targets.len())
+            .map(|t| t.call.clone())
+            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let result = if let Some(connection) = &provider.connection {
             let measure =
                 model_endpoint && status == StatusCode::OK && app.server.is_some() && !no_log;
@@ -1000,10 +1013,8 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 combo: trace.as_ref().and_then(|tr| tr.call_target(pos)),
                 _ticket: ticket,
                 run_hash: run_hash.clone(),
-                session_tag: (measure
-                    && std::env::var("OMNIROUTE_DISABLE_CONVERSATION_TRACKING").as_deref()
-                        != Ok("1"))
-                .then(|| session.clone().unwrap_or_else(|| call_id.clone())),
+                conversation: conversation.clone(),
+                context_tag: session.clone(),
                 context_counts: if measure {
                     usage::context::measure(&payload)
                 } else {
@@ -1075,7 +1086,10 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             {
                 relay.complete(&app, provider, &t.model, &body, policy.clone());
             }
-            return usage::client_response(response, allowance, tags);
+            return conversations::stamp(
+                usage::client_response(response, allowance, tags),
+                conversation.as_deref(),
+            );
         }
         last = Some(result);
     }

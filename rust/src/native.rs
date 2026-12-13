@@ -1,3 +1,4 @@
+mod discovery_results;
 use super::*;
 use axum::http::{Method, header};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -45,6 +46,8 @@ pub fn routes() -> Router<App> {
         .merge(gamification::routes())
         .merge(log_export::routes())
         .merge(job_registry::routes())
+        .merge(discovery_results::routes())
+        .merge(conversations::routes())
         .merge(teams::routes())
         .merge(preferences::routes())
         .merge(provider_options::routes())
@@ -114,6 +117,25 @@ fn has_password(s: &Map) -> bool {
 }
 fn initial(s: &Map) -> bool {
     !has_password(s) && s.get("setupComplete") != Some(&Value::Bool(true))
+}
+pub(super) async fn direct_local(req: Request, next: axum::middleware::Next) -> Response {
+    let direct = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .is_some_and(|ip| ip.0.ip().to_canonical().is_loopback());
+    if !direct
+        || [
+            "forwarded",
+            "x-forwarded-for",
+            "x-real-ip",
+            "x-forwarded-host",
+        ]
+        .iter()
+        .any(|h| req.headers().contains_key(*h))
+    {
+        return error(StatusCode::FORBIDDEN, "Local access required");
+    }
+    next.run(req).await
 }
 pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     let t = std::time::Instant::now();

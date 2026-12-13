@@ -1,5 +1,6 @@
 // UI smoke test. Build target/dashboard and the debug executable first.
 import assert from "node:assert/strict";
+import { seedHistory, checkHistoryPage } from "./conversation-ui.mjs";
 import { writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -80,6 +81,7 @@ try {
   await page.waitForURL("**/dashboard**");
   const db = new DatabaseSync(join(dir, "storage.sqlite"));
   try {
+    seedHistory(db);
     db.exec(
       "INSERT INTO a2a_tasks(id,state,skill_id) VALUES('ui-cancel','working','smart-routing'), ('ui-legacy','canceled','smart-routing')"
     );
@@ -167,6 +169,7 @@ try {
     try {
       await page.goto(url + params, { waitUntil: "domcontentloaded", timeout: 15000 });
       await page.locator("#root > *").first().waitFor({ timeout: 6000 });
+      await checkHistoryPage(page, path);
       if (path === "context/rtk") {
         const catalog = page.getByRole("button", { name: /Filter Catalog/i });
         await catalog.waitFor({ timeout: 6000 });
