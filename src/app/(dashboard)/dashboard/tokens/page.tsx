@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert } from "@omniroute/ui-kit/alert";
 import {
@@ -18,6 +18,7 @@ import Button from "@/shared/components/Button";
 import Card from "@/shared/components/Card";
 import Icon from "@/shared/components/Icon";
 import EmptyState from "@/shared/components/EmptyState";
+import Select from "@/shared/components/Select";
 import Input from "@/shared/components/Input";
 
 interface TokenLedgerEntry {
@@ -53,6 +54,38 @@ interface ServerConnection {
 export default function TokensPage() {
   const t = useTranslations("common");
   const locale = useLocale();
+  const [keyOptions, setKeyOptions] = useState<{ value: string; label: string }[]>([]);
+  const [apiKeyId, setApiKeyId] = useState("");
+  const [keysLoading, setKeysLoading] = useState(true);
+  const [keysFailed, setKeysFailed] = useState(false);
+  const latest = useRef(0);
+  const activeKey = useRef("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadKeys() {
+      try {
+        const response = await fetch("/api/keys", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) throw new Error("Failed to load keys");
+        const { keys } = await response.json();
+        if (controller.signal.aborted) return;
+        setKeyOptions(
+          keys.map(({ id, name }: { id: string; name: string }) => ({
+            value: id,
+            label: name ? name + " (" + id.slice(0, 8) + ")" : id,
+          }))
+        );
+        if (keys.length === 1) setApiKeyId(keys[0].id);
+      } catch {
+        if (!controller.signal.aborted) setKeysFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setKeysLoading(false);
+      }
+    }
+    void loadKeys();
+    return () => controller.abort();
+  }, []);
+
   // Balance & History
   const [balance, setBalance] = useState(0);
   const [history, setHistory] = useState<TokenLedgerEntry[]>([]);
@@ -91,43 +124,53 @@ export default function TokensPage() {
   const [serverError, setServerError] = useState("");
 
   const fetchData = useCallback(async () => {
+    // A pending server update or invite revocation can finish after a key change.
+    if (apiKeyId !== activeKey.current) return;
+    const request = ++latest.current;
+    const query = "?" + new URLSearchParams({ apiKeyId });
     try {
       const [transferRes, inviteRes, serverRes] = await Promise.all([
-        fetch("/api/gamification/transfer"),
-        fetch("/api/gamification/invite"),
+        apiKeyId ? fetch("/api/gamification/transfer" + query) : null,
+        apiKeyId ? fetch("/api/gamification/invite" + query) : null,
         fetch("/api/gamification/servers"),
       ]);
 
-      if (transferRes.ok) {
+      if (transferRes?.ok) {
         const data = await transferRes.json();
+        if (request !== latest.current) return;
         setBalance(data.balance ?? 0);
         setHistory(data.history ?? []);
       }
-      if (inviteRes.ok) {
+      if (inviteRes?.ok) {
         const data = await inviteRes.json();
+        if (request !== latest.current) return;
         setInvites(data.invites ?? []);
       }
       if (serverRes.ok) {
         const data = await serverRes.json();
+        if (request !== latest.current) return;
         setServers(data.servers ?? []);
       }
     } catch {
       // silent fail
     } finally {
-      setHistoryLoading(false);
+      if (request === latest.current) setHistoryLoading(false);
     }
-  }, []);
+  }, [apiKeyId]);
 
   useEffect(() => {
+    activeKey.current = apiKeyId;
+    latest.current++;
     const loadTimer = window.setTimeout(() => {
       void fetchData();
     }, 0);
 
     return () => window.clearTimeout(loadTimer);
-  }, [fetchData]);
+  }, [apiKeyId, fetchData]);
 
   const handleTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!apiKeyId) return;
     setTransferLoading(true);
     setTransferMsg(null);
 
@@ -136,7 +179,7 @@ export default function TokensPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fromApiKeyId: "current", // backend resolves from auth
+          fromApiKeyId: apiKeyId,
           toApiKeyId,
           amount: Number(amount),
           reason: reason || undefined,
@@ -166,6 +209,7 @@ export default function TokensPage() {
   };
 
   const handleCreateInvite = async () => {
+    if (!apiKeyId) return;
     setInviteLoading(true);
     setNewInviteCode(null);
     setInviteError("");
@@ -175,7 +219,7 @@ export default function TokensPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          apiKeyId: "current",
+          apiKeyId,
           maxUses: Number(inviteMaxUses) || 1,
         }),
       });
@@ -208,6 +252,7 @@ export default function TokensPage() {
 
   const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!apiKeyId) return;
     setRedeemLoading(true);
     setRedeemMsg(null);
 
@@ -215,7 +260,7 @@ export default function TokensPage() {
       const res = await fetch("/api/gamification/invite/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: redeemCode, apiKeyId: "current" }),
+        body: JSON.stringify({ code: redeemCode, apiKeyId }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -305,6 +350,32 @@ export default function TokensPage() {
     <div className="flex flex-col gap-6">
       <PageHeader compact title={t("tokensPageTitle")} description={t("tokensPageDescription")} />
 
+      <Select
+        native
+        label={t("apiKey")}
+        options={keyOptions}
+        value={apiKeyId}
+        disabled={!keyOptions.length || transferLoading || inviteLoading || redeemLoading}
+        placeholder={keysLoading ? t("loading") : keyOptions.length ? t("apiKey") : t("none")}
+        error={keysFailed ? t("failedToLoad") : undefined}
+        onChange={(event) => {
+          latest.current++;
+          setApiKeyId(event.target.value);
+          setBalance(0);
+          setHistory([]);
+          setInvites([]);
+          setNewInviteCode(null);
+          setTransferMsg(null);
+          setInviteError("");
+          setRedeemMsg(null);
+          setToApiKeyId("");
+          setAmount("");
+          setReason("");
+          setRedeemCode("");
+          setHistoryLoading(true);
+        }}
+      />
+
       {/* Balance */}
       <Card>
         <div className="flex items-center justify-between">
@@ -349,7 +420,7 @@ export default function TokensPage() {
           <Button
             type="submit"
             variant="primary"
-            disabled={transferLoading || !toApiKeyId || !amount}
+            disabled={!apiKeyId || transferLoading || !toApiKeyId || !amount}
             className="justify-self-start"
           >
             {transferLoading ? t("tokensSending") : t("tokensSendTokens")}
@@ -382,7 +453,7 @@ export default function TokensPage() {
               </TableHeader>
               <TableBody>
                 {history.map((entry) => {
-                  const isSent = entry.fromApiKeyId !== "current";
+                  const isSent = entry.fromApiKeyId === apiKeyId;
                   return (
                     <TableRow key={entry.id}>
                       <TableCell>
@@ -429,7 +500,11 @@ export default function TokensPage() {
               min="1"
               className="flex-1"
             />
-            <Button variant="primary" onClick={handleCreateInvite} disabled={inviteLoading}>
+            <Button
+              variant="primary"
+              onClick={handleCreateInvite}
+              disabled={!apiKeyId || inviteLoading}
+            >
               {inviteLoading ? t("tokensCreatingInvite") : t("tokensCreateInvite")}
             </Button>
           </div>
@@ -461,7 +536,11 @@ export default function TokensPage() {
               required
               className="flex-1"
             />
-            <Button type="submit" variant="secondary" disabled={redeemLoading || !redeemCode}>
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={!apiKeyId || redeemLoading || !redeemCode}
+            >
               {redeemLoading ? t("tokensRedeeming") : t("tokensRedeem")}
             </Button>
           </form>
