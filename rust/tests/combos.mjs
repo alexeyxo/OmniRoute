@@ -8,7 +8,15 @@ export async function checkCombos({ api, base, cookie, dbs }) {
   const { invalidateDbCache } = await import("../../src/lib/db/readCache.ts");
   const [rust, ts] = dbs;
   const routes = {};
-  for (const path of ["export", "import", "[id]", "presets", "builder/options", "duplicate"])
+  for (const path of [
+    "auto",
+    "export",
+    "import",
+    "[id]",
+    "presets",
+    "builder/options",
+    "duplicate",
+  ])
     routes[path] = await import("../../src/app/api/combos/" + path + "/route.ts");
   const ids = (db) => db.prepare("SELECT id,name FROM combos ORDER BY name").all();
   const byName = (db, name) => ids(db).find((c) => c.name === name)?.id ?? name;
@@ -45,7 +53,7 @@ export async function checkCombos({ api, base, cookie, dbs }) {
     };
     const target = (db) => "combos/" + (name ? byName(db, name) : path);
     const id = byName(ts, name);
-    const ref = await routes[path][method](
+    const ref = await routes[path.split("?")[0]][method](
       new Request(base + "/api/" + target(ts), {
         ...opts,
         headers: { ...opts.headers, cookie: "auth_token=" + jwt },
@@ -81,7 +89,7 @@ export async function checkCombos({ api, base, cookie, dbs }) {
   const load = (combos, mode = "merge", status = 200) => pair("import", { combos, mode }, status);
   const patch = (name, body, status) => pair("[id]", body, status, name);
   const combo = (name, models = ["openai/gpt-4o"], extra = {}) => ({ name, models, ...extra });
-  for (const route of ["duplicate", "import", "export", "presets", "builder/options"])
+  for (const route of ["auto", "duplicate", "import", "export", "presets", "builder/options"])
     assert.equal(
       (
         await api("combos/" + route, {
@@ -90,6 +98,24 @@ export async function checkCombos({ api, base, cookie, dbs }) {
       ).status,
       401
     );
+  async function checkAuto() {
+    const { combos } = await pair("auto");
+    for (const id of new Set([
+      "auto",
+      "auto/best-coding",
+      "auto/best-free",
+      "auto/best-vision",
+      "auto/llama",
+      "auto/claude-opus",
+      "auto/chat:pro",
+      ...combos.map((c) => c.id),
+    ]))
+      await pair("auto?id=" + encodeURIComponent(id));
+    for (const id of ["", "other", "AUTO"]) await pair("auto?id=" + id, undefined, 400);
+    for (const id of ["auto/", "auto/best", "auto/invalid"])
+      await pair("auto?id=" + encodeURIComponent(id), undefined, 404);
+  }
+  await checkAuto();
   await pair("builder/options");
   await pair("export");
   for (const invalid of [
@@ -236,6 +262,7 @@ export async function checkCombos({ api, base, cookie, dbs }) {
   }
   invalidateDbCache();
   await pair("builder/options");
+  await checkAuto();
   for (const name of [
     "auto/claude-opus",
     "auto/best-coding",
@@ -244,8 +271,22 @@ export async function checkCombos({ api, base, cookie, dbs }) {
     "auto/gpt",
     "auto/fast",
     "auto/cheap",
+    "auto/chaos",
   ])
     await pair("duplicate", { name, strategy: "weighted" }, 201);
+  for (const db of dbs) {
+    db.prepare("UPDATE provider_connections SET api_key=NULL WHERE id='connection'").run();
+    db.prepare(
+      "INSERT INTO provider_connections(id,provider,name,auth_type,access_token,token_expires_at,is_active,created_at,updated_at) VALUES('expired','openai','Expired','oauth','fixture','2000-01-01T00:00:00Z',1,datetime('now'),datetime('now'))"
+    ).run();
+  }
+  invalidateDbCache();
+  const keyless = await pair("auto?id=auto");
+  assert.equal(keyless.candidateCount, 3);
+  assert(keyless.models.every((m) => m.providerId === provider));
+  await pair("auto?id=auto%2Fsubscription");
+  for (const db of dbs) db.prepare("DELETE FROM provider_connections WHERE id='expired'").run();
+  invalidateDbCache();
   await load([combo("with-hidden", [provider + "/local-hidden"])]);
   const builder = await pair("builder/options");
   assert.equal(builder.hiddenComboRefs.length, 1);

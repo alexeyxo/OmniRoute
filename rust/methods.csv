@@ -90,7 +90,7 @@ route,original,registered,missing,excluded
 /api/cloud/models/alias,GET PUT,GET PUT,,
 /api/codex/connect/[token],GET POST,,GET POST,
 /api/combos/[id],DELETE GET PATCH PUT,DELETE GET PATCH PUT,,
-/api/combos/auto,GET,,GET,
+/api/combos/auto,GET,GET,,
 /api/combos/builder/options,GET,GET,,
 /api/combos/decision-preview,POST,,POST,
 /api/combos/duplicate,POST,POST,,

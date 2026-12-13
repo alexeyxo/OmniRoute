@@ -59,6 +59,8 @@ try {
   const { getDbInstance, closeDbInstance } = await import("../../src/lib/db/core.ts");
   const refDb = getDbInstance();
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
+  // The running native server can still hold a WAL write lock during fixture cleanup.
+  dbs[0].exec("PRAGMA busy_timeout = 5000");
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
     // Replace-mode import intentionally removes every visible combo. Run its

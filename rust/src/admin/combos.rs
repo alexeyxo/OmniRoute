@@ -1,3 +1,4 @@
+mod auto;
 mod builder;
 mod duplicate;
 use super::*;
@@ -37,6 +38,7 @@ fn failure(code: &str, status: u16, details: Value) -> Response {
 }
 pub(super) fn routes() -> Router<App> {
     Router::new()
+        .route("/api/combos/auto", get(auto::get_auto))
         .route("/api/combos/builder/options", get(builder::options))
         .route("/api/combos/export", get(handle))
         .route("/api/combos/duplicate", post(handle))

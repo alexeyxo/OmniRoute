@@ -23,9 +23,14 @@ try {
     await import("../open-sse/services/autoCombo/virtualFactory.ts");
   const { DEFAULT_WEIGHTS } = await import("../open-sse/services/autoCombo/scoring.ts");
   const { MODE_PACKS } = await import("../open-sse/services/autoCombo/modePacks.ts");
-  const { AUTO_TEMPLATE_VARIANTS, resolveBuiltinAutoSpec } =
-    await import("../open-sse/services/autoCombo/builtinCatalog.ts");
-  const { AUTO_CATEGORIES, AUTO_TIERS, tierToWeightVariant } =
+  const {
+    AUTO_TEMPLATE_VARIANTS,
+    AUTO_SUFFIX_VARIANTS,
+    AUTO_FAMILY_IDS,
+    resolveBuiltinAutoSpec,
+    resolveBuiltinAutoMaterialization,
+  } = await import("../open-sse/services/autoCombo/builtinCatalog.ts");
+  const { AUTO_CATEGORIES, AUTO_TIERS, tierToWeightVariant, parseAutoSuffix } =
     await import("../open-sse/services/autoCombo/suffixComposition.ts");
   const { VALID_VARIANTS } = await import("../open-sse/services/autoCombo/autoPrefix.ts");
   const { MODEL_FAMILIES } = await import("../open-sse/services/autoCombo/modelFamily.ts");
@@ -33,25 +38,15 @@ try {
   const { getResolvedModelCapabilities, createModelCapabilityResolutionSnapshot } =
     await import("../src/lib/modelCapabilities.ts");
   const snapshot = createModelCapabilityResolutionSnapshot();
-  const templates = {};
-  for (const name of new Set([
-    ...Object.keys(AUTO_TEMPLATE_VARIANTS),
-    "auto/best-vision",
-    "auto/best-multimodal",
-    ...[
-      ...MODEL_FAMILIES,
-      ...VALID_VARIANTS,
-      ...AUTO_CATEGORIES.flatMap((c) => [c, ...AUTO_TIERS.map((t) => c + ":" + t)]),
-    ].map((x) => "auto/" + x),
-  ])) {
-    const spec = resolveBuiltinAutoSpec(name, name.slice(5));
-    if (!spec.variant && !spec.family && !spec.category) continue;
-    if (name === "auto/best-free") spec.tier = "free";
+  const templates = {},
+    materialized = { auto: { pack: "default" } },
+    listing = [];
+  const describe = (spec) => {
     const variant =
       tierToWeightVariant(spec.tier) ||
       spec.variant ||
       (spec.category && spec.category !== "chat" ? "smart" : "default");
-    templates[name] = {
+    return {
       ...spec,
       pack:
         {
@@ -64,7 +59,56 @@ try {
           reliability: "reliability-first",
         }[variant] || "default",
     };
+  };
+  for (const name of new Set([
+    ...Object.keys(AUTO_TEMPLATE_VARIANTS),
+    ...AUTO_SUFFIX_VARIANTS,
+    ...[
+      ...MODEL_FAMILIES,
+      ...VALID_VARIANTS,
+      ...AUTO_CATEGORIES.flatMap((c) => [c, ...AUTO_TIERS.map((t) => c + ":" + t)]),
+    ].map((x) => "auto/" + x),
+  ])) {
+    const suffix = name.slice(5);
+    const resolved = resolveBuiltinAutoMaterialization(name, suffix);
+    if (resolved) materialized[name] = describe({ ...resolved.spec, variant: resolved.variant });
+    const spec = resolveBuiltinAutoSpec(name, suffix);
+    if (!spec.variant && !spec.family && !spec.category) continue;
+    if (name === "auto/best-free") spec.tier = "free";
+    templates[name] = describe(spec);
   }
+  // The dashboard lists flat templates before category aliases. Single-ID
+  // lookups use the catalog resolver, which applies additional tier filters.
+  const title = (s) => s[0].toUpperCase() + s.slice(1);
+  function add(id, name, kind, spec) {
+    if (listing.some((entry) => entry.id === id)) return;
+    listing.push({
+      id,
+      name,
+      kind,
+      variant: kind === "variant" ? (spec.variant ?? null) : null,
+      spec: describe(spec),
+    });
+  }
+  add("auto", "Auto", "variant", {});
+  for (const variant of VALID_VARIANTS)
+    add("auto/" + variant, "Auto " + title(variant), "variant", { variant });
+  for (const [id, variant] of Object.entries(AUTO_TEMPLATE_VARIANTS)) {
+    add(id, "Auto " + title(variant || "chat"), "template", {
+      variant,
+      tier: id === "auto/best-free" ? "free" : undefined,
+    });
+  }
+  for (const id of AUTO_SUFFIX_VARIANTS) {
+    const { valid, category, tier } = parseAutoSuffix(id.slice(5));
+    if (valid)
+      add(id, "Auto " + [category, tier].filter(Boolean).map(title).join(" "), "category", {
+        category,
+        tier,
+      });
+  }
+  for (const id of AUTO_FAMILY_IDS)
+    add(id, "Auto " + title(id.slice(5)), "family", { family: id.slice(5) });
   const { regularCandidates, familyCandidates } = await prepareVirtualAutoComboInputs({
     includeResolvedCapabilities: true,
   });
@@ -76,9 +120,23 @@ try {
     c.resolvedSupportsThinking,
     c.resolvedSupportsVision,
     classifyTier(c.provider, c.model).tier,
+    c.resolvedContextLength,
+    c.resolvedMaxOutputTokens,
+    c.connectionId,
+    c.freeAccessExclusion,
   ];
+  const { CONNECTION_BILLING_CATALOG } =
+    await import("../open-sse/config/connectionBillingCatalog.ts");
   const auto = {
+    billing: CONNECTION_BILLING_CATALOG.map(({ provider, authType, billing, overage }) => ({
+      provider,
+      authType,
+      billing,
+      overage,
+    })),
     templates,
+    listing,
+    materialized,
     weights: { default: DEFAULT_WEIGHTS, ...MODE_PACKS },
     regular: regularCandidates.map(candidate),
     families: familyCandidates.map(candidate),

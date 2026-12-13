@@ -85,6 +85,8 @@ try {
   const { getDbInstance } = await import("../../src/lib/db/core.ts");
   const refDb = getDbInstance();
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
+  // The running native server can still hold a WAL write lock during fixture cleanup.
+  dbs[0].exec("PRAGMA busy_timeout = 5000");
   try {
     const { checkSettingsView } = await import("./settings-view.mjs");
     await checkSettingsView({ cookie, api, base, dbs });
