@@ -19,6 +19,12 @@ const TIERS: [&str; 7] = ["none", "low", "medium", "high", "xhigh", "max", "ultr
 static PREFIXES: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../schema/override-prefixes.json")).unwrap()
 });
+pub(crate) fn provider(name: &str) -> &str {
+    PREFIXES["aliases"]
+        .get(name)
+        .and_then(Value::as_str)
+        .unwrap_or(name)
+}
 static EDGE: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"^[\s\pZ\p{Cc}\p{Cf}]+|[\s\pZ\p{Cc}\p{Cf}]+$").unwrap());
 #[derive(Default)]

@@ -195,6 +195,15 @@ export async function checkPayload({ base, api, cookie }) {
       received,
       connectionId: connection.id,
     });
+    const { checkReasoningDispatch } = await import("./reasoning.mjs");
+    await checkReasoningDispatch({
+      headers,
+      api,
+      base,
+      create,
+      received,
+      connectionId: connection.id,
+    });
     const { teamAdmission } = await import("./teams.mjs");
     await teamAdmission({ api, base, headers, create, received });
     const { checkBudgetAdmission } = await import("./budgets.mjs");

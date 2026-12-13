@@ -247,11 +247,32 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             return error(StatusCode::FORBIDDEN, "Model not allowed");
         }
     }
+    let reasoning_rule = if app.server.is_some()
+        && pin.is_none()
+        && matches!(*endpoint, "chat/completions" | "responses" | "messages")
+    {
+        reasoning::route(&snapshot, requested, &body, policy.as_ref(), None)
+    } else {
+        None
+    };
+    let target = reasoning_rule.as_ref().and_then(|d| d.target);
+    if let (Some(target), Some(p)) = (target, &policy)
+        && (!p.allows(target) || !p.allows(snapshot.routes.discovery_target(target)))
+    {
+        return error(StatusCode::FORBIDDEN, "Model not allowed");
+    }
+    let requested = target.unwrap_or(requested);
+    if let Some(rule) = &reasoning_rule
+        && let Some(error) = rule.rejection(&snapshot, requested)
+    {
+        return error;
+    }
     let preferred = app
         .server
         .as_ref()
         .filter(|_| {
             summary.is_none()
+                && target.is_none()
                 && pin.is_none()
                 && matches!(*endpoint, "chat/completions" | "messages" | "responses")
         })
@@ -303,6 +324,16 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         return internal(e);
     }
     let providers = &snapshot.routes.providers;
+    if let Some(rule) = &reasoning_rule
+        && snapshot.combos.iter().any(|c| c.name == requested)
+    {
+        targets.retain(|t| {
+            rule.compatible(&snapshot, &format!("{}/{}", providers[t.index].id, t.model))
+        });
+        if targets.is_empty() {
+            return bad("Reasoning routing policy leaves no compatible combo target");
+        }
+    }
     if app.shared.is_some() {
         // Try each active account in priority order before changing models.
         targets = targets
@@ -532,6 +563,19 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         payload["model"] = json!(t.model);
         if app.server.is_some() {
             preferences::apply(&snapshot.settings, &mut payload, path);
+            if matches!(path, "chat/completions" | "responses" | "messages")
+                && !snapshot.reasoning.is_empty()
+            {
+                if let Some(rule) = reasoning_rule.as_ref() {
+                    reasoning::apply(&mut payload, rule, path)
+                }
+                if let Some(conn) = provider.connection.as_deref()
+                    && let Some(rule) =
+                        reasoning::route(&snapshot, requested, &body, policy.as_ref(), Some(conn))
+                {
+                    reasoning::apply(&mut payload, &rule, path)
+                }
+            }
             if matches!(path, "chat/completions" | "messages" | "responses")
                 && let Some(rules) = snapshot.settings.get("payloadRules")
             {

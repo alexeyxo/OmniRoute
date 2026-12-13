@@ -53,6 +53,7 @@ mod providers;
 mod proxy;
 mod quota;
 mod radar;
+mod reasoning;
 mod registered;
 mod reports;
 mod resilience;
@@ -285,6 +286,7 @@ fn build_state(
         snapshot: RwLock::new(Arc::new(Snapshot {
             routes,
             combos,
+            reasoning: vec![],
             capabilities: Default::default(),
             filters: Default::default(),
             mappings: vec![],

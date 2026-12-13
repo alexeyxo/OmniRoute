@@ -509,6 +509,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "model_combo_mappings",
         "model_context_overrides",
         "model_capability_overrides",
+        "reasoning_routing_rules",
         "key_value",
         "memories",
         "webhooks",
