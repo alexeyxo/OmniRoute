@@ -10,6 +10,7 @@ fn endpoint(url: &str) -> &str {
 mod accounts;
 mod admin;
 mod agents;
+mod intelligence;
 mod signatures;
 mod stdio;
 pub use stdio::serve as mcp_stdio;
@@ -404,6 +405,7 @@ fn router(state: App) -> Result<Router> {
     if state.server.is_some() {
         price_sync::start(&state);
         catalog::openrouter_stats::start(&state);
+        intelligence::start(&state);
         maintenance::start(&state);
         job_registry::start(&state);
         jobs::start(&state);

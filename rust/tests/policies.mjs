@@ -14,7 +14,10 @@ const data = join(home, "native");
 const reference = join(home, "reference");
 const password = randomBytes(24).toString("hex");
 const stats = await statsFixture();
+const { arenaFixture } = await import("./intelligence.mjs");
+const arena = await arenaFixture();
 const env = {
+  ...arena.env,
   OMNIROUTE_OPENROUTER_STATS_URL: stats.origin,
   PATH: process.env.PATH,
   HOME: home,
@@ -24,6 +27,7 @@ const env = {
   JWT_SECRET: randomBytes(32).toString("hex"),
   STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
+  ARENA_ELO_SYNC_ENABLED: "false",
   OPENROUTER_PROVIDER_STATS_ENABLED: "false",
   API_PORT: "0",
   OMNIROUTE_LOG_EXPORT_CRON: "0 0 1 " + (((new Date().getUTCMonth() + 1) % 12) + 1) + " *",
@@ -59,6 +63,10 @@ try {
   try {
     const { checkProviderHealth } = await import("./provider-health.mjs");
     await checkProviderHealth({ api, cookie, base, dbs });
+    const { checkRankings } = await import("./rankings.mjs");
+    await checkRankings({ api, cookie, base, dbs });
+    await arena.compare({ api, cookie, base, dbs });
+    await arena.timer(env, home);
     await stats.compare({ base, api, cookie, data, reference });
     await stats.checkTimer(env, join(home, "timer"));
     const { checkOpenRouter } = await import("./openrouter.mjs");
@@ -73,6 +81,7 @@ try {
     closeDbInstance();
   }
 } finally {
+  arena.close();
   stats.close();
   server.kill("SIGTERM");
   await exit;

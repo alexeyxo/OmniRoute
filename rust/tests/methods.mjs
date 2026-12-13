@@ -16,6 +16,7 @@ const child = spawn("target/debug/examples/routes", [], {
     PATH: process.env.PATH,
     HOME: dir,
     DATA_DIR: dir,
+    ARENA_ELO_SYNC_ENABLED: "false",
     OPENROUTER_PROVIDER_STATS_ENABLED: "false",
     API_PORT: "0",
     INITIAL_PASSWORD: password,
@@ -116,6 +117,7 @@ try {
         });
         const localPreflight =
           route === "/a2a" ||
+          route === "/api/free-provider-rankings" ||
           route.startsWith("/api/radar/") ||
           route.startsWith("/api/gamification/") ||
           /^\/api\/v1\/(files|batches)(\/|$)/.test(route);

@@ -62,6 +62,7 @@ pub fn routes() -> Router<App> {
         .merge(tools::routes())
         .merge(resilience::routes())
         .merge(oauth::routes())
+        .merge(intelligence::routes())
         .merge(catalog::routes())
         .route(
             "/api/settings/openrouter-routing",
@@ -177,7 +178,10 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             return radar::failure(StatusCode::NOT_FOUND, "Not found");
         }
     }
-    if (jobs::matches(&path) || path.starts_with("/api/gamification/")) && method == Method::OPTIONS
+    if (jobs::matches(&path)
+        || path.starts_with("/api/gamification/")
+        || path == "/api/free-provider-rankings")
+        && method == Method::OPTIONS
     {
         let mut res = next.run(req).await;
         if cross && let Some(origin) = origin {

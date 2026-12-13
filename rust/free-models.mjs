@@ -36,3 +36,40 @@ const content = JSON.stringify({ models, catalog, names, aliases }, null, 2) + "
 if (process.argv.includes("--check"))
   assert.equal(await readFile(file, "utf8"), content, "Regenerate the free model catalog");
 else await writeFile(file, content);
+
+// Keep identity and registry order for stable ELO ties. Scores, connection
+// health and custom models always come from the running server's database.
+const { NOAUTH_PROVIDERS, OAUTH_PROVIDERS, APIKEY_PROVIDERS } =
+  await import("../src/shared/constants/providers.ts");
+const { REGISTRY } = await import("../open-sse/config/providerRegistry.ts");
+const { buildFamilyCanonicalOf } = await import("../src/lib/providerFamilyAgg.ts");
+const providers = [];
+for (const [category, records] of [
+  ["noauth", NOAUTH_PROVIDERS],
+  ["oauth", OAUTH_PROVIDERS],
+  ["apikey", APIKEY_PROVIDERS],
+]) {
+  for (const [id, { name, icon, color, textIcon }] of Object.entries(records)) {
+    if (category !== "noauth" && !providerHasFreeModels(id)) continue;
+    providers.push({
+      id,
+      name,
+      icon,
+      color,
+      textIcon,
+      category,
+      models: (REGISTRY[id]?.models ?? []).map(({ id, name }) => [id, name]),
+    });
+  }
+}
+const families = Object.fromEntries(
+  [...buildFamilyCanonicalOf()].filter(([id, key]) => id !== key)
+);
+const noauth = Object.values(NOAUTH_PROVIDERS)
+  .flatMap((p) => [p.id, p.alias])
+  .filter((k) => typeof k === "string" && /^[a-z0-9._-]+$/i.test(k));
+const rankingFile = new URL("./schema/ranking-providers.json", import.meta.url);
+const snapshot = JSON.stringify({ providers, families, noauth }) + "\n";
+if (process.argv.includes("--check"))
+  assert.equal(await readFile(rankingFile, "utf8"), snapshot, "Refresh provider ranking metadata");
+else await writeFile(rankingFile, snapshot);

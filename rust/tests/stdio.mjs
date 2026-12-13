@@ -10,7 +10,13 @@ export async function check({ data, request }) {
   await transport(true);
   const child = spawn("target/debug/omniroute", ["--mcp-stdio"], {
     stdio: ["pipe", "pipe", "inherit"],
-    env: { OPENROUTER_PROVIDER_STATS_ENABLED: "false", DATA_DIR: data, HOME: data, PATH: "" },
+    env: {
+      ARENA_ELO_SYNC_ENABLED: "false",
+      OPENROUTER_PROVIDER_STATS_ENABLED: "false",
+      DATA_DIR: data,
+      HOME: data,
+      PATH: "",
+    },
   });
   const exit = once(child, "exit");
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();

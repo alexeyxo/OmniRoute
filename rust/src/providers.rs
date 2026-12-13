@@ -1,6 +1,7 @@
 mod deprecated;
 mod inbox;
 pub(crate) mod models;
+mod rankings;
 use super::*;
 use axum::{extract::Query, http::Method};
 use rusqlite::params;
@@ -8,6 +9,10 @@ use std::collections::BTreeMap;
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/free-models", get(inbox::list))
+        .route(
+            "/api/free-provider-rankings",
+            get(rankings::list).options(rankings::options),
+        )
         .route("/api/models/new", get(inbox::list))
         .route("/api/models/new/acknowledge", post(inbox::acknowledge))
         .route(

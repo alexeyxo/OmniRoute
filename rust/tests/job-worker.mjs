@@ -44,6 +44,7 @@ async function start() {
   child = spawn("target/debug/omniroute", ["--server"], {
     env: {
       PATH: process.env.PATH,
+      ARENA_ELO_SYNC_ENABLED: "false",
       OPENROUTER_PROVIDER_STATS_ENABLED: "false",
       API_PORT: "0",
       HOME: home,

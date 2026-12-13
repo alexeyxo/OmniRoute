@@ -177,6 +177,7 @@ fn reason(name: &str) -> Option<&'static str> {
     [
         "manual",
         "pre-restore",
+        "pre-arena-elo-sync",
         "pre-write",
         "pre-repair",
         "automatic",
@@ -299,6 +300,7 @@ async fn backups(
                 dest.execute_batch(crate::maintenance::SCHEMA)?;
                 dest.execute_batch(include_str!("../schema/native019_job_registry.sql"))?;
                 dest.execute_batch(include_str!("../schema/native020_key_groups.sql"))?;
+                dest.execute_batch(include_str!("../schema/native021_model_intelligence.sql"))?;
                 job_registry::register(&dest)?;
                 let mut output = database_counts(&dest)?;
                 output["success"] = json!(true);
@@ -585,6 +587,8 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "account_key_limits",
         "provider_key_limits",
         "quota_snapshots",
+        "model_intelligence",
+        "model_capabilities",
     ];
     let mut copy = vec![];
     for table in tables {

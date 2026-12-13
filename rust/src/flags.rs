@@ -27,6 +27,9 @@ pub fn require_key(db: &Connection) -> Result<bool> {
     disabled_by_default(db, "REQUIRE_API_KEY")
 }
 pub(crate) fn disabled_by_default(db: &Connection, flag: &str) -> Result<bool> {
+    enabled(db, flag, false)
+}
+pub(crate) fn enabled(db: &Connection, flag: &str, default: bool) -> Result<bool> {
     let stored = db
         .query_row(
             "SELECT value FROM key_value WHERE namespace='feature_flags' AND key=?",
@@ -34,8 +37,8 @@ pub(crate) fn disabled_by_default(db: &Connection, flag: &str) -> Result<bool> {
             |r| r.get::<_, String>(0),
         )
         .optional()?;
-    let value = stored.or_else(|| env::var(flag).ok()).unwrap_or_default();
-    Ok(active(&value.trim().to_ascii_lowercase()))
+    let value = stored.or_else(|| environment(flag));
+    Ok(value.map_or(default, |v| active(&v.trim().to_ascii_lowercase())))
 }
 fn active(value: &str) -> bool {
     matches!(value, "true" | "1" | "yes")

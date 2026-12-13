@@ -26,6 +26,7 @@ async function run(sha, expected) {
       PATH: "",
       DATA_DIR: join(dir, "data"),
       INITIAL_PASSWORD: password,
+      ARENA_ELO_SYNC_ENABLED: "false",
       OPENROUTER_PROVIDER_STATS_ENABLED: "false",
       API_PORT: "0",
       OMNIROUTE_UPDATE_PACKAGE: resolve(archive),

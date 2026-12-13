@@ -15,6 +15,7 @@ const child = spawn(process.env.RUST_BINARY || "target/debug/omniroute", ["--ser
   stdio: ["ignore", "pipe", "inherit"],
   env: {
     DATA_DIR: dir,
+    ARENA_ELO_SYNC_ENABLED: "false",
     OPENROUTER_PROVIDER_STATS_ENABLED: "false",
     OMNIROUTE_OPENROUTER_STATS_URL: "http://127.0.0.1:1",
     API_PORT: "0",

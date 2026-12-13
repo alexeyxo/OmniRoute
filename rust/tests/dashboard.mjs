@@ -175,6 +175,7 @@ function start() {
       stdio: "inherit",
       env: {
         PATH: process.env.PATH,
+        ARENA_ELO_SYNC_ENABLED: "false",
         OPENROUTER_PROVIDER_STATS_ENABLED: "false",
         API_PORT: port,
         HOME: data,
