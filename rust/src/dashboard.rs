@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub struct Snapshot {
+    pub capabilities: BTreeMap<String, Value>,
     pub filters: BTreeMap<String, Value>,
     pub settings: BTreeMap<String, Value>,
     pub fallbacks: BTreeMap<String, Vec<String>>,
@@ -279,6 +280,11 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         aliases.extend(m);
     }
     Ok(Snapshot {
+        capabilities: if native {
+            crate::catalog::overrides::load(db)?
+        } else {
+            BTreeMap::new()
+        },
         filters: values(db, "provider_param_filters")?,
         settings,
         fallbacks,

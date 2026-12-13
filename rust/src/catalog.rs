@@ -1,5 +1,6 @@
 pub(crate) mod discovery;
 pub(crate) mod filters;
+pub(crate) mod overrides;
 use super::*;
 use axum::extract::Query;
 use rusqlite::params;
@@ -7,6 +8,12 @@ use std::collections::BTreeMap;
 
 pub fn routes() -> Router<App> {
     Router::new()
+        .route(
+            "/api/model-capability-overrides",
+            get(overrides::handle)
+                .patch(overrides::handle)
+                .delete(overrides::handle),
+        )
         .route("/api/models/openrouter-catalog", get(catalog))
         .route("/api/skills/marketplace", get(catalog))
         .route("/api/skills/install", post(install))

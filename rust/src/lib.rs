@@ -285,6 +285,7 @@ fn build_state(
         snapshot: RwLock::new(Arc::new(Snapshot {
             routes,
             combos,
+            capabilities: Default::default(),
             filters: Default::default(),
             mappings: vec![],
             fallbacks: Default::default(),

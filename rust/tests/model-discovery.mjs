@@ -89,6 +89,8 @@ export async function checkModelDiscovery({ api, base, cookie, dbs }) {
     await provider("cliproxyapi");
     await provider(id);
     const realSingle = await import("../../src/app/api/v1/models/[...model]/route.ts");
+    const { checkOverrides } = await import("./capability-overrides.mjs");
+    await checkOverrides({ api, base, dbs, id, headers, realSingle, compare });
     for (const name of ["test-catalog/chat", "test-catalog/a/b", "claude/test-catalog/a/b"]) {
       const request = new Request(url + root + "/" + name, { headers });
       const response = await realSingle.GET(request, {

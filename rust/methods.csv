@@ -244,7 +244,7 @@ route,original,registered,missing,excluded
 /api/modality-bridge/video/drilldown,DELETE GET POST,,DELETE GET POST,
 /api/modality-bridge/video/extract,POST,,POST,
 /api/modality-bridge/video/runtime,GET,,GET,
-/api/model-capability-overrides,DELETE GET PATCH,,DELETE GET PATCH,
+/api/model-capability-overrides,DELETE GET PATCH,DELETE GET PATCH,,
 /api/model-combo-mappings/[id],DELETE GET PUT,DELETE GET PUT,,
 /api/model-combo-mappings,GET POST,GET POST,,
 /api/models/alias,DELETE GET PUT,DELETE GET PUT,,

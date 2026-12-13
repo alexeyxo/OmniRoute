@@ -267,6 +267,9 @@ pub(crate) fn enrich(
                 row["input_modalities"] = json!(["text", "image"]);
                 row["output_modalities"] = json!(["text"]);
             }
+            if let Some(data) = s.capabilities.get(&format!("{}/{model}", p.id)) {
+                super::overrides::apply(&mut row, data);
+            }
             if *mirror {
                 let full = format!("{}/{model}", p.alias);
                 let id = format!("claude/{full}");
@@ -280,6 +283,22 @@ pub(crate) fn enrich(
                 }
             }
             rows.push(row);
+        }
+    }
+    if !s.capabilities.is_empty() {
+        for row in &mut rows {
+            if row["custom"] == true || row["owned_by"] == "combo" {
+                continue;
+            }
+            let Some(owner) = row["owned_by"].as_str() else {
+                continue;
+            };
+            let Some(model) = row["root"].as_str() else {
+                continue;
+            };
+            if let Some(data) = s.capabilities.get(&format!("{owner}/{model}")) {
+                super::overrides::apply(row, data);
+            }
         }
     }
     let mut seen = rows

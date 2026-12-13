@@ -64,3 +64,22 @@ const providerPath = new URL("./schema/catalog-providers.json", import.meta.url)
 const entryJson = JSON.stringify(index, null, 2) + "\n";
 if (process.argv.includes("--check")) assert.equal(readFileSync(providerPath, "utf8"), entryJson);
 else writeFileSync(providerPath, entryJson);
+
+// The override API resolves runtime aliases and reserves built-in prefixes,
+// including retired providers that do not appear in the model picker.
+const { getReservedProviderPrefixes } =
+  await import("../src/shared/constants/reservedProviderPrefixes.ts");
+const { ALIAS_TO_PROVIDER_ID, resolveProviderAlias } =
+  await import("../open-sse/services/providerAlias.ts");
+const prefixes = {
+  reserved: [...getReservedProviderPrefixes()].sort(),
+  aliases: Object.fromEntries(
+    Object.keys(ALIAS_TO_PROVIDER_ID)
+      .sort()
+      .map((alias) => [alias, resolveProviderAlias(alias)])
+  ),
+};
+const prefixPath = new URL("./schema/override-prefixes.json", import.meta.url);
+const prefixJson = JSON.stringify(prefixes, null, 2) + "\n";
+if (process.argv.includes("--check")) assert.equal(readFileSync(prefixPath, "utf8"), prefixJson);
+else writeFileSync(prefixPath, prefixJson);
