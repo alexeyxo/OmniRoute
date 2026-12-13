@@ -13,7 +13,13 @@ import { randomBytes } from "node:crypto";
 const dir = await mkdtemp(join(tmpdir(), "omni-ui-"));
 const child = spawn(process.env.RUST_BINARY || "target/debug/omniroute", ["--server"], {
   stdio: ["ignore", "pipe", "inherit"],
-  env: { DATA_DIR: dir, API_PORT: "0", PATH: process.env.PATH },
+  env: {
+    DATA_DIR: dir,
+    OPENROUTER_PROVIDER_STATS_ENABLED: "false",
+    OMNIROUTE_OPENROUTER_STATS_URL: "http://127.0.0.1:1",
+    API_PORT: "0",
+    PATH: process.env.PATH,
+  },
 });
 const finished = once(child, "exit");
 let browser;
@@ -102,6 +108,22 @@ try {
     .getByText("2", { exact: true })
     .waitFor({ timeout: 5000 });
   console.log("A2A dashboard cancellation, legacy state, filter and counts passed");
+  // The provider slug "openai" is not an API-key or combo ID. Verify both
+  // missing records and actual detail pages against the disposable database.
+  async function createFixture(path, data) {
+    assert.equal((await page.request.get(path + "/openai")).status(), 404);
+    const res = await page.request.post(path, { data });
+    assert(res.ok(), path + " creation failed with " + res.status());
+    const { id } = await res.json();
+    assert(id);
+    assert.equal((await page.request.get(path + "/" + id)).status(), 200);
+    return id;
+  }
+  const comboId = await createFixture("/api/combos", {
+    name: "browser-combo",
+    models: ["openai/gpt-4o"],
+  });
+  const keyId = await createFixture("/api/keys", { name: "browser-key" });
   const root = "src/app/(dashboard)/dashboard";
   const paths = (await readdir(root, { recursive: true }))
     .filter((p) => p === "page.tsx" || p.endsWith("/page.tsx"))
@@ -112,6 +134,8 @@ try {
         .replace("cli-code/[id]", "cli-code/claude")
         .replace("cli-agents/[id]", "cli-agents/openclaw")
         .replace("[kind]", "embedding")
+        .replace("combos/[id]", "combos/" + comboId)
+        .replace("api-manager/[id]", "api-manager/" + keyId)
         .replace("[id]", "openai")
         .replace("[name]", "fixture")
     );

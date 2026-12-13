@@ -20,6 +20,7 @@ const env = {
   JWT_SECRET: randomBytes(32).toString("hex"),
   STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
+  OPENROUTER_PROVIDER_STATS_ENABLED: "false",
   API_PORT: "0",
   OMNIROUTE_LOG_EXPORT_CRON: "0 0 1 " + (((new Date().getUTCMonth() + 1) % 12) + 1) + " *",
   OMNIROUTE_BATCH_POLL_MS: "60000",

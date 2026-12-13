@@ -44,6 +44,7 @@ async function start() {
   child = spawn("target/debug/omniroute", ["--server"], {
     env: {
       PATH: process.env.PATH,
+      OPENROUTER_PROVIDER_STATS_ENABLED: "false",
       API_PORT: "0",
       HOME: home,
       DATA_DIR: home,

@@ -354,7 +354,7 @@ route,original,registered,missing,excluded
 /api/providers/health-autopilot,GET,,GET,
 /api/providers/health-matrix,GET,,GET,
 /api/providers/import,POST,,POST,
-/api/providers/openrouter-stats,GET,,GET,
+/api/providers/openrouter-stats,GET,GET,,
 /api/providers/quota-windows,GET,GET,,
 /api/providers,DELETE GET PATCH POST,GET POST,DELETE PATCH,
 /api/providers/sync-models,POST,,POST,

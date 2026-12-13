@@ -403,6 +403,7 @@ fn router(state: App) -> Result<Router> {
     }
     if state.server.is_some() {
         price_sync::start(&state);
+        catalog::openrouter_stats::start(&state);
         maintenance::start(&state);
         job_registry::start(&state);
         jobs::start(&state);

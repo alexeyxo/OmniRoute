@@ -1,5 +1,6 @@
 pub(crate) mod discovery;
 pub(crate) mod filters;
+pub(crate) mod openrouter_stats;
 pub(crate) mod overrides;
 use super::*;
 use axum::extract::Query;
@@ -13,6 +14,10 @@ pub fn routes() -> Router<App> {
             get(overrides::handle)
                 .patch(overrides::handle)
                 .delete(overrides::handle),
+        )
+        .route(
+            "/api/providers/openrouter-stats",
+            get(openrouter_stats::handle),
         )
         .route("/api/models/openrouter-catalog", get(catalog))
         .route("/api/skills/marketplace", get(catalog))

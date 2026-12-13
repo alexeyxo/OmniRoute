@@ -8,11 +8,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import "tsx/esm";
+import { statsFixture } from "./openrouter-stats.mjs";
 const home = await mkdtemp(join(tmpdir(), "omni-key-policies-"));
 const data = join(home, "native");
 const reference = join(home, "reference");
 const password = randomBytes(24).toString("hex");
+const stats = await statsFixture();
 const env = {
+  OMNIROUTE_OPENROUTER_STATS_URL: stats.origin,
   PATH: process.env.PATH,
   HOME: home,
   OMNIROUTE_CHAT_VIRTUAL_LANES: "0",
@@ -21,6 +24,7 @@ const env = {
   JWT_SECRET: randomBytes(32).toString("hex"),
   STORAGE_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
   INITIAL_PASSWORD: password,
+  OPENROUTER_PROVIDER_STATS_ENABLED: "false",
   API_PORT: "0",
   OMNIROUTE_LOG_EXPORT_CRON: "0 0 1 " + (((new Date().getUTCMonth() + 1) % 12) + 1) + " *",
   OMNIROUTE_BATCH_POLL_MS: "60000",
@@ -53,6 +57,8 @@ try {
   const dbs = [new DatabaseSync(join(data, "storage.sqlite")), refDb];
   const { checkKeyGroups } = await import("./key-groups.mjs");
   try {
+    await stats.compare({ base, api, cookie, data, reference });
+    await stats.checkTimer(env, join(home, "timer"));
     const { checkOpenRouter } = await import("./openrouter.mjs");
     await checkOpenRouter({ base, api, cookie, dbs });
     await checkKeyGroups({ base, api, cookie, dbs });
@@ -65,6 +71,7 @@ try {
     closeDbInstance();
   }
 } finally {
+  stats.close();
   server.kill("SIGTERM");
   await exit;
   await rm(home, { recursive: true, force: true });

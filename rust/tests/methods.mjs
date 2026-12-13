@@ -16,6 +16,7 @@ const child = spawn("target/debug/examples/routes", [], {
     PATH: process.env.PATH,
     HOME: dir,
     DATA_DIR: dir,
+    OPENROUTER_PROVIDER_STATS_ENABLED: "false",
     API_PORT: "0",
     INITIAL_PASSWORD: password,
   },

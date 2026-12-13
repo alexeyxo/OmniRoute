@@ -13,7 +13,7 @@ try {
   const child = spawn(join(cwd, "omniroute"), ["--server"], {
     cwd,
     stdio: ["ignore", "pipe", "inherit"],
-    env: { PATH: "", DATA_DIR: data, API_PORT: "0" },
+    env: { PATH: "", DATA_DIR: data, OPENROUTER_PROVIDER_STATS_ENABLED: "false", API_PORT: "0" },
   });
   const exit = once(child, "exit");
   try {

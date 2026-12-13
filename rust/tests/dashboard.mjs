@@ -175,6 +175,7 @@ function start() {
       stdio: "inherit",
       env: {
         PATH: process.env.PATH,
+        OPENROUTER_PROVIDER_STATS_ENABLED: "false",
         API_PORT: port,
         HOME: data,
         DATA_DIR: data,
