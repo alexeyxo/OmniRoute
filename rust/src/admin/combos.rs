@@ -52,7 +52,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/api/combos/import", post(handle))
         .route("/api/combos/presets", post(handle))
 }
-fn rows(db: &Connection) -> Result<Vec<Value>> {
+pub(crate) fn rows(db: &Connection) -> Result<Vec<Value>> {
     let mut all = dashboard::combo_rows(db)?;
     let names = all
         .iter()

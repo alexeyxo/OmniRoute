@@ -6,7 +6,7 @@ use axum::{
     extract::{Path, Query},
     http::Method,
 };
-pub(crate) use combos::step_id;
+pub(crate) use combos::{rows as normalized_combos, step_id};
 use rusqlite::{Connection, params, types::ValueRef};
 use std::collections::BTreeMap;
 use uuid::Uuid;

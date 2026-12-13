@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const parsed = BodySchema.safeParse(body);
   if (!parsed.success) {
-    return createErrorResponse({ status: 400, message: parsed.error.message });
+    return createErrorResponse({ status: 400, message: parsed.error.issues[0].message });
   }
 
   try {

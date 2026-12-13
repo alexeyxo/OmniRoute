@@ -7,10 +7,10 @@ for (const [file, data] of Object.entries({ pricing: DEFAULT_PRICING, search: SE
     JSON.stringify(data, null, 2) + "\n"
   );
 }
-import { listSuites, getSuite } from "../src/lib/evals/evalRunner.ts";
+import { builtInSuites } from "../src/lib/evals/evalRunner/builtinSuites.ts";
 import { readFileSync } from "node:fs";
 import { load } from "js-yaml";
-const suites = listSuites().map((s) => getSuite(s.id));
+const suites = builtInSuites;
 writeFileSync(new URL("./evals.json", import.meta.url), JSON.stringify(suites, null, 2) + "\n");
 const raw = load(readFileSync("docs/openapi.yaml", "utf8"));
 const endpoints = [];

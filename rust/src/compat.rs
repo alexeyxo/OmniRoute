@@ -370,7 +370,7 @@ impl Reply {
         }))
     }
 }
-async fn chat(State(app): State<App>, mut request: Request) -> Response {
+pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Response {
     let p = request.extensions_mut().remove::<keys::Policy>();
     let path = request.uri().path().to_string();
     let Ok(Json(input)) = Json::<Value>::from_request(request, &()).await else {

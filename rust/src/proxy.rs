@@ -326,6 +326,10 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             return error(StatusCode::FORBIDDEN, "Model not allowed");
         }
     }
+    let discovered = snapshot.routes.discovery_target(requested);
+    if !preview && discovered != requested {
+        native::count_discovery(&app, Some(discovered)).await;
+    }
     let reasoning_rule = if app.server.is_some()
         && pin.is_none()
         && matches!(*endpoint, "chat/completions" | "responses" | "messages")

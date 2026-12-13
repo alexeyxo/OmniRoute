@@ -22,19 +22,87 @@ pub fn routes() -> Router<App> {
         )
         .route("/api/openapi/try", post(try_request))
 }
-async fn list() -> Json<Vec<Value>> {
+async fn list(State(app): State<App>) -> Response {
+    app.store.run(suite_index).await.unwrap_or_else(internal)
+}
+fn suite_index(db: &rusqlite::Connection) -> Result<Response> {
+    let tx = db.unchecked_transaction()?;
     let mut suites = SUITES.clone();
-    for s in &mut suites {
-        let cases = s["cases"].as_array_mut().unwrap();
-        for c in cases.iter_mut() {
-            c.as_object_mut().unwrap().remove("expected");
-            if c["tags"].is_null() {
-                c["tags"] = json!([])
+    let ids = tx
+        .prepare("SELECT id FROM eval_suites ORDER BY updated_at DESC,created_at DESC")?
+        .query_map([], |row| row.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    for id in ids {
+        suites.push(native::suites::read(&tx, &id)?)
+    }
+    let mut names = std::collections::BTreeSet::new();
+    for suite in &mut suites {
+        let custom = suite["source"] == "custom";
+        let cases = suite["cases"].as_array_mut().unwrap();
+        for case in cases.iter_mut() {
+            if let Some(m) = case["model"].as_str().filter(|s| !s.trim().is_empty()) {
+                names.insert(m.to_owned());
+            }
+            case.as_object_mut().unwrap().retain(|k, _| {
+                matches!(
+                    k.as_str(),
+                    "id" | "name" | "input" | "model" | "expected" | "tags"
+                )
+            });
+            if case["tags"].is_null() {
+                case["tags"] = json!([])
             }
         }
-        s["caseCount"] = cases.len().into()
+        suite["caseCount"] = cases.len().into();
+        suite.as_object_mut().unwrap().remove("createdAt");
+        if !custom {
+            suite["source"] = "built-in".into()
+        }
+        if suite["description"].is_null() {
+            suite["description"] = "".into()
+        }
     }
-    Json(suites)
+    let mut targets = vec![
+        json!({"key":"suite-default:__default__","type":"suite-default","id":null,"label":"Suite defaults","description":"Use each case's built-in model"}),
+    ];
+    for name in names {
+        targets.push(json!({"key":format!("model:{name}"),"type":"model","id":name,"label":format!("Model: {name}"),"description":"Force every case through one direct model"}))
+    }
+    for combo in dashboard::combo_rows(&tx)? {
+        let Some(name) = combo["name"].as_str().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let desc = combo["strategy"]
+            .as_str()
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| format!("Runs through combo strategy {s:?}"))
+            .unwrap_or_else(|| "Runs through the combo router".into());
+        targets.push(json!({"key":format!("combo:{name}"),"type":"combo","id":name,"label":format!("Combo: {name}"),"description":desc}));
+    }
+    let keys=tx.prepare("SELECT id,name,is_active FROM api_keys WHERE source IS NOT 'system' ORDER BY created_at")?.query_map([],|r|Ok(json!({"id":r.get::<_,String>(0)?,"name":r.get::<_,String>(1)?,"isActive":r.get::<_,bool>(2)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    tx.commit()?;
+    Ok(Json(
+        json!({"suites":suites,"targets":targets,"apiKeys":keys,"recentRuns":[],"scorecard":null}),
+    )
+    .into_response())
+}
+async fn lookup(app: &App, id: &str) -> Result<Option<Value>> {
+    if let Some(s) = SUITES.iter().find(|s| s["id"] == id) {
+        return Ok(Some(s.clone()));
+    }
+    let id = id.to_owned();
+    app.store
+        .run(move |db| {
+            if !db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM eval_suites WHERE id=?)",
+                [&id],
+                |r| r.get::<_, bool>(0),
+            )? {
+                return Ok(None);
+            }
+            native::suites::read(db, &id).map(Some)
+        })
+        .await
 }
 fn missing_suite(status: StatusCode, id: &str) -> Response {
     (
@@ -43,20 +111,23 @@ fn missing_suite(status: StatusCode, id: &str) -> Response {
     )
         .into_response()
 }
-async fn suite(Path(id): Path<String>) -> Response {
-    match SUITES.iter().find(|s| s["id"] == id) {
-        Some(s) => Json(s).into_response(),
-        None => missing_suite(StatusCode::NOT_FOUND, &id),
+async fn suite(State(app): State<App>, Path(id): Path<String>) -> Response {
+    match lookup(&app, &id).await {
+        Ok(Some(s)) => Json(s).into_response(),
+        Ok(None) => missing_suite(StatusCode::NOT_FOUND, &id),
+        Err(e) => internal(e),
     }
 }
-async fn run(Json(body): Json<Value>) -> Response {
+async fn run(State(app): State<App>, Json(body): Json<Value>) -> Response {
     let body = match validation::normalize("evalRun", body) {
         Ok(v) => v,
         Err(e) => return bad(e),
     };
     let id = body["suiteId"].as_str().unwrap_or_default();
-    let Some(s) = SUITES.iter().find(|s| s["id"] == id) else {
-        return missing_suite(StatusCode::INTERNAL_SERVER_ERROR, id);
+    let s = match lookup(&app, id).await {
+        Ok(Some(s)) => s,
+        Ok(None) => return missing_suite(StatusCode::INTERNAL_SERVER_ERROR, id),
+        Err(e) => return internal(e),
     };
     let Some(outputs) = body["outputs"].as_object() else {
         return bad("Missing outputs");
@@ -69,13 +140,20 @@ async fn run(Json(body): Json<Value>) -> Response {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let expected = case["expected"]["value"].as_str().unwrap_or_default();
-        let (passed, details) = match case["expected"]["strategy"].as_str() {
+        let (passed, mut details) = match case["expected"]["strategy"].as_str() {
             Some("contains") => (
                 actual.to_lowercase().contains(&expected.to_lowercase()),
                 json!({"searchTerm":expected}),
             ),
+            Some("regex") if expected.encode_utf16().count() > 512 => (
+                false,
+                json!({"error":"Regex pattern too large for safe evaluation."}),
+            ),
             Some("regex") => (
-                regex::Regex::new(expected).is_ok_and(|r| r.is_match(actual)),
+                regex::RegexBuilder::new(expected)
+                    .dot_matches_new_line(true)
+                    .build()
+                    .is_ok_and(|r| r.is_match(actual)),
                 json!({"pattern":expected}),
             ),
             _ => (
@@ -83,6 +161,8 @@ async fn run(Json(body): Json<Value>) -> Response {
                 json!({"expected":expected,"actual":actual}),
             ),
         };
+        details["actualSnippet"] =
+            String::from_utf16_lossy(&actual.encode_utf16().take(240).collect::<Vec<_>>()).into();
         results.push(json!({"caseId":case["id"],"caseName":case["name"],"passed":passed,"durationMs":start.elapsed().as_millis(),"details":details}));
     }
     let n = results.len();

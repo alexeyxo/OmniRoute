@@ -24,6 +24,11 @@ async fn main() -> anyhow::Result<()> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let addr = listener.local_addr()?;
     let (router, _signal) = omniroute::server(&dir, addr.port())?;
+    let router = if let Ok(port) = env::var("MEDIA_FIXTURE_PORT") {
+        router.layer(axum::Extension(omniroute::AudioFixturePort(port.parse()?)))
+    } else {
+        router
+    };
     let app = router.layer(middleware::from_fn(mark_route));
     println!("OmniRoute http://{addr}/dashboard");
     axum::serve(

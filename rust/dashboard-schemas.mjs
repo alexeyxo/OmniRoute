@@ -4,11 +4,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 import { z } from "zod";
 import * as schemas from "../src/shared/validation/schemas.ts";
-const original = schemas.default ?? schemas;
+import * as tiers from "../open-sse/services/tierConfig.ts";
+const { tierConfigSchema, DEFAULT_TIER_CONFIG } = tiers.default ?? tiers;
+const original = { ...(schemas.default ?? schemas), tierConfigSchema };
 const definitions = {
   "param-filters": "updateParamFilterConfigSchema",
   "cc-alias": "updateCcAliasSettingSchema",
   evalRun: "evalRunSuiteSchema",
+  tierConfig: "tierConfigSchema",
+  evalSuite: "evalSuiteSaveSchema",
   embeddings: "v1EmbeddingsSchema",
   generation: "v1ImageGenerationSchema",
   speech: "v1AudioSpeechSchema",
@@ -41,6 +45,7 @@ for (const [group, key] of Object.entries(definitions)) {
   delete schema.$schema;
   snapshot[group] = schema;
 }
+snapshot.tierDefaults = DEFAULT_TIER_CONFIG;
 const path = new URL("./dashboard-schemas.json", import.meta.url);
 const text = JSON.stringify(snapshot, null, 2) + "\n";
 if (process.argv.includes("--check"))

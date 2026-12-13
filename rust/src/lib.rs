@@ -99,6 +99,11 @@ use std::{env, sync::Arc, time::Duration};
 use subtle::ConstantTimeEq;
 use tokio::sync::{Mutex, RwLock};
 
+/// Injected only by the route test harness, never from an HTTP header or production config.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct AudioFixturePort(pub u16);
+
 struct Gateway {
     server: Option<bootstrap::Server>,
     store: Store,

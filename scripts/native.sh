@@ -33,6 +33,7 @@ case "${1:-dev}" in
     cargo build --locked
     node --import tsx/esm rust/model-lists.mjs --check
     node --import tsx/esm rust/mcp-catalog.mjs --check
+    node --import tsx/esm rust/editor-catalog.mjs --check
     node --import tsx/esm rust/dashboard-schemas.mjs --check
     node --import tsx/esm rust/tests/quota-schema.mjs --check
     node --import tsx/esm rust/key-templates.mjs --check
@@ -55,6 +56,7 @@ case "${1:-dev}" in
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node --import tsx/esm rust/relay.mjs --check
+    node tests/integration/rust-expansion.mjs
     node tests/integration/rust-relay.mjs
     node tests/integration/rust-dashboard-auth.mjs
     node tests/integration/rust-cloud-agents.mjs

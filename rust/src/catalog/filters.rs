@@ -210,8 +210,16 @@ pub(crate) async fn shortlist(
 pub(crate) async fn get_list(
     State(app): State<App>,
     policy: Option<Extension<keys::Policy>>,
+    headers: axum::http::HeaderMap,
     Query(q): Query<Params>,
 ) -> Response {
+    if headers
+        .get("user-agent")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.to_ascii_lowercase().contains("claude-cli"))
+    {
+        crate::native::count_discovery(&app, None).await;
+    }
     let mut v = json!({"capabilities":q.iter().filter(|(k,_)|k=="capability").map(|(_,v)|v).collect::<Vec<_>>(),"q":first(&q,"q"),"kind":first(&q,"kind")});
     if let Some(raw) = first(&q, "min_context") {
         v["min_context"] = raw

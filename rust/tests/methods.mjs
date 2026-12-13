@@ -100,6 +100,7 @@ try {
         ?.replace(/\{\*[^}]+\}/g, "[...]")
         .replace(/\{[^}]+\}/g, "[]");
       const expected = route
+        .replace(/\[\[\.\.\.[^\]]+\]\]/g, "[...]")
         .replace(/\[\.\.\.[^\]]+\]/g, "[...]")
         .replace(/\[(?!\.\.\.)[^\]]+\]/g, "[]");
       if (template === expected)
@@ -115,7 +116,12 @@ try {
             "access-control-request-method": requested,
           },
         });
+        const editor = route.startsWith("/api/v1/vscode/") || route === "/api/v1/combos";
         const localPreflight =
+          /^\/api\/v1\/(music(?!\/generations)|voices|sound-generation|speech-to-text|text-to-speech|providers\/\[provider\]\/voices)(\/|$)/.test(
+            route
+          ) ||
+          (editor && /\/(version|tags|show|completions)$/.test(route)) ||
           route === "/a2a" ||
           route === "/api/v1/relay/chat/completions" ||
           route === "/api/v1/relay/chat/completions/bifrost" ||
@@ -129,8 +135,11 @@ try {
           pre.headers.get("access-control-allow-origin") ===
             (route === "/api/free-tier/summary"
               ? "*"
-              : localPreflight ||
+              : editor ||
+                  localPreflight ||
                   route.startsWith("/api/playground/presets") ||
+                  route.includes("omnirouteApiCatchAll") ||
+                  route.includes("omnirouteCatchAll") ||
                   route === "/api/v1/provider-plugin-manifest" ||
                   route.startsWith("/api/v1/agents/")
                 ? null

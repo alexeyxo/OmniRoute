@@ -202,6 +202,9 @@ pub fn memory_issues(body: &Value) -> Vec<Value> {
     }
     errors
 }
+pub(crate) fn tier_defaults() -> Value {
+    SCHEMAS["tierDefaults"].clone()
+}
 pub fn normalize(group: &str, body: Value) -> Result<Value> {
     let result = parse(body, SCHEMAS.get(group).context("Unknown schema")?)?;
     ensure!(

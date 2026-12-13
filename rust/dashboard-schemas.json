@@ -244,6 +244,231 @@
       "suiteId"
     ]
   },
+  "tierConfig": {
+    "type": "object",
+    "properties": {
+      "version": {
+        "default": "1.0.0",
+        "type": "string"
+      },
+      "defaults": {
+        "type": "object",
+        "properties": {
+          "freeThreshold": {
+            "default": 0,
+            "type": "number",
+            "minimum": 0
+          },
+          "cheapThreshold": {
+            "default": 1,
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "providerOverrides": {
+        "default": [],
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "free",
+                "cheap",
+                "premium"
+              ]
+            }
+          },
+          "required": [
+            "provider",
+            "tier"
+          ]
+        }
+      },
+      "modelOverrides": {
+        "default": [],
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "modelPattern": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "free",
+                "cheap",
+                "premium"
+              ]
+            }
+          },
+          "required": [
+            "provider",
+            "modelPattern",
+            "tier"
+          ]
+        }
+      },
+      "freeProviders": {
+        "default": [],
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "defaults"
+    ]
+  },
+  "evalSuite": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "minLength": 1,
+        "trim": true
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "trim": true
+      },
+      "description": {
+        "type": "string",
+        "maxLength": 2000,
+        "trim": true
+      },
+      "cases": {
+        "minItems": 1,
+        "maxItems": 200,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "trim": true
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "trim": true
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 300,
+                  "trim": true
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input": {
+              "type": "object",
+              "properties": {
+                "messages": {
+                  "minItems": 1,
+                  "maxItems": 32,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "role": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50,
+                        "trim": true
+                      },
+                      "content": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20000,
+                        "trim": true
+                      }
+                    },
+                    "required": [
+                      "role",
+                      "content"
+                    ]
+                  }
+                },
+                "max_tokens": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8192
+                }
+              },
+              "required": [
+                "messages"
+              ]
+            },
+            "expected": {
+              "type": "object",
+              "properties": {
+                "strategy": {
+                  "type": "string",
+                  "enum": [
+                    "contains",
+                    "exact",
+                    "regex"
+                  ]
+                },
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20000,
+                  "trim": true
+                }
+              },
+              "required": [
+                "strategy",
+                "value"
+              ]
+            },
+            "tags": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "trim": true
+              }
+            }
+          },
+          "required": [
+            "name",
+            "input",
+            "expected"
+          ]
+        }
+      }
+    },
+    "required": [
+      "name",
+      "cases"
+    ]
+  },
   "embeddings": {
     "type": "object",
     "properties": {
@@ -6018,6 +6243,32 @@
     "required": [
       "provider",
       "modelId"
+    ]
+  },
+  "tierDefaults": {
+    "version": "1.0.0",
+    "defaults": {
+      "freeThreshold": 0,
+      "cheapThreshold": 1
+    },
+    "providerOverrides": [],
+    "modelOverrides": [],
+    "freeProviders": [
+      "kiro",
+      "qoder",
+      "pollinations",
+      "cloudflare-ai",
+      "nvidia-nim",
+      "groq",
+      "devin-cli-agentic",
+      "duckduckgo-web",
+      "cloudflare-playground",
+      "auggie",
+      "zcode",
+      "minimax-code",
+      "codex-app-server",
+      "aihorde",
+      "bilibili-index-translate"
     ]
   }
 }

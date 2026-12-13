@@ -1,7 +1,11 @@
+mod audio;
 mod cloud_agents;
+mod controls;
+pub(crate) use controls::{settings::count_discovery, suites};
 mod discovery_results;
 pub(crate) mod management;
 pub(crate) mod relay;
+mod vscode;
 use super::*;
 use axum::http::{Method, header};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -20,6 +24,10 @@ type Map = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
         .merge(relay::routes())
+        .merge(controls::routes())
+        .merge(vscode::routes())
+        .merge(audio::routes())
+        .merge(controls::missing_routes())
         .route(
             "/api/admin/concurrency",
             get(pace::admission::handle).post(pace::admission::handle),
@@ -148,6 +156,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     let method = req.method().clone();
     let path = req.uri().path().to_string();
     auth::screen(&app, &mut req).await;
+    if let Err(r) = vscode::authenticate(&mut req) {
+        return *r;
+    }
     let headers = req.headers();
     let host = headers
         .get(header::HOST)
@@ -210,6 +221,14 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     {
         return error(StatusCode::FORBIDDEN, "IP is not allowed");
     }
+    let template = req
+        .extensions()
+        .get::<axum::extract::MatchedPath>()
+        .map(|p| p.as_str())
+        .unwrap_or_default();
+    if template.ends_with("/{*unmapped}") && method == Method::OPTIONS {
+        return next.run(req).await;
+    }
     if relay::matches(&path) {
         // Relay uses its own credentials, after the common host, origin and peer checks.
         let mut response = next.run(req).await;
@@ -225,6 +244,16 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     }
     if path == "/api/cli/connect" {
         return next.run(req).await;
+    }
+    if matches!(
+        path.as_str(),
+        "/api/settings/tier-config" | "/api/settings/cc-discovery-metrics"
+    ) {
+        match management::authorize(app, headers, path, client, true).await {
+            Ok(None) => return next.run(req).await,
+            Ok(Some(r)) => return r,
+            Err(e) => return internal(e),
+        }
     }
     if auth::access::managed(&path) {
         let strict = path.starts_with("/api/relay/") || method == Method::POST;
@@ -287,7 +316,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             return radar::failure(StatusCode::NOT_FOUND, "Not found");
         }
     }
-    if (jobs::matches(&path)
+    if (audio::matches(template)
+        || vscode::matches(template)
+        || jobs::matches(&path)
         || path.starts_with("/api/gamification/")
         || path == "/api/free-provider-rankings")
         && method == Method::OPTIONS
@@ -360,7 +391,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     };
     let public = matches!(
         path.as_str(),
-        "/api/auth/login" | "/api/auth/status" | "/api/auth/logout" | "/api/init"
+        "/api/health" | "/api/auth/login" | "/api/auth/status" | "/api/auth/logout" | "/api/init"
     ) || (method == Method::GET
         && matches!(
             path.as_str(),
@@ -452,7 +483,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         {
             return presets::denied(&path, "Authentication required");
         }
-    } else if api && !master {
+    } else if api && !master && !(path == "/api/v1/combos" && logged && token.is_none()) {
         let require = require_key
             || settings.get("requireApiKey") == Some(&Value::Bool(true))
             || app.key.is_some()
@@ -468,7 +499,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             let count = method == Method::POST;
             let anthropic =
                 path.ends_with("/v1/messages") || headers.contains_key("anthropic-version");
-            let endpoint = path.clone();
+            let endpoint = vscode::endpoint(&path).to_owned();
             match app
                 .store
                 .run(move |db| {
@@ -538,6 +569,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         };
         req.extensions_mut().insert(jobs::Owner(owner));
     }
+    let specific_cache =
+        path == "/api/health" || (path.starts_with("/api/v1/vscode/") && method == Method::GET);
     let admin_concurrency = path == "/api/admin/concurrency";
     let analytics_cache = path == "/api/provider-stats";
     let compression_stats = path == "/api/monitoring/compression";
@@ -594,6 +627,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .headers_mut()
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
     if (agent_card
+        || specific_cache
         || catalog_raw
         || compression_stats
         || (analytics_cache && response.headers().contains_key("x-analytics-cache")))

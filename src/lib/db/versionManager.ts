@@ -391,5 +391,7 @@ export async function updateServiceField(
   if (!SERVICE_FIELD_WHITELIST.has(field)) {
     throw new Error(`updateServiceField: field "${field}" is not in the allowed list`);
   }
+  // A first settings write can precede service installation and its seed row.
+  getDbInstance().prepare("INSERT OR IGNORE INTO version_manager(tool) VALUES (?)").run(tool);
   return updateVersionManagerTool(tool, { [field]: value });
 }
