@@ -84,6 +84,8 @@ try {
     await checkQdrant({ api, base, cookie, dbs });
     const { checkTemplates } = await import("./key-templates.mjs");
     await checkTemplates({ api, base, cookie, dbs });
+    const { checkCacheConfig } = await import("./cache-config.mjs");
+    await checkCacheConfig({ api, base, cookie, dbs });
   } finally {
     dbs[0].close();
     const { flushPayloadTraffic } = await import("../../src/lib/db/proxyTraffic.ts");

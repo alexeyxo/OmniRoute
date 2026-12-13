@@ -38,6 +38,9 @@ fn timestamp() -> String {
 fn number(db: &Connection, name: &str) -> Result<i64> {
     Ok(db.pragma_query_value(None, name, |r| r.get(0))?)
 }
+pub(crate) fn cache_defaults() -> Value {
+    CONFIG["defaults"]["cache"].clone()
+}
 fn read(db: &Connection) -> Result<Value> {
     let mut config = CONFIG["defaults"].clone();
     config["retention"]["callLogs"] = native::call_retention().into();

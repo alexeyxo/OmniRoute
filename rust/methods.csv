@@ -499,7 +499,7 @@ route,original,registered,missing,excluded
 /api/settings/banked-reset-auto/history,GET,GET,,
 /api/settings/cache-config/embedding-options,GET,GET,,
 /api/settings/cache-config,GET PUT,GET PUT,,
-/api/settings/cache-config/test-embedding,POST,,POST,
+/api/settings/cache-config/test-embedding,POST,POST,,
 /api/settings/cache-metrics,DELETE GET,DELETE GET,,
 /api/settings/cc-discovery-metrics,GET,,GET,
 /api/settings/checkin,GET PATCH,GET PATCH,,

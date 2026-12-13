@@ -19,7 +19,7 @@ fn inline(uri: &str) -> Option<(String, Vec<u8>)> {
     (!bytes.is_empty() && bytes.len() <= LIMIT).then(|| (mime.to_owned(), bytes))
 }
 
-fn public(ip: IpAddr) -> bool {
+pub(crate) fn public(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v) => {
             let [a, b, c, _] = v.octets();

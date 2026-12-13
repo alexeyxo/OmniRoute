@@ -163,17 +163,9 @@ export function createDefaultEmbeddingGenerator(config: {
     const model = options?.model || config.embeddingModel || "text-embedding-3-small";
     const provider = options?.provider || config.embeddingProvider || "openai";
 
-    let targetUrl = config.embeddingBaseUrl;
-    if (targetUrl) {
-      targetUrl = targetUrl.trim();
-      if (!targetUrl.endsWith("/embeddings")) {
-        if (!targetUrl.endsWith("/v1")) {
-          targetUrl = `${targetUrl.replace(/\/+$/, "")}/v1/embeddings`;
-        } else {
-          targetUrl = `${targetUrl.replace(/\/+$/, "")}/embeddings`;
-        }
-      }
-    }
+    // validateEmbeddingEndpoint normalizes /v1, /embeddings and trailing slashes
+    // using the same URL as the stored-credential binding check.
+    let targetUrl = config.embeddingBaseUrl?.trim();
     const apiKey = config.embeddingApiKey;
 
     if (!targetUrl) {

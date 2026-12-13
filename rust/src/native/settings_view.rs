@@ -7,7 +7,9 @@ static DEFAULTS: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../settings-defaults.json"))
         .expect("release settings defaults")
 });
-const PROTECTED: [&str; 6] = [
+const PROTECTED: [&str; 8] = [
+    "semanticCacheEmbeddingApiKey",
+    "semanticCacheRedisUrl",
     "oidcClientSecret",
     "entraGraphClientSecret",
     "skillsmpApiKey",

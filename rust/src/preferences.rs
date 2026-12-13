@@ -1,3 +1,5 @@
+mod cache_config;
+mod embedding;
 mod embedding_options;
 mod purge;
 use super::*;
@@ -6,6 +8,14 @@ use std::collections::BTreeMap;
 type Settings = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut r = Router::new()
+        .route(
+            "/api/settings/cache-config",
+            get(cache_config::handle).put(cache_config::handle),
+        )
+        .route(
+            "/api/settings/cache-config/test-embedding",
+            post(embedding::probe),
+        )
         .route(
             "/api/settings/cache-config/embedding-options",
             get(embedding_options::handle),
@@ -40,7 +50,6 @@ pub fn routes() -> Router<App> {
         );
     for path in [
         "/api/settings/memory",
-        "/api/settings/cache-config",
         "/api/settings/auto-disable-accounts",
         "/api/settings/system-prompt",
         "/api/settings/thinking-budget",
@@ -72,10 +81,6 @@ fn defaults(group: &str) -> (&'static str, Value) {
         "memory" => (
             "",
             json!({"enabled":true,"maxTokens":2000,"retentionDays":30,"strategy":"hybrid","skillsEnabled":false}),
-        ),
-        "cache-config" => (
-            "",
-            json!({"semanticCacheEnabled":true,"semanticCacheMaxSize":100,"semanticCacheTTL":1800000,"promptCacheEnabled":true,"promptCacheStrategy":"auto","alwaysPreserveClientCache":"auto","idempotencyWindowMs":5000}),
         ),
         "combo-defaults" => (
             "",
@@ -121,7 +126,7 @@ async fn preferences(
                 return validation::invalid(issues);
             }
             raw
-        } else if matches!(group, "proxy" | "cache-config") {
+        } else if group == "proxy" {
             raw
         } else {
             let schema = if group == "model-aliases" {
@@ -214,9 +219,6 @@ async fn preferences(
                 }
             } else if method != Method::GET {
                 for (field, v) in data {
-                    if group == "cache-config" && !cache::valid_setting(&field, &v) {
-                        return Ok(bad(format!("Invalid {field}")));
-                    }
                     if let Some(d) = view.get(&field) {
                         if std::mem::discriminant(&v) != std::mem::discriminant(d) {
                             return Ok(bad(format!("Invalid {field}")));

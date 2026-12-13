@@ -68,7 +68,7 @@ fn merge(models: &mut Vec<Value>, rows: &[Value], synced: bool) {
     }
 }
 
-fn options(db: &Connection) -> Result<Value> {
+pub(super) fn options(db: &Connection) -> Result<Value> {
     let mut connections = BTreeMap::new();
     let rows = native::rows(
         db,

@@ -408,17 +408,6 @@ pub fn by_provider(db: &Connection) -> Result<Value> {
     }
     Ok(out)
 }
-pub fn valid_setting(k: &str, v: &Value) -> bool {
-    match k {
-        "semanticCacheTTL" | "semanticCacheMaxSize" | "idempotencyWindowMs" => {
-            v.as_u64().is_some_and(|n| n > 0)
-        }
-        "promptCacheStrategy" => matches!(v.as_str(), Some("auto" | "system-only" | "manual")),
-        "alwaysPreserveClientCache" => matches!(v.as_str(), Some("auto" | "always" | "never")),
-        "promptCacheEnabled" | "semanticCacheEnabled" => v.is_boolean(),
-        _ => false,
-    }
-}
 pub fn prompt(cfg: &Settings, body: &mut Value, endpoint: &str, provider: &str) {
     if !matches!(endpoint, "messages" | "chat/completions") {
         return;
