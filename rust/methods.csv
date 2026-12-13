@@ -678,7 +678,7 @@ route,original,registered,missing,excluded
 /api/usage/call-logs/filters,GET,GET,,
 /api/usage/call-logs,GET,GET,,
 /api/usage/codex-reset-credit,GET POST,,GET POST,
-/api/usage/combo-forecast,GET,,GET,
+/api/usage/combo-forecast,GET,GET,,
 /api/usage/combo-health-autopilot,GET,,GET,
 /api/usage/combo-health-dashboard,GET,,GET,
 /api/usage/combo-health,GET,GET,,

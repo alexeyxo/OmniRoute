@@ -22,6 +22,7 @@ const env = {
   PATH: process.env.PATH,
   HOME: home,
   OMNIROUTE_CHAT_VIRTUAL_LANES: "0",
+  OMNIROUTE_DECISION_API_KEY: "",
   EXPOSE_CC_DISCOVERY_ALIASES: "true",
   API_KEY_SECRET: randomBytes(32).toString("hex"),
   JWT_SECRET: randomBytes(32).toString("hex"),

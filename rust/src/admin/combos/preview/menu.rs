@@ -39,37 +39,13 @@ fn target(raw: &str) -> (String, String) {
         if clean.is_empty() { raw } else { clean }.into(),
     )
 }
-fn lookup<'a>(object: &'a Value, key: &str) -> Option<&'a Value> {
-    object.get(key).or_else(|| {
-        object
-            .as_object()?
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(key))
-            .map(|(_, v)| v)
-    })
-}
-fn pricing<'a>(prices: &'a Value, provider: &str) -> Option<&'a Value> {
-    let aliases = &SPEC["decision"]["pricingAliases"];
-    lookup(prices, provider)
-        .or_else(|| lookup(prices, lookup(aliases, provider)?.as_str()?))
-        .or_else(|| {
-            aliases.as_object()?.iter().find_map(|(id, alias)| {
-                if alias.as_str()?.eq_ignore_ascii_case(provider) {
-                    lookup(prices, id)
-                } else {
-                    None
-                }
-            })
-        })
-        .or_else(|| lookup(prices, provider.strip_suffix("-cn")?))
-}
 fn rate(v: &Value) -> Option<f64> {
     v.as_f64()
         .or_else(|| v.as_str()?.trim().parse().ok())
         .filter(|n| n.is_finite() && *n >= 0.)
 }
 fn cost(prices: &Value, id: &str) -> Option<f64> {
-    let row = lookup(prices, id).or_else(|| lookup(prices, &id.replace('.', "-")))?;
+    let row = pricing::model(prices, id)?;
     let input = rate(&row["input"])?;
     Some(rate(&row["output"]).map_or(input, |output| input * 0.6 + output * 0.4))
 }
@@ -89,14 +65,7 @@ fn display(price: f64) -> String {
 }
 
 pub(super) fn build(db: &Connection, models: &[Value]) -> Result<Menu> {
-    let prices = billing::prices(db)?;
-    let mut aliases = BTreeMap::new();
-    let mut nodes = db.prepare("SELECT id,prefix FROM provider_nodes WHERE prefix IS NOT NULL")?;
-    for pair in nodes.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
-        let (id, prefix) = pair?;
-        aliases.insert(id.clone(), prefix.clone());
-        aliases.insert(prefix, id);
-    }
+    let prices = pricing::Catalog::load(db)?;
     let mut ids = vec![];
     let mut seen = HashSet::new();
     let mut targets = vec![];
@@ -111,8 +80,8 @@ pub(super) fn build(db: &Connection, models: &[Value]) -> Result<Menu> {
             continue;
         }
         let (provider, model) = &key;
-        let price = pricing(&prices, provider)
-            .or_else(|| pricing(&prices, aliases.get(provider)?))
+        let price = prices
+            .provider(provider)
             .and_then(|rows| cost(rows, model).or_else(|| cost(rows, model.rsplit_once('/')?.1)));
         targets.push(key.clone());
         costs.insert(key, price);

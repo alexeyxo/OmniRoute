@@ -5,6 +5,8 @@ export async function checkCombos({ api, base, cookie, dbs }) {
     .setProtectedHeader({ alg: "HS256" })
     .setExpirationTime("1h")
     .sign(new TextEncoder().encode(process.env.JWT_SECRET));
+  const { checkComboForecast } = await import("../../tests/integration/rust-combo-forecast.mjs");
+  await checkComboForecast({ base, api, dbs, cookie, jwt });
   const { checkDecisionPreview } = await import("../../tests/integration/rust-combo-preview.mjs");
   await checkDecisionPreview({ api, base, dbs, jwt, cookie });
   const { invalidateDbCache } = await import("../../src/lib/db/readCache.ts");
