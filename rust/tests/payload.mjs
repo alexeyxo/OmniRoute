@@ -343,6 +343,61 @@ export async function checkPayload({ base, api, cookie }) {
     await rejectCap(privacy, "account: 23/23 input tokens");
     await deleteCap(hidden);
     console.log("Live token limits, history seeding, resolved scopes and private counters passed");
+    const { createDefaultKeyTemplatePolicy } =
+      await import("../../src/shared/types/keyTemplates.ts");
+    const issuePolicy = (key) => {
+      const policy = createDefaultKeyTemplatePolicy();
+      Object.assign(policy.key, key);
+      return create("keys", { name: "Template dispatch", policy });
+    };
+    const dispatch = async (issued, model, status, path = "/v1/chat/completions") => {
+      const before = received.length;
+      const res = await fetch(base + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + issued.key },
+        body: JSON.stringify({ model, messages: [{ role: "user", content: "policy test" }] }),
+      });
+      assert.equal(res.status, status, model + " via " + path);
+      await res.text();
+      assert.equal(received.length - before, status === 200 ? 1 : 0);
+    };
+    await create("combos", { name: "template-combo", models: ["rules/model"] });
+    const locked = await issuePolicy({
+      modelAccessMode: "restricted",
+      allowedCombos: [],
+      blockedModels: ["rules/oth*"],
+      ipAllowlist: ["127.0.0.0/8"],
+      allowedEndpoints: ["chat"],
+    });
+    await dispatch(locked, "rules/model", 403);
+    await dispatch(locked, "template-combo", 403);
+    assert.equal(
+      (await fetch(base + "/v1/models", { headers: { authorization: "Bearer " + locked.key } }))
+        .status,
+      403
+    );
+    await create("keys/" + locked.id + "/access", {
+      add: { models: ["rules/model", "rules/other"] },
+    });
+    await dispatch(locked, "rules/model", 200);
+    await dispatch(locked, "rules/other", 403);
+    await create("keys/" + locked.id + "/access", {
+      remove: { models: ["rules/model", "rules/other"] },
+      add: { combos: ["combo/template-combo"] },
+    });
+    await dispatch(locked, "rules/model", 403);
+    await dispatch(locked, "template-combo", 200);
+    const blockedTarget = await issuePolicy({ blockedModels: ["rules/*"] });
+    await dispatch(blockedTarget, "template-combo", 403);
+    await dispatch(await issuePolicy({ isBanned: true }), "rules/model", 403);
+    await dispatch(await issuePolicy({ ipAllowlist: ["192.0.2.1"] }), "rules/model", 403);
+    await dispatch(
+      await issuePolicy({ allowedEndpoints: ["embeddings"] }),
+      "rules/model",
+      403,
+      "/api/v1/chat/completions"
+    );
+    console.log("Template model, combo, endpoint, ban and IP restrictions passed against loopback");
     const { checkModelLocks } = await import("./model-locks.mjs");
     await checkModelLocks({
       base,

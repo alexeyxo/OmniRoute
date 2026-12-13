@@ -71,6 +71,14 @@ export async function checkDatabase({ base, api, cookie, data, reference }) {
     { aggregation: { granularity: "monthly" } },
   ])
     await settings("PATCH", input, 400);
+  // Earlier template writes can already have produced routine backups.
+  const dir = join(data, "backups");
+  const existing = new Set(
+    await readdir(dir).catch((e) => {
+      if (e.code === "ENOENT") return [];
+      throw e;
+    })
+  );
   const logs = await settings("PATCH", {
     logs: { callLogPipelineEnabled: true, maxDetailSizeKb: 70, ignored: true },
     backup: { keepLastNBackups: 2 },
@@ -78,8 +86,7 @@ export async function checkDatabase({ base, api, cookie, data, reference }) {
   });
   assert.equal(logs.logs.maxDetailSizeKb, 70);
   assert.equal(logs.logs.ignored, undefined);
-  const dir = join(data, "backups");
-  const before = (await readdir(dir)).filter((f) => f.startsWith("pre-write-"));
+  const before = (await readdir(dir)).filter((f) => f.startsWith("pre-write-") && !existing.has(f));
   assert.equal(before.length, 1, before.join(","));
   const copy = new DatabaseSync(join(dir, before[0]), { readOnly: true });
   try {

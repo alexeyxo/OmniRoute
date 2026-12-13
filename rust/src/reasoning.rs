@@ -17,6 +17,7 @@ mod intent;
 mod policy;
 mod validate;
 pub(crate) use policy::{apply, route};
+pub(crate) use validate::conditions as rule_conditions;
 static SPEC: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../schema/reasoning.json")).unwrap());
 

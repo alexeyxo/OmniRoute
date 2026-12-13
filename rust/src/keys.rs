@@ -1,6 +1,8 @@
 pub(crate) mod devices;
 pub(crate) mod groups;
+mod restrictions;
 pub(crate) mod secret;
+pub(crate) mod templates;
 use super::*;
 use axum::{extract::Query, http::Method};
 use chrono::{Datelike, Timelike};
@@ -9,6 +11,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub(crate) restrictions: restrictions::Restrictions,
     pub(crate) token_limits: bool,
     pub(crate) groups: Option<Arc<groups::Access>>,
     pub(crate) quotas: quota::Access,
@@ -22,14 +25,34 @@ pub struct Policy {
     pub no_log: bool,
 }
 impl Policy {
+    pub(crate) fn allows_combo(&self, name: &str) -> bool {
+        if self.restrictions.combos.is_none() {
+            return self.allows(name);
+        }
+        !self.restrictions.blocked(name)
+            && self.groups.as_ref().is_none_or(|g| g.allows(name))
+            && self
+                .quotas
+                .models
+                .as_ref()
+                .is_none_or(|models| models.iter().any(|model| model == name))
+            && self.restrictions.combos.as_ref().is_some_and(|rules| {
+                rules
+                    .iter()
+                    .any(|rule| rule == "combo/*" || combo_name(rule) == combo_name(name))
+            })
+    }
     pub fn allows(&self, model: &str) -> bool {
+        if self.restrictions.blocked(model) {
+            return false;
+        }
         if self.groups.as_ref().is_some_and(|g| !g.allows(model)) {
             return false;
         }
         if let Some(names) = &self.quotas.models {
             return names.iter().any(|name| name == model);
         }
-        self.models.is_empty()
+        (!self.restrictions.restricted && self.models.is_empty())
             || self
                 .models
                 .iter()
@@ -71,6 +94,13 @@ fn within(value: &Value) -> bool {
 pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
     let mut v = admin::row_value(r, false)?;
     for f in [
+        "blockedModels",
+        "allowedCombos",
+        "preferredConnections",
+        "ipAllowlist",
+        "allowedEndpoints",
+        "scopes",
+        "rateLimits",
         "allowedModels",
         "allowedConnections",
         "allowedQuotas",
@@ -84,11 +114,15 @@ pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
                     Box::new(e),
                 )
             })?,
-            _ if f == "accessSchedule" => Value::Null,
+            _ if matches!(f, "accessSchedule" | "rateLimits") => Value::Null,
+            _ if f == "allowedCombos" => json!(["combo/*"]),
             _ => json!([]),
         }
     }
-    for f in ["noLog", "autoResolve"] {
+    if v["allowedModels"].as_array().is_some_and(|a| !a.is_empty()) {
+        v["modelAccessMode"] = json!("restricted");
+    }
+    for f in ["noLog", "autoResolve", "isBanned", "isActive"] {
         v[f] = json!(v[f] == 1 || v[f] == true)
     }
     let fields = v.as_object_mut().unwrap();
@@ -124,7 +158,7 @@ pub fn authorize(
     session: Option<String>,
     count: bool,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
-    authorize_identity(db, Identity::Secret(key), session, count, &mut None, false)
+    authorize_identity(db, Identity::Secret(key), session, count, &mut None, None)
 }
 
 // This entry point accepts only the owner loaded from the persistent batch record.
@@ -133,7 +167,7 @@ pub(super) fn batch_policy(
     db: &Connection,
     id: String,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
-    authorize_identity(db, Identity::StoredOwner(id), None, true, &mut None, false)
+    authorize_identity(db, Identity::StoredOwner(id), None, true, &mut None, None)
 }
 pub(crate) fn authorize_client(
     db: &Connection,
@@ -141,6 +175,7 @@ pub(crate) fn authorize_client(
     session: Option<String>,
     count: bool,
     anthropic: bool,
+    client: (Option<std::net::IpAddr>, &str),
 ) -> Result<Result<Policy, Response>> {
     let mut rejected = None;
     let policy = authorize_identity(
@@ -149,7 +184,7 @@ pub(crate) fn authorize_client(
         session,
         count,
         &mut rejected,
-        true,
+        Some(client),
     )?;
     Ok(policy.map_err(|status| match rejected {
         Some(Rejection::Team(budget)) => teams::denied(&budget, anthropic),
@@ -171,7 +206,7 @@ fn authorize_identity(
     session: Option<String>,
     count: bool,
     rejected: &mut Option<Rejection>,
-    client: bool,
+    client: Option<(Option<std::net::IpAddr>, &str)>,
 ) -> Result<std::result::Result<Policy, StatusCode>> {
     let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
     let v = match &identity {
@@ -209,7 +244,14 @@ fn authorize_identity(
     let Some(v) = v else {
         return Ok(Err(StatusCode::UNAUTHORIZED));
     };
-    if !within(&v["accessSchedule"]) {
+    if v["isBanned"] == true
+        || v["revokedAt"].as_str().is_some_and(|s| !s.is_empty())
+        || v["expiresAt"].as_str().is_some_and(|s| {
+            chrono::DateTime::parse_from_rfc3339(s).map_or(true, |t| t <= chrono::Utc::now())
+        })
+        || client.is_some_and(|(ip, path)| !restrictions::permit(&v, ip, path))
+        || !within(&v["accessSchedule"])
+    {
         return Ok(Err(StatusCode::FORBIDDEN));
     }
     let id = v["id"].as_str().unwrap().to_owned();
@@ -227,7 +269,7 @@ fn authorize_identity(
     } else {
         None
     };
-    if !client && budget_denial.is_some() {
+    if client.is_none() && budget_denial.is_some() {
         tx.commit()?;
         return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
     }
@@ -264,6 +306,7 @@ fn authorize_identity(
     let token_limits = quota::tokens::enabled(&tx, &id)?;
     tx.commit()?;
     Ok(Ok(Policy {
+        restrictions: restrictions::Restrictions::load(&v)?,
         token_limits,
         groups,
         quotas,
@@ -282,6 +325,7 @@ pub async fn manage(
     Query(q): Query<HashMap<String, String>>,
     method: Method,
     uri: axum::http::Uri,
+    headers: axum::http::HeaderMap,
     bytes: axum::body::Bytes,
 ) -> Response {
     let secrets = app.shared.clone().unwrap();
@@ -291,7 +335,7 @@ pub async fn manage(
         .trim_start_matches("/api/keys")
         .trim_start_matches('/')
         .to_owned();
-    let data = if bytes.is_empty() {
+    let mut data = if bytes.is_empty() {
         json!({})
     } else {
         match serde_json::from_slice::<Value>(&bytes) {
@@ -299,6 +343,45 @@ pub async fn manage(
             _ => return bad("Invalid key options"),
         }
     };
+    if path.is_empty() && method == Method::POST && data.get("policy").is_some() {
+        return templates::issue(app, headers, data).await;
+    }
+    if method == Method::PATCH || method == Method::POST {
+        if data["modelAccessMode"] == "all" {
+            if data["allowedModels"]
+                .as_array()
+                .is_some_and(|a| !a.is_empty())
+            {
+                return validation::invalid(vec![
+                    json!({"field":"allowedModels","message":"allowedModels must be empty when modelAccessMode is 'all'"}),
+                ]);
+            }
+            data["allowedModels"] = json!([]);
+        } else if data.get("modelAccessMode").is_none()
+            && let Some(models) = data["allowedModels"].as_array()
+        {
+            data["modelAccessMode"] = json!(if models.is_empty() {
+                "all"
+            } else {
+                "restricted"
+            });
+        }
+        if let Some(scopes) = data.get_mut("scopes").and_then(Value::as_array_mut) {
+            if !auth::valid(&app, &headers)
+                && scopes.iter().any(|s| {
+                    s.as_str()
+                        .is_some_and(|v| matches!(v.trim(), "admin" | "manage"))
+                })
+            {
+                return error(StatusCode::UNAUTHORIZED, "Authentication required");
+            }
+            if method == Method::POST && !scopes.contains(&json!("self:usage")) {
+                scopes.push(json!("self:usage"));
+            }
+        } else if method == Method::POST && path.is_empty() && data.get("scopes").is_none() {
+            data["scopes"] = json!(["self:usage"]);
+        }
+    }
     let reveal = env::var("ALLOW_API_KEY_REVEAL").as_deref() == Ok("true");
     app.store
         .run(move |db| {
@@ -365,7 +448,16 @@ pub async fn manage(
             if create || method == Method::PATCH {
                 for (field, col) in [
                     ("name", "name"),
+                    ("modelAccessMode", "model_access_mode"),
                     ("allowedModels", "allowed_models"),
+                    ("blockedModels","blocked_models"),
+                    ("allowedCombos","allowed_combos"),
+                    ("preferredConnections","preferred_connections"),
+                    ("isBanned","is_banned"),
+                    ("ipAllowlist","ip_allowlist"),
+                    ("allowedEndpoints","allowed_endpoints"),
+                    ("expiresAt","expires_at"),
+                    ("scopes","scopes"),
                     ("allowedConnections", "allowed_connections"),
                     ("allowedQuotas", "allowed_quotas"),
                     ("accessSchedule", "access_schedule"),
@@ -384,7 +476,10 @@ pub async fn manage(
                         "name" if value.as_str().is_some_and(|s| !s.trim().is_empty()) => {
                             Sql::Text(value.as_str().unwrap().into())
                         }
-                        "allowedModels" | "allowedConnections" | "allowedQuotas"
+                        "modelAccessMode" if value=="restricted"||value=="all"=>Sql::Text(value.as_str().unwrap().to_owned()),
+                        "expiresAt" if value.is_null()=>Sql::Null,
+                        "expiresAt" if value.as_str().is_some_and(|s|chrono::DateTime::parse_from_rfc3339(s).is_ok())=>Sql::Text(value.as_str().unwrap().to_owned()),
+                        "allowedModels" | "allowedConnections" | "allowedQuotas" | "allowedCombos" | "blockedModels" | "preferredConnections" | "scopes" | "ipAllowlist" | "allowedEndpoints"
                             if value
                                 .as_array()
                                 .is_some_and(|a| a.iter().all(Value::is_string)) =>
@@ -394,7 +489,7 @@ pub async fn manage(
                         "accessSchedule" if value.is_null() || value.is_object() => {
                             Sql::Text(value.to_string())
                         }
-                        "isActive" | "autoResolve" | "noLog" if value.is_boolean() => {
+                        "isActive" | "isBanned" | "autoResolve" | "noLog" if value.is_boolean() => {
                             Sql::Integer((value == true) as i64)
                         }
                         "maxSessions" | "maxRequestsPerMinute" | "maxRequestsPerDay"
@@ -425,4 +520,13 @@ pub async fn manage(
         })
         .await
         .unwrap_or_else(internal)
+}
+
+fn combo_name(name: &str) -> &str {
+    let trimmed = name.trim();
+    trimmed
+        .strip_prefix("combo/")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(trimmed)
 }

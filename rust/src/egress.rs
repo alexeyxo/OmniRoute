@@ -99,6 +99,7 @@ pub async fn client(
     app: &App,
     p: &config::Provider,
     combo: &str,
+    key_proxy: Option<String>,
 ) -> Result<(reqwest::Client, Option<Value>)> {
     if app.server.is_none() {
         return Ok((app.client.clone(), None));
@@ -108,7 +109,19 @@ pub async fn client(
     let combo = combo.to_owned();
     let Some(mut entry) = app
         .store
-        .run(move |db| resolve(db, &id, &name, &combo))
+        .run(move |db| {
+            if let Some(proxy) = key_proxy {
+                let entry = rows(
+                    db,
+                    "SELECT *, 'key' AS level FROM proxy_registry WHERE id=? AND status='active'",
+                    [proxy],
+                )?
+                .pop()
+                .ok_or_else(|| anyhow::anyhow!("Configured key proxy unavailable"))?;
+                return Ok(Some(entry));
+            }
+            resolve(db, &id, &name, &combo)
+        })
         .await?
     else {
         return Ok((app.client.clone(), None));

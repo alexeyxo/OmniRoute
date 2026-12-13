@@ -37,7 +37,7 @@ pub struct Patch {
     remove_ban: Option<IpAddr>,
 }
 
-fn matches(entry: &str, ip: IpAddr) -> bool {
+pub(crate) fn matches(entry: &str, ip: IpAddr) -> bool {
     if let Ok(net) = entry.parse::<IpNet>() {
         return net.contains(&ip);
     }

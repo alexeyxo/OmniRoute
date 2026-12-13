@@ -42,7 +42,7 @@ fn field(schema: &Value, v: &Value) -> Result<Value, String> {
 fn issue(name: &str, message: &str) -> Value {
     json!({"field":name,"message":message})
 }
-fn conditions(v: &Value) -> Vec<Value> {
+pub(crate) fn conditions(v: &Value) -> Vec<Value> {
     let mut errors = vec![];
     for (k, kind, name) in [
         ("scope", "apiKey", "apiKeyId"),

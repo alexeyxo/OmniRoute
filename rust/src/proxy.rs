@@ -241,17 +241,17 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     if sse && body.get("stream").is_none() {
         body["stream"] = true.into()
     }
+    if let Some(forced) = policy
+        .as_ref()
+        .and_then(|p| p.restrictions.forced.as_deref())
+    {
+        body["model"] = json!(forced);
+    }
     let Some(requested) = body["model"].as_str() else {
         return bad("Missing model");
     };
     if requested.len() > 512 {
         return bad("Model identifier too long");
-    }
-    if let Some(p) = &policy {
-        let full = pin.map(|id| format!("{id}/{requested}"));
-        if !p.allows(full.as_deref().unwrap_or(requested)) {
-            return error(StatusCode::FORBIDDEN, "Model not allowed");
-        }
     }
     if !preview
         && app.server.is_some()
@@ -269,9 +269,21 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         }
         Err(e) => return internal(e),
     };
+    let allowed = |p: &keys::Policy, name: &str| {
+        let mapped = snapshot.mapped(name);
+        if pin.is_none() && snapshot.combos.iter().any(|c| c.name == mapped) {
+            !p.restrictions.blocked(name) && p.allows_combo(mapped)
+        } else {
+            p.allows(name)
+        }
+    };
     if let Some(policy) = &policy {
+        let full = pin.map(|id| format!("{id}/{requested}"));
+        if !allowed(policy, full.as_deref().unwrap_or(requested)) {
+            return error(StatusCode::FORBIDDEN, "Model not allowed");
+        }
         let original = snapshot.routes.discovery_target(requested);
-        if original != requested && !policy.allows(original) {
+        if original != requested && !allowed(policy, original) {
             return error(StatusCode::FORBIDDEN, "Model not allowed");
         }
     }
@@ -285,7 +297,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     };
     let target = reasoning_rule.as_ref().and_then(|d| d.target);
     if let (Some(target), Some(p)) = (target, &policy)
-        && (!p.allows(target) || !p.allows(snapshot.routes.discovery_target(target)))
+        && (!allowed(p, target) || !allowed(p, snapshot.routes.discovery_target(target)))
     {
         return error(StatusCode::FORBIDDEN, "Model not allowed");
     }
@@ -314,7 +326,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             )
         });
     if let (Some(model), Some(policy)) = (&preferred, &policy)
-        && !policy.allows(model)
+        && !allowed(policy, model)
     {
         return error(StatusCode::FORBIDDEN, "Task model not allowed");
     }
@@ -399,6 +411,30 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             }
         }
     }
+    if let Some(p) = &policy {
+        if !p.restrictions.blocked.is_empty() {
+            targets.retain(|t| {
+                let provider = &providers[t.index];
+                !p.restrictions
+                    .blocked(&format!("{}/{}", provider.alias, t.model))
+                    && !p
+                        .restrictions
+                        .blocked(&format!("{}/{}", provider.id, t.model))
+            });
+            if targets.is_empty() {
+                return error(StatusCode::FORBIDDEN, "Model not allowed");
+            }
+        }
+        if !p.restrictions.preferred.is_empty() {
+            targets.sort_by_key(|t| {
+                providers[t.index]
+                    .connection
+                    .as_ref()
+                    .and_then(|id| p.restrictions.preferred.iter().position(|v| v == id))
+                    .unwrap_or(usize::MAX)
+            });
+        }
+    }
     // An alias or combo grant alone cannot authorize an ungranted resolved target.
     if let Some(groups) = policy.as_ref().and_then(|p| p.groups.as_ref()) {
         targets
@@ -440,7 +476,7 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
     }
     if let Some(p) = &policy
         && p.quotas.models.is_some()
-        && !p.allows(requested)
+        && !allowed(p, requested)
     {
         return error(StatusCode::FORBIDDEN, "Model not allowed");
     }
@@ -693,7 +729,14 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             Ok(p) => p,
             Err(response) => return usage::client_response(response, allowance, tags),
         };
-        let (client, egress) = match egress::client(&app, provider, requested).await {
+        let (client, egress) = match egress::client(
+            &app,
+            provider,
+            requested,
+            policy.as_ref().and_then(|p| p.restrictions.proxy.clone()),
+        )
+        .await
+        {
             Ok(pair) => pair,
             Err(e) => return internal(e),
         };

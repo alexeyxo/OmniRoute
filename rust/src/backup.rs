@@ -304,6 +304,8 @@ async fn backups(
                 dest.execute_batch(include_str!("../schema/native022_request_cost_ledger.sql"))?;
                 dest.execute_batch(include_str!("../schema/native023_key_quota.sql"))?;
                 dest.execute_batch(include_str!("../schema/native024_token_limits.sql"))?;
+                dest.execute_batch(include_str!("../schema/native025_key_templates.sql"))?;
+                crate::keys::templates::columns(&dest)?;
                 bootstrap::ensure_call_columns(&dest)?;
                 job_registry::register(&dest)?;
                 let mut output = database_counts(&dest)?;

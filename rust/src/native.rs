@@ -40,6 +40,7 @@ pub fn routes() -> Router<App> {
         .merge(qdrant::routes())
         .merge(providers::routes())
         .merge(quota::routes())
+        .merge(keys::templates::routes())
         .merge(reasoning::routes())
         .merge(gamification::routes())
         .merge(log_export::routes())
@@ -158,12 +159,12 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     {
         return error(StatusCode::FORBIDDEN, "Untrusted origin");
     }
-    if api {
-        let client = req
-            .extensions()
-            .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
-            .map(|peer| peer.0.ip().to_canonical());
-        if !app
+    let client = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map(|peer| peer.0.ip().to_canonical());
+    if api
+        && !app
             .server
             .as_ref()
             .unwrap()
@@ -171,9 +172,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             .read()
             .await
             .allows(client)
-        {
-            return error(StatusCode::FORBIDDEN, "IP is not allowed");
-        }
+    {
+        return error(StatusCode::FORBIDDEN, "IP is not allowed");
     }
     if presets::matches(&path) && method == Method::OPTIONS {
         return next.run(req).await;
@@ -290,9 +290,12 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             let count = method == Method::POST;
             let anthropic =
                 path.ends_with("/v1/messages") || headers.contains_key("anthropic-version");
+            let endpoint = path.clone();
             match app
                 .store
-                .run(move |db| keys::authorize_client(db, k, session, count, anthropic))
+                .run(move |db| {
+                    keys::authorize_client(db, k, session, count, anthropic, (client, &endpoint))
+                })
                 .await
             {
                 Ok(Ok(policy)) => {

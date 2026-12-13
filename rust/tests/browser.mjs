@@ -125,6 +125,25 @@ try {
     models: ["openai/gpt-4o"],
   });
   const keyId = await createFixture("/api/keys", { name: "browser-key" });
+  await page.goto("/dashboard/api-manager");
+  const newTemplate = page.getByRole("button", { name: /New Template/i });
+  await newTemplate.first().click({ timeout: 6000 });
+  await page
+    .getByLabel("Template Name", { exact: false })
+    .first()
+    .fill("Browser template", { timeout: 5000 });
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/key-templates") && r.request().method() === "POST",
+    { timeout: 6000 }
+  );
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /New Template/i })
+    .click({ timeout: 5000 });
+  assert.equal((await saved).status(), 201);
+  await page.reload();
+  await page.getByText("Browser template", { exact: true }).first().waitFor({ timeout: 6000 });
+  console.log("API manager template creation and reload passed");
   const root = "src/app/(dashboard)/dashboard";
   const paths = (await readdir(root, { recursive: true }))
     .filter((p) => p === "page.tsx" || p.endsWith("/page.tsx"))

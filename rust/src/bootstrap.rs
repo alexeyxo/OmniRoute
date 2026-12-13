@@ -180,6 +180,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         )?;
     }
     ensure_call_columns(&tx)?;
+    crate::keys::templates::columns(&tx)?;
     for (table, fields) in [
         (
             "compression_analytics",

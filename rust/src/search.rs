@@ -403,6 +403,7 @@ mod tests {
         Ok(())
     }).await?;
         let mut policy = keys::Policy {
+            restrictions: Default::default(),
             token_limits: false,
             groups: None,
             quotas: Default::default(),
