@@ -699,7 +699,7 @@ route,original,registered,missing,excluded
 /api/usage/request-logs,GET,GET,,
 /api/usage/requests-by-provider-date,GET,GET,,
 /api/usage/route-explain/[id],GET,,GET,
-/api/usage/token-limits,DELETE GET POST,,DELETE GET POST,
+/api/usage/token-limits,DELETE GET POST,DELETE GET POST,,
 /api/usage/utilization,GET,GET,,
 /api/v0/management/api-call,POST,,POST,
 /api/v0/management/auth-files,GET,,GET,

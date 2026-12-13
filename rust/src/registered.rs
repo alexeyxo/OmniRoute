@@ -79,6 +79,7 @@ pub fn authorize(
         }
     }
     Ok(Ok(keys::Policy {
+        token_limits: crate::quota::tokens::enabled(db, id)?,
         groups: None,
         quotas: Default::default(),
         budget_denial: None,

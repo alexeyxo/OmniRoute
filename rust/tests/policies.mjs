@@ -65,6 +65,8 @@ try {
     await checkUsageReceipts({ api, cookie, base, dbs });
     const { checkKeyQuota } = await import("./key-quota.mjs");
     await checkKeyQuota({ api, base, cookie, dbs });
+    const { checkTokenLimits } = await import("./token-limits.mjs");
+    await checkTokenLimits({ api, base, cookie, dbs });
     const { checkProviderHealth } = await import("./provider-health.mjs");
     await checkProviderHealth({ api, cookie, base, dbs });
     const { checkRankings } = await import("./rankings.mjs");

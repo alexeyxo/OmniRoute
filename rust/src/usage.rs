@@ -140,6 +140,14 @@ impl Attempt {
                     .input
                     .saturating_add(tokens.output)
                     .saturating_add(separate_reasoning);
+                crate::quota::tokens::record(
+                    &db,
+                    key,
+                    &self.provider,
+                    &self.model,
+                    billable,
+                    self.private.then_some((tokens.input, tokens.output)),
+                )?;
                 crate::quota::key::record(
                     &db,
                     key,
@@ -194,12 +202,12 @@ impl Attempt {
                 db.commit()?;
                 return Ok(());
             }
-            db.execute("INSERT INTO usage_history(api_key_id,api_key_name,provider,model,connection_id,tokens_input,tokens_output,tokens_cache_read,tokens_cache_creation,status,success,latency_ms,ttft_ms,timestamp)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
-                params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read.unwrap_or_default(),tokens.cache_write.total.unwrap_or_default(),status.to_string(),(200..300).contains(&status),elapsed,first])?;
+            db.execute("INSERT INTO usage_history(api_key_id,api_key_name,provider,model,connection_id,tokens_input,tokens_output,tokens_cache_read,tokens_cache_creation,tokens_reasoning,status,success,latency_ms,ttft_ms,timestamp)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
+                params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read.unwrap_or_default(),tokens.cache_write.total.unwrap_or_default(),tokens.reasoning,status.to_string(),(200..300).contains(&status),elapsed,first])?;
             if self.native {
                 if let Some(team) = &self.billing_team {
-                    db.execute("UPDATE usage_history SET billing_team_id=?,calculated_cost_usd=?,tokens_reasoning=? WHERE id=last_insert_rowid()",params![team,team_cost,tokens.reasoning])?;
+                    db.execute("UPDATE usage_history SET billing_team_id=?,calculated_cost_usd=? WHERE id=last_insert_rowid()",params![team,team_cost])?;
                 }
                 db.execute(
                     "INSERT INTO native_cost VALUES(?,?)",

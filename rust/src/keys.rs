@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub(crate) token_limits: bool,
     pub(crate) groups: Option<Arc<groups::Access>>,
     pub(crate) quotas: quota::Access,
     pub(crate) budget_denial: Option<billing::Denial>,
@@ -260,8 +261,10 @@ fn authorize_identity(
     let mut connections = serde_json::from_value(v["allowedConnections"].clone())?;
     let quotas = quota::access(&tx, &v, &mut connections)?;
     let groups = groups::access(&tx, &id)?;
+    let token_limits = quota::tokens::enabled(&tx, &id)?;
     tx.commit()?;
     Ok(Ok(Policy {
+        token_limits,
         groups,
         quotas,
         budget_denial,

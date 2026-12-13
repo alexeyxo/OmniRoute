@@ -283,6 +283,66 @@ export async function checkPayload({ base, api, cookie }) {
     console.log(
       "Live SSE session costs, split cache counters, private runs and key quota enforcement passed"
     );
+    const tokenPath = "usage/token-limits";
+    const setCap = async (owner, fields) =>
+      (await create(tokenPath, { apiKeyId: owner.id, scopeType: "global", ...fields })).limit;
+    const getCaps = async (owner) =>
+      (await (await api(tokenPath + "?apiKeyId=" + owner.id, { headers })).json()).limits;
+    const deleteCap = async (cap) => {
+      assert.equal(
+        (await api(tokenPath + "?id=" + cap.id, { method: "DELETE", headers })).status,
+        200
+      );
+    };
+    const rejectCap = async (owner, expected, resolved = false) => {
+      const before = received.length;
+      const response = await fetch(base + "/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + owner.key },
+        body: JSON.stringify({
+          model: "rules/model",
+          messages: [{ role: "user", content: "token limit must prevent dispatch" }],
+        }),
+      });
+      const { error } = await response.json();
+      assert.equal(response.status, 429, JSON.stringify(error));
+      assert.equal(error.code, resolved ? "TOKEN_LIMIT_EXCEEDED" : "token_limit_exceeded");
+      assert(error.message.includes(expected), error.message);
+      if (!resolved) {
+        assert.equal(response.headers.get("retry-after"), String(error.retry_after));
+        assert(Date.parse(error.reset_at) > Date.now());
+      }
+      assert.equal(received.length, before);
+    };
+    // Two completed streams existed before the first limit was created.
+    const total = await setCap(measured, { tokenLimit: 81 });
+    assert.equal((await getCaps(measured))[0].tokensUsed, 54);
+    await checkRun(measured.key, "fixture/seed");
+    assert.equal((await getCaps(measured))[0].tokensUsed, 81);
+    await rejectCap(measured, "account: 81/81 tokens");
+    await deleteCap(total);
+    const modelCap = await setCap(measured, {
+      scopeType: "model",
+      scopeValue: "model",
+      metric: "output",
+      tokenLimit: 12,
+    });
+    await rejectCap(measured, 'model "model": 12/12 tokens', true);
+    await deleteCap(modelCap);
+    const providerCap = await setCap(measured, {
+      scopeType: "provider",
+      scopeValue: node.id,
+      metric: "input",
+      tokenLimit: 69,
+    });
+    await rejectCap(measured, "69/69 tokens", true);
+    await deleteCap(providerCap);
+    const hidden = await setCap(privacy, { metric: "input", tokenLimit: 23 });
+    assert.deepEqual(await checkRun(privacy.key, "fixture/private-budget"), []);
+    assert.equal((await getCaps(privacy))[0].tokensUsed, 23);
+    await rejectCap(privacy, "account: 23/23 input tokens");
+    await deleteCap(hidden);
+    console.log("Live token limits, history seeding, resolved scopes and private counters passed");
     const { checkModelLocks } = await import("./model-locks.mjs");
     await checkModelLocks({
       base,

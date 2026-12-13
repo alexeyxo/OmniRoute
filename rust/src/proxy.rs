@@ -253,6 +253,14 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
             return error(StatusCode::FORBIDDEN, "Model not allowed");
         }
     }
+    if !preview
+        && app.server.is_some()
+        && let Some(p) = &policy
+        && p.token_limits
+        && let Some(denial) = quota::tokens::check(&app, &p.id, None, requested).await
+    {
+        return denial;
+    }
     let snapshot = match app.current().await {
         Ok(s) => s,
         Err(e) if app.shared.is_some() => {
@@ -514,6 +522,18 @@ async fn forward_inner(State(app): State<App>, req: Request) -> Response {
         }
         let t = &targets[pos];
         let provider = &providers[t.index];
+        if !preview
+            && model_endpoint
+            && app.server.is_some()
+            && let Some(p) = &policy
+            && p.token_limits
+            && let Some(denial) =
+                quota::tokens::check(&app, &p.id, Some(&provider.id), &t.model).await
+        {
+            // A key-specific limit must never cool down the shared provider account.
+            last = Some(denial);
+            continue;
+        }
         if model_endpoint
             && let (Some(server), Some(connection)) = (&app.server, &provider.connection)
             && server

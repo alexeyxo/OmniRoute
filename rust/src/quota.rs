@@ -19,6 +19,7 @@ mod combos;
 mod enforce;
 mod history;
 pub(crate) mod key;
+pub(crate) mod tokens;
 mod usage;
 pub(crate) use enforce::record;
 mod pools;
@@ -35,6 +36,12 @@ pub(super) fn routes() -> Router<App> {
         .route(
             "/api/usage/key-quota",
             get(key::handle).post(key::handle).delete(key::handle),
+        )
+        .route(
+            "/api/usage/token-limits",
+            get(tokens::handle)
+                .post(tokens::handle)
+                .delete(tokens::handle),
         )
         .route("/api/usage/availability", get(availability::handle))
         .route("/api/settings/banked-reset-auto/history", get(handle))

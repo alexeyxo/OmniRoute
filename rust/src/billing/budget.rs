@@ -47,6 +47,14 @@ fn window(now: chrono::DateTime<Utc>, period: usize, time: NaiveTime) -> (i64, i
     )
 }
 
+pub(crate) fn token_window(now: chrono::DateTime<Utc>, period: &str, time: &str) -> (i64, i64) {
+    window(
+        now,
+        PERIODS.iter().position(|p| *p == period).unwrap_or(2),
+        clock(time),
+    )
+}
+
 struct Budget {
     data: Value,
     active: usize,
