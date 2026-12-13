@@ -1,4 +1,7 @@
 mod catalog;
+mod summary;
+#[derive(Clone)]
+pub(super) struct PrivateUsage;
 mod feeds;
 // Local Radar state and the built-in model catalog. No remote feed is fetched here.
 use super::*;
@@ -8,6 +11,10 @@ use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
 pub fn routes() -> Router<App> {
     Router::new()
+        .route(
+            "/api/free-tier/summary",
+            get(summary::get).options(summary::options),
+        )
         .route(
             "/api/radar/local-model-state",
             get(local)

@@ -154,7 +154,7 @@ route,original,registered,missing,excluded
 /api/files,GET,GET,,
 /api/free-models,GET,GET,,
 /api/free-provider-rankings,GET OPTIONS,GET OPTIONS,,
-/api/free-tier/summary,GET OPTIONS,,GET OPTIONS,
+/api/free-tier/summary,GET OPTIONS,GET OPTIONS,,
 /api/gamification/anomalies,GET OPTIONS,GET OPTIONS,,
 /api/gamification/badges/earned,GET OPTIONS,GET OPTIONS,,
 /api/gamification/badges,GET OPTIONS,GET OPTIONS,,

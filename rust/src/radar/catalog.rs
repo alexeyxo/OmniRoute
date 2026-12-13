@@ -166,29 +166,35 @@ fn merged(feed: &Value, local: &Value, older: bool) -> Vec<Value> {
         .collect()
 }
 
+pub(super) fn load(db: &Connection) -> Result<Value> {
+    if feeds::opted_in(db)?
+        && let Some((mut meta, payload)) = feeds::read(db, "catalog")?
+        && let Ok(feed) = serde_json::from_str::<Value>(&payload)
+        && feeds::SCHEMAS["catalog"].is_valid(&feed)
+        && feed["models"].as_array().is_some_and(|models| {
+            models
+                .iter()
+                .all(|m| valid_model(m, feed["schemaVersion"] == 1))
+        })
+    {
+        let older =
+            meta["generatedAt"].as_str().and_then(|s| s.get(..10)) < BASE["curatedAt"].as_str();
+        let entries = merged(&feed, &states(db)?, older);
+        meta["olderThanRelease"] = json!(older);
+        meta["rowSum"] = feed["totals"]["rowSum"].clone();
+        meta["priceReference"] = feed["priceReference"].clone();
+        return Ok(json!({"entries":entries,"meta":meta}));
+    }
+    Ok(json!({"entries":BASE["entries"],"meta":null}))
+}
+
 pub(super) async fn catalog(State(app): State<App>) -> Response {
     app.store
-        .run(|db| {
-            if feeds::opted_in(db)?
-                && let Some((mut meta, payload)) = feeds::read(db, "catalog")?
-                && let Ok(feed) = serde_json::from_str::<Value>(&payload)
-                && feeds::SCHEMAS["catalog"].is_valid(&feed)
-                && feed["models"].as_array().is_some_and(|models| {
-                    models
-                        .iter()
-                        .all(|m| valid_model(m, feed["schemaVersion"] == 1))
-                })
-            {
-                let older = meta["generatedAt"].as_str().and_then(|s| s.get(..10))
-                    < BASE["curatedAt"].as_str();
-                let entries = merged(&feed, &states(db)?, older);
-                meta["olderThanRelease"] = json!(older);
-                meta["rowSum"] = feed["totals"]["rowSum"].clone();
-                meta["priceReference"] = feed["priceReference"].clone();
-                return Ok(ok(json!({"entries":entries,"meta":meta})));
-            }
-            Ok(ok(json!({"entries":BASE["entries"],"meta":null})))
-        })
+        .run(|db| load(db).map(ok))
         .await
         .unwrap_or_else(internal)
+}
+
+pub(super) fn release() -> &'static Value {
+    &BASE
 }

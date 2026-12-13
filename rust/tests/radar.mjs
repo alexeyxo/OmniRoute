@@ -75,6 +75,8 @@ export async function checkRadar({ api, base, cookie, data, reference }) {
     dbs[1].prepare("PRAGMA database_list").get().file,
     realpathSync(join(reference, "storage.sqlite"))
   );
+  const { freeTier } = await import("./free-tier.mjs");
+  const summary = await freeTier({ base, api, cookie, dbs });
   const now = new Date().toISOString();
   const fixture = (kind) =>
     JSON.parse(
@@ -140,11 +142,17 @@ export async function checkRadar({ api, base, cookie, data, reference }) {
       enabled: false,
     });
     await compare("catalog");
+    await summary.compare();
+    await summary.compare("?excludeTosAvoid=1", true);
     for (const db of dbs)
       db.exec("UPDATE radar_feed_cache SET generated_at='2099-12-10T00:00:00Z'");
     await compare("catalog");
+    await summary.compare();
+    await summary.compare("?excludeTosAvoid=1", true);
     await compare(path, "PUT", { provider, modelId, tombstoned: true });
     await compare("catalog");
+    await summary.compare();
+    await summary.compare("?excludeTosAvoid=1", true);
     for (const route of ["status", "intel", "offers", "promotions", "referrals"])
       await compare(route);
     for (const db of dbs)
@@ -160,5 +168,6 @@ export async function checkRadar({ api, base, cookie, data, reference }) {
   } finally {
     dbs[0].close();
   }
+  summary.done();
   console.log(checks, "local Radar responses match TypeScript");
 }

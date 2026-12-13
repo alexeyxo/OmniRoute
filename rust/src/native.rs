@@ -139,6 +139,13 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         o.as_bytes() != format!("http://{host}").as_bytes()
             && o.as_bytes() != format!("https://{host}").as_bytes()
     });
+    // The free catalog is public. Cross-origin requests must only see the
+    // public projection, even if the browser also supplies a session cookie.
+    let summary =
+        path == "/api/free-tier/summary" && matches!(method, Method::GET | Method::OPTIONS);
+    if summary && (cross || method == Method::OPTIONS) {
+        return next.run(req).await;
+    }
     if cross
         && (!api
             || !env::var("CORS_ORIGIN").is_ok_and(|allowed| {
@@ -243,7 +250,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     ) || (method == Method::GET
         && matches!(
             path.as_str(),
-            "/api/settings/require-login" | "/api/monitoring/health"
+            "/api/settings/require-login" | "/api/monitoring/health" | "/api/free-tier/summary"
         ));
     if presets::matches(&path) {
         if let Some(k) = token.filter(|_| !master) {
@@ -350,6 +357,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             path.as_str(),
             "/.well-known/agent.json" | "/.well-known/agent-card.json"
         );
+    if summary && (logged || settings.get("requireLogin") == Some(&Value::Bool(false))) {
+        req.extensions_mut().insert(radar::PrivateUsage);
+    }
     let audit = !api && method != Method::GET;
     let mut response = next.run(req).await;
     if api && let Some(origin) = origin {

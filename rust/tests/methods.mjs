@@ -118,13 +118,18 @@ try {
         const localPreflight =
           route === "/a2a" ||
           route === "/api/free-provider-rankings" ||
+          route === "/api/free-tier/summary" ||
           route.startsWith("/api/radar/") ||
           route.startsWith("/api/gamification/") ||
           /^\/api\/v1\/(files|batches)(\/|$)/.test(route);
         if (
           pre.status === (localPreflight ? 204 : 200) &&
           pre.headers.get("access-control-allow-origin") ===
-            (localPreflight || route.startsWith("/api/playground/presets") ? null : origin) &&
+            (route === "/api/free-tier/summary"
+              ? "*"
+              : localPreflight || route.startsWith("/api/playground/presets")
+                ? null
+                : origin) &&
           (pre.headers.get("access-control-allow-methods") ?? "").split(/,\s*/).includes(requested)
         )
           allow.push("OPTIONS");

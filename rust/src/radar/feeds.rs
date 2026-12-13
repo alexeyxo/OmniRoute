@@ -117,7 +117,7 @@ fn valid_offer(o: &Value) -> bool {
     };
     benefit[key].as_u64() > public[key].as_u64()
 }
-fn parse(kind: &str, mut meta: Value, payload: &str) -> Option<Value> {
+pub(super) fn parse(kind: &str, mut meta: Value, payload: &str) -> Option<Value> {
     let mut feed: Value = serde_json::from_str(payload).ok()?;
     if !SCHEMAS[kind].is_valid(&feed) || (kind != "referrals" && feed["version"] != meta["version"])
     {
