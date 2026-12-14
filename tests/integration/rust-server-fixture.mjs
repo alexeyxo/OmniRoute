@@ -31,7 +31,9 @@ const listen = async (server) => {
 };
 let modelReads = 0;
 export const resetCalls = [];
+let override;
 const fixture = createServer(async (req, res) => {
+  if (override && (await override(req, res))) return;
   if (req.url === "/" || req.url === "/ask" || req.url.startsWith("/v1/tasks")) {
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -324,8 +326,11 @@ fixture.on("connect", (req, socket, head) => {
   if (head.length) socket.unshift(head);
   fixture.emit("connection", socket);
 });
-async function start(native, commands = [], { media = false, setup } = {}) {
-  const dir = await mkdtemp(join(temp, native ? "native-" : "reference-"));
+async function start(native, commands = [], { media = false, setup, release } = {}) {
+  if (release) override = release.upstream;
+  const dir = await mkdtemp(
+    join(temp, native ? (release ? "omni-perf-" : "native-") : "reference-")
+  );
   const bin = join(dir, "bin");
   await mkdir(bin);
   for (const command of commands)
@@ -372,6 +377,19 @@ async function start(native, commands = [], { media = false, setup } = {}) {
   };
   if (!native) env.NODE_OPTIONS = '--require="' + resolve("rust/tests/stage-one/fixture.cjs") + '"';
   if (setup) await setup(env, dir);
+  let program;
+  if (release) {
+    delete env.OFFLINE_RELEASES;
+    delete env.OMNIROUTE_UI;
+    env.CLAUDE_OAUTH_CLIENT_ID = "local-test";
+    program = await release.prepareRelease({
+      env,
+      tmp: dir,
+      dir: process.cwd(),
+      ts: !native,
+      info: {},
+    });
+  }
   if (native && media) {
     env.MEDIA_FIXTURE_PORT = new URL(local).port;
     env.ROUTE_FIXTURE_PORT = port;
@@ -389,8 +407,9 @@ async function start(native, commands = [], { media = false, setup } = {}) {
     }
     entry = join(dir, "server-ws.mjs");
   }
-  const cmd =
-    native && media
+  const cmd = program
+    ? [program.executable, ...program.args]
+    : native && media
       ? [resolve("target/debug/examples/routes")]
       : native
         ? [resolve(process.env.RUST_BINARY || "target/debug/omniroute"), "--server"]
@@ -449,7 +468,7 @@ async function start(native, commands = [], { media = false, setup } = {}) {
   }
   const auth = await request("/api/auth/login", "POST", { password });
   assert.ok(cookie && auth.status === 200, "login " + native + " " + auth.status);
-  return Object.assign(request, { base: origin, home: dir, cookie, password });
+  return Object.assign(request, { base: origin, home: dir, cookie, password, done });
 }
 export { start, local, modelReads };
 export async function shutdown() {

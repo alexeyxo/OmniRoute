@@ -1,33 +1,8 @@
 route,method,reason,rust_status,paired_status,shape_status,different_ts_rust,suites
-/api/cli-tools/antigravity-mitm/alias,GET,uncompared,200 401,,,,dashboard
-/api/cli-tools/antigravity-mitm/alias,PUT,uncompared,200,,,,dashboard
-/api/cursor-cli/[...path],GET,uncompared,200 401,,,,stage
-/api/cursor-cli/[...path],POST,uncompared,200,,,,stage
-/api/headroom/stop,POST,non-2xx-only,200 409,409,,,media wave
-/api/local/redis/start,POST,non-2xx-only,200 503,503,,,wave
-/api/local/redis/stop,POST,non-2xx-only,200 503,503,,,wave
-/api/log-export/destinations/[id]/run,POST,uncompared,200 401 404,,,,console
-/api/log-export/destinations/[id]/test,POST,uncompared,200 401 404,,,,console
 /api/mcp/tools,GET,shape-only,200,,200,,dashboard http success
-/api/modality-bridge/video/extract,POST,uncompared,200,,,,stage
-/api/oauth/[provider]/[action],POST,non-2xx-only,400,400,,,dashboard media
-/api/oauth/cursor/login/poll,POST,non-2xx-only,200 410,410,,,stage
-/api/oauth/cursor/login/start,POST,uncompared,200,,,,stage
-/api/oauth/kiro/import,POST,non-2xx-only,400,400,,,dashboard media
 /api/plugins/marketplace/install,POST,uncompared,201 409,,,,stage
-/api/pricing/sync,POST,non-2xx-only,400,400,,,http
-/api/providers/[id]/chatgpt-web-codex-doctor,GET,non-2xx-only,200 404,404,,,stage
-/api/providers/[id]/refresh,POST,non-2xx-only,400,400,,,http
-/api/providers/[id]/refresh-token,POST,non-2xx-only,200 404,404,,,stage
-/api/restart,POST,uncompared,200,,,,dashboard
-/api/services/cliproxy/install,POST,non-2xx-only,400,400,,,wave
-/api/services/cliproxy/update,POST,uncompared,401,,,,wave
 /api/services/singbox/install,POST,non-2xx-only,400,400,,,wave
 /api/services/singbox/update,POST,uncompared,200,,,,wave
-/api/shutdown,POST,uncompared,200,,,,dashboard
-/api/skills/marketplace/install,POST,non-2xx-only,409,409,,,http
-/api/skills/skillssh/install,POST,uncompared,200,,,,stage
-/api/system/version,POST,non-2xx-only,503,503,,,dashboard media
 /api/tools/traffic-inspector/export.har,GET,uncompared,200,,,,stage
 /api/tools/traffic-inspector/requests/[id],GET,non-2xx-only,200 404,404,,,stage
 /api/tools/traffic-inspector/requests/[id]/annotation,PUT,non-2xx-only,200 404,404,,,stage
@@ -40,12 +15,4 @@ route,method,reason,rust_status,paired_status,shape_status,different_ts_rust,sui
 /api/tunnels/tailscale/login,POST,uncompared,200,,,,stage
 /api/tunnels/tailscale/start-daemon,POST,uncompared,200,,,,stage
 /api/v1/antigravity,POST,uncompared,200 403,,,,stage
-/api/v1/video-bridge/drilldown,DELETE,uncompared,200,,,,stage
-/api/v1/video-bridge/drilldown,GET,shape-only,200 403 404,,403,,http stage
-/api/version-manager/check-update,GET,non-2xx-only,400,400,,,dashboard media
-/api/version-manager/install,POST,non-2xx-only,400,400,,,dashboard media
-/api/version-manager/restart,POST,non-2xx-only,400 409,400,,,dashboard media
-/api/version-manager/start,POST,non-2xx-only,400 409,400,,,dashboard media
-/api/version-manager/stop,POST,non-2xx-only,200 400,400,,,dashboard media
 /api/webhooks/[id]/test,POST,uncompared,200,,,,dashboard
-/authorize,GET,uncompared,200,,,,stage

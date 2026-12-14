@@ -304,7 +304,62 @@ impl Slot {
             .await
     }
 }
+// Both HTTP interfaces own the same installation and supervisor slot.
+pub(crate) async fn version_manager(
+    app: App,
+    data: &Value,
+    headers: HeaderMap,
+    uri: Uri,
+) -> Result<Response> {
+    let action = uri.path().rsplit('/').next().unwrap();
+    let i = SERVICES
+        .iter()
+        .position(|s| s.id == "cliproxy")
+        .expect("CLIProxyAPI service");
+    let spec = &SERVICES[i];
+    match action {
+        "check-update" => {
+            let current = app
+                .store
+                .run(move |db| {
+                    Ok(db
+                        .query_row(
+                            "SELECT installed_version FROM version_manager WHERE tool=?",
+                            [spec.id],
+                            |r| r.get::<_, Option<String>>(0),
+                        )
+                        .optional()?
+                        .flatten())
+                })
+                .await?;
+            let latest = install::latest(spec, &app.server.as_ref().unwrap().data)
+                .await
+                .ok();
+            let changed = current.is_some() && latest.is_some() && current != latest;
+            Ok(
+                Json(json!({"current":current,"latest":latest,"updateAvailable":changed}))
+                    .into_response(),
+            )
+        }
+        "install" => {
+            let version = data["version"]
+                .as_str()
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .unwrap_or("latest")
+                .trim_start_matches('v')
+                .to_owned();
+            let mut result =
+                tokio::spawn(async move { install::run(&app, i, false, &version).await }).await??;
+            result.as_object_mut().unwrap().remove("ok");
+            result["success"] = json!(true);
+            Ok(Json(result).into_response())
+        }
+        _ => Ok(handle(app, i, action, headers, uri.clone()).await),
+    }
+}
 async fn handle(app: App, i: usize, action: &str, h: HeaderMap, uri: Uri) -> Response {
+    let legacy = uri.path().starts_with("/api/version-manager/");
     if !auth::valid(&app, &h) {
         return denied();
     }
@@ -407,9 +462,19 @@ async fn handle(app: App, i: usize, action: &str, h: HeaderMap, uri: Uri) -> Res
         {
             return internal(e);
         }
+        if legacy {
+            return Json(json!({"success":true})).into_response();
+        }
         return Json(json!({"tool":spec.id,"state":"stopped"})).into_response();
     }
     if action != "stop" && !installed {
+        if legacy {
+            return (
+                StatusCode::CONFLICT,
+                Json(json!({"error":"CLIProxyAPI is not installed."})),
+            )
+                .into_response();
+        }
         return service_error(
             StatusCode::CONFLICT,
             &format!("{} não está instalado.", spec.title),
@@ -434,6 +499,14 @@ async fn handle(app: App, i: usize, action: &str, h: HeaderMap, uri: Uri) -> Res
     }
     if rotate {
         return Json(json!({"keyRotated":true,"restarted":true})).into_response();
+    }
+    if legacy {
+        let reply = if action == "stop" {
+            json!({"success":true})
+        } else {
+            json!({"success":true,"pid":slot.child.as_ref().and_then(Child::id),"port":spec.port()})
+        };
+        return Json(reply).into_response();
     }
     Json(slot.view(spec)).into_response()
 }

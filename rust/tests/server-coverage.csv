@@ -33,7 +33,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/assess,GET,200,200,,,batch
 /api/assess,POST,200,200,,,batch success
 /api/auth/csrf,GET,200 401,200,,,console http
-/api/auth/login,POST,200 401 403 429,200,,,actions auth batch ccr combos console dashboard expansion http jobs media policies relay remaining rotation rtk stage success wave
+/api/auth/login,POST,200 401 403 429,200,,,actions auth batch ccr combos console dashboard expansion http jobs lifecycle media policies relay releases remaining rotation rtk stage success video wave
 /api/auth/logout,POST,200 503,200,,,auth dashboard http
 /api/auth/mfa/disable,POST,200 400 409,200 400 409,,,auth
 /api/auth/mfa/enable,POST,200 400 401 409,200 400 401 409,,,auth
@@ -50,7 +50,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/auth/passkey/register/options,POST,200 400 401 429,200 400 401 429,,,auth
 /api/auth/passkey/register/verify,POST,200 400,200 400,,,auth
 /api/auth/sso/config,GET,200,200,,,auth http
-/api/auth/status,GET,200,200,,,auth dashboard http
+/api/auth/status,GET,200,200,,,auth dashboard http lifecycle
 /api/batches,GET,200 400,200 400,,,console http jobs
 /api/batches/[id],GET,200 404,200 404,,,console jobs
 /api/cache,DELETE,200,200,,,http
@@ -66,8 +66,8 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/chaos/config,PUT,200,200,,,stage success wave
 /api/chaos/run,POST,200 400,200,,,stage success
 /api/cli-tools/all-statuses,GET,200,200,,,actions wave
-/api/cli-tools/antigravity-mitm/alias,GET,200 401,,,,dashboard
-/api/cli-tools/antigravity-mitm/alias,PUT,200,,,,dashboard
+/api/cli-tools/antigravity-mitm/alias,GET,200 401,200,,,console dashboard
+/api/cli-tools/antigravity-mitm/alias,PUT,200 400,200 400,,,console dashboard
 /api/cli-tools/apply,POST,200 400,200 400,,,actions batch
 /api/cli-tools/backups,DELETE,200,200,,,actions dashboard
 /api/cli-tools/backups,GET,200,200,,,actions dashboard http
@@ -208,8 +208,8 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/conversations/[id],GET,200 401 404,200 404,,,console rtk
 /api/conversations/[id]/tree,GET,200 401,200,,,console rtk
 /api/copilot/chat,POST,200,200,,,stage
-/api/cursor-cli/[...path],GET,200 401,,,,stage
-/api/cursor-cli/[...path],POST,200,,,,stage
+/api/cursor-cli/[...path],GET,200 401,200,,,releases stage
+/api/cursor-cli/[...path],POST,200,200,,,releases stage
 /api/dahl/tokens,POST,200,200,,,batch media
 /api/db-backups,DELETE,200,200,,,actions wave
 /api/db-backups,GET,200,200,,,actions dashboard http
@@ -280,9 +280,9 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/guardrails,OPTIONS,204,204,,,http wave
 /api/guardrails/test,OPTIONS,204,204,,,http wave
 /api/guardrails/test,POST,200 400,200 400,,,batch
-/api/headroom/start,POST,200,200,,,media wave
+/api/headroom/start,POST,200,200,,,lifecycle media wave
 /api/headroom/status,GET,200,200,200,,http media wave
-/api/headroom/stop,POST,200 409,409,,,media wave
+/api/headroom/stop,POST,200 409,200 409,,,lifecycle media wave
 /api/health,GET,200,200,,,expansion
 /api/health/degradation,GET,200,200,,,dashboard http
 /api/health/ping,GET,200,200,,,http
@@ -305,7 +305,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/key-templates/[id],GET,200 404 422,200 404 422,,,policies
 /api/key-templates/[id],PATCH,200 400 409,200 400 409,,,policies
 /api/keys,GET,200,200,,,dashboard http policies
-/api/keys,POST,201 400 422 500,201 400 422,,,actions console dashboard expansion http jobs media policies rotation rtk stage success wave
+/api/keys,POST,201 400 422 500,201 400 422,,,actions console dashboard expansion http jobs media policies releases rotation rtk stage success video wave
 /api/keys/[id],DELETE,200,200,,,console dashboard http policies
 /api/keys/[id],GET,200,200,,,http
 /api/keys/[id],PATCH,200,200,,,dashboard http
@@ -335,16 +335,16 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/launch/sessions/[id],DELETE,200,200,,,actions batch
 /api/launch/sessions/[id],PATCH,200,200,,,actions batch
 /api/launch/sessions/[id]/usage,GET,200 401 404,200,,,actions batch
-/api/local/redis/start,POST,200 503,503,,,wave
+/api/local/redis/start,POST,200 503,200 503,,,wave
 /api/local/redis/status,GET,200,200,,,wave
-/api/local/redis/stop,POST,200 503,503,,,wave
+/api/local/redis/stop,POST,200 503,200 503,,,wave
 /api/log-export/destinations,GET,200,200,,,console http
 /api/log-export/destinations,POST,201 400,201 400,,,console
 /api/log-export/destinations/[id],DELETE,200 404,200 404,,,console
 /api/log-export/destinations/[id],GET,200 404,200 404,,,console
 /api/log-export/destinations/[id],PUT,200 400 404,200 400 404,,,console
-/api/log-export/destinations/[id]/run,POST,200 401 404,,,,console
-/api/log-export/destinations/[id]/test,POST,200 401 404,,,,console
+/api/log-export/destinations/[id]/run,POST,200 401 404,200,,,console
+/api/log-export/destinations/[id]/test,POST,200 401 404,200,,,console
 /api/log-export/status,GET,200,200,,,console http
 /api/log-export/types,GET,200,200,,,console http
 /api/logs/[id],GET,200 404,200 404,,,actions wave
@@ -382,8 +382,8 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/modality-bridge/stats,GET,200,200,,,batch
 /api/modality-bridge/video/drilldown,DELETE,200,200,,,stage
 /api/modality-bridge/video/drilldown,GET,200 403 404,200,403,,http stage
-/api/modality-bridge/video/drilldown,POST,201 400,201,,,stage
-/api/modality-bridge/video/extract,POST,200,,,,stage
+/api/modality-bridge/video/drilldown,POST,201 400,201,,,stage video
+/api/modality-bridge/video/extract,POST,200,200,,,stage video
 /api/modality-bridge/video/runtime,GET,200,200,,,actions batch http
 /api/model-capability-overrides,DELETE,200 400,200 400,,,console
 /api/model-capability-overrides,GET,200 401,200,,,console http
@@ -412,21 +412,21 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/monitoring/health,GET,200,200,,,dashboard http
 /api/monitoring/model-health,GET,200 401,200,,,http policies
 /api/network/info,GET,200 401,200,,,console http
-/api/oauth/[provider]/[action],GET,200,200,,,dashboard media
-/api/oauth/[provider]/[action],POST,400,400,,,dashboard media
+/api/oauth/[provider]/[action],GET,200,200,,,dashboard media releases
+/api/oauth/[provider]/[action],POST,200 400,200 400,,,dashboard media releases
 /api/oauth/[provider]/import-export,POST,200 400,200 400,,,stage success
 /api/oauth/[provider]/paste-credentials,POST,200 400,200,,,stage success
 /api/oauth/chatgpt/session,POST,200 400 403,200 400,,,remaining
 /api/oauth/codex/import,POST,200 400,200 400,,,stage
 /api/oauth/codex/import-token,POST,200 400,200 400,,,stage success
 /api/oauth/cursor/login/cancel,POST,200,200,,,stage
-/api/oauth/cursor/login/poll,POST,200 410,410,,,stage
-/api/oauth/cursor/login/start,POST,200,,,,stage
+/api/oauth/cursor/login/poll,POST,200 410,200 410,,,releases stage
+/api/oauth/cursor/login/start,POST,200,200,,,releases stage
 /api/oauth/kiro/api-key,POST,200 400,200 400,,,stage success
-/api/oauth/kiro/import,POST,400,400,,,dashboard media
+/api/oauth/kiro/import,POST,200 400,200 400,,,dashboard media releases
 /api/oauth/kiro/social-authorize,GET,200 400,200,,,dashboard media
 /api/oauth/kiro/social-exchange,POST,200 400,200 400,,,dashboard media
-/api/oauth/trae/authorize-state,POST,200,200,,,stage success
+/api/oauth/trae/authorize-state,POST,200,200,,,releases stage success
 /api/oauth/trae/import,GET,200,200,,,stage
 /api/oauth/trae/import,POST,200,200,,,stage success
 /api/omniroute/route/preview,POST,200,200,,,batch
@@ -471,7 +471,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/pricing/models,GET,200,200,,,http
 /api/pricing/sync,DELETE,200,200,,,http
 /api/pricing/sync,GET,200,200,,,dashboard http
-/api/pricing/sync,POST,400,400,,,http
+/api/pricing/sync,POST,200 400,200 400,,,http releases
 /api/pricing/unpriced-usage,GET,200,200,,,wave
 /api/provider-metrics,GET,200,200,,,http
 /api/provider-models,DELETE,200,200,,,dashboard http
@@ -496,7 +496,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/providers/[id],PUT,200 400,200,,,console dashboard http rotation
 /api/providers/[id]/cc-alias,GET,200,200,,,console
 /api/providers/[id]/cc-alias,PUT,200,200,,,console
-/api/providers/[id]/chatgpt-web-codex-doctor,GET,200 404,404,,,stage
+/api/providers/[id]/chatgpt-web-codex-doctor,GET,200 404,200 404,,,releases stage
 /api/providers/[id]/fal,DELETE,200 404,200 404,,,batch success
 /api/providers/[id]/fal,GET,200 404,200 404,,,batch success
 /api/providers/[id]/fal,PUT,200 400 404,200 404,,,batch remaining success
@@ -508,8 +508,8 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/providers/[id]/param-filters,GET,200,200,,,console
 /api/providers/[id]/param-filters,PUT,200,200,,,console dashboard
 /api/providers/[id]/ping,POST,200 404,200 404,,,stage success
-/api/providers/[id]/refresh,POST,400,400,,,http
-/api/providers/[id]/refresh-token,POST,200 404,404,,,stage
+/api/providers/[id]/refresh,POST,200 400,200 400,,,http releases
+/api/providers/[id]/refresh-token,POST,200 404,200 404,,,releases stage
 /api/providers/[id]/sync-models,POST,200,200,,,dashboard http
 /api/providers/[id]/test,POST,200,200,,,dashboard http
 /api/providers/[id]/test-message,GET,200,200,,,wave
@@ -627,7 +627,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/resilience/model-cooldowns,DELETE,200 400,200 400,,,console
 /api/resilience/model-cooldowns,GET,200 401,200,,,console http
 /api/resilience/reset,POST,200,200,,,http
-/api/restart,POST,200,,,,dashboard
+/api/restart,POST,200,200,,,dashboard lifecycle
 /api/routing/decisions/[requestId],GET,200 404,200 404,,,actions batch
 /api/search/providers,GET,200,200,,,actions http
 /api/search/stats,GET,200,200,,,http
@@ -654,13 +654,13 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/services/cliproxy/accounts,GET,200,200,,,stage success
 /api/services/cliproxy/auto-restart-adopted,POST,204 400 403,204 400,,,expansion
 /api/services/cliproxy/auto-start,POST,204 400 403,204 400,,,expansion
-/api/services/cliproxy/install,POST,400,400,,,wave
+/api/services/cliproxy/install,POST,200 400,200 400,,,releases wave
 /api/services/cliproxy/provider-expose,POST,204 400 403,204 400,,,expansion
 /api/services/cliproxy/restart,POST,200 409,200 409,,,wave
 /api/services/cliproxy/start,POST,200 409,200 409,,,wave
 /api/services/cliproxy/status,GET,200,200,,,wave
 /api/services/cliproxy/stop,POST,200,200,,,wave
-/api/services/cliproxy/update,POST,401,,,,wave
+/api/services/cliproxy/update,POST,200 401,200,,,releases wave
 /api/services/dario/admin/accounts,DELETE,200,200,,,wave
 /api/services/dario/admin/accounts,GET,200,200,,,wave
 /api/services/dario/admin/import-from-omniroute,GET,200,200,,,remaining
@@ -713,7 +713,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/session-pools/[provider],GET,200,200,,,wave
 /api/sessions,GET,200,200,,,http
 /api/settings,GET,200,200,,,actions console dashboard http policies wave
-/api/settings,PATCH,200 400 401 409,200 400,,,actions auth console dashboard media rtk success
+/api/settings,PATCH,200 400 401 409,200 400,,,actions auth console dashboard lifecycle media releases rtk success
 /api/settings,PUT,200,200,,,actions wave
 /api/settings/authz-inventory,GET,200,200,,,wave
 /api/settings/auto-disable-accounts,GET,200,200,,,http
@@ -846,7 +846,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/settings/reasoning-routing-rules/[id],GET,200 404,200 404,,,console
 /api/settings/reasoning-routing-rules/[id],PATCH,200 400 404,200 400 404,,,console
 /api/settings/reasoning-routing-rules/simulate,POST,200 400 404,200 400 404,,,console
-/api/settings/require-login,GET,200,200,,,actions dashboard http media rotation success
+/api/settings/require-login,GET,200,200,,,actions dashboard http lifecycle media releases rotation success video
 /api/settings/require-login,POST,200,200,,,http
 /api/settings/system-prompt,GET,200,200,,,dashboard http
 /api/settings/system-prompt,PUT,200,200,,,dashboard http
@@ -861,7 +861,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/settings/transfer/export,POST,200 400,200 400,,,actions stage
 /api/settings/transfer/import,POST,200 400,200 400,,,stage
 /api/settings/transfer/preview,POST,200 400,200 400,,,actions stage
-/api/shutdown,POST,200,,,,dashboard
+/api/shutdown,POST,200,200,,,dashboard lifecycle
 /api/skills,GET,200,200,,,dashboard http success
 /api/skills/[id],DELETE,200,200,,,dashboard http
 /api/skills/[id],PUT,200,200,,,http success
@@ -872,9 +872,9 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/skills/executions,POST,200 400,200 400,,,dashboard media success
 /api/skills/install,POST,200,200,,,dashboard http
 /api/skills/marketplace,GET,200,200,,,http
-/api/skills/marketplace/install,POST,409,409,,,http
+/api/skills/marketplace/install,POST,200 409,200 409,,,http releases
 /api/skills/skillssh,GET,200,200,,,batch media
-/api/skills/skillssh/install,POST,200,,,,stage
+/api/skills/skillssh/install,POST,200,200,,,releases stage
 /api/storage/health,GET,200,200,,,console dashboard http
 /api/sync/cloud,GET,200,200,,,dashboard media
 /api/sync/cloud,POST,200 400 401 502,200 400,,,dashboard media success
@@ -888,7 +888,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/system/env/repair,POST,200,200,,,dashboard media
 /api/system/metrics,GET,200,200,,,http wave
 /api/system/version,GET,200,200,,,dashboard http
-/api/system/version,POST,503,503,,,dashboard media
+/api/system/version,POST,200 503,200 503,,,dashboard media releases
 /api/tags,GET,200,200,,,actions http
 /api/tags,OPTIONS,204,204,,,http
 /api/teams,GET,200 401,200,,,console http
@@ -1194,8 +1194,8 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/v1/systemone/models,OPTIONS,200 204,200 204,,,http wave
 /api/v1/text-to-speech/[voiceId],OPTIONS,204,204,,,expansion http
 /api/v1/text-to-speech/[voiceId],POST,200 400,200 400,,,expansion
-/api/v1/video-bridge/drilldown,DELETE,200,,,,stage
-/api/v1/video-bridge/drilldown,GET,200 403 404,,403,,http stage
+/api/v1/video-bridge/drilldown,DELETE,200,200,,,stage video
+/api/v1/video-bridge/drilldown,GET,200 400 403 404,200,403,,http stage video
 /api/v1/video-bridge/drilldown,OPTIONS,204,204,,,http wave
 /api/v1/videos/generations,GET,200,200,200,,dashboard http media
 /api/v1/videos/generations,OPTIONS,204,204,,,http
@@ -1259,12 +1259,12 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/v1beta/models,OPTIONS,204,204,,,http
 /api/v1beta/models/[...path],OPTIONS,204,204,,,http
 /api/v1beta/models/[...path],POST,200,200,,,http
-/api/version-manager/check-update,GET,400,400,,,dashboard media
-/api/version-manager/install,POST,400,400,,,dashboard media
-/api/version-manager/restart,POST,400 409,400,,,dashboard media
-/api/version-manager/start,POST,400 409,400,,,dashboard media
+/api/version-manager/check-update,GET,200 400,200 400,,,dashboard media releases
+/api/version-manager/install,POST,200 400,200 400,,,dashboard media releases
+/api/version-manager/restart,POST,200 400 409,200 400,,,dashboard media releases
+/api/version-manager/start,POST,200 400 409,200 400,,,dashboard media releases
 /api/version-manager/status,GET,200,200,,,dashboard http
-/api/version-manager/stop,POST,200 400,400,,,dashboard media
+/api/version-manager/stop,POST,200 400,200 400,,,dashboard media releases
 /api/vnc-session,GET,200,200,,,remaining
 /api/webhooks,GET,200,200,,,dashboard http
 /api/webhooks,POST,201,201,,,actions dashboard http
@@ -1274,7 +1274,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/webhooks/[id]/deliveries,GET,200 404,200 404,,,actions wave
 /api/webhooks/[id]/test,POST,200,,,,dashboard
 /api/webhooks/validate-url,POST,200,200,,,batch
-/authorize,GET,200,,,,stage
+/authorize,GET,200,200,,,releases stage
 /dashboard/providers/services/[name]/embed/[[...path]],DELETE,200,200,,,wave
 /dashboard/providers/services/[name]/embed/[[...path]],GET,200,200,,,wave
 /dashboard/providers/services/[name]/embed/[[...path]],HEAD,200,200,,,wave

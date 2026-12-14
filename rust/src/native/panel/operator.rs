@@ -191,7 +191,7 @@ fn bridge(db: &Connection, i: &Input) -> Result<Response> {
             out[k] = counters
         }
         let (bytes, entries) = i.app.server.as_ref().unwrap().video.usage();
-        out["video"]["drilldown"] = json!({"enabled":settings.get("videoBridgeDrilldownEnabled")==Some(&Value::Bool(true)),"remoteEnabled":settings.get("videoBridgeDrilldownRemoteEnabled")==Some(&Value::Bool(true)),"retainedBytes":bytes,"retainedEntries":entries});
+        out["video"]["drilldown"] = json!({"enabled":settings.get("modalityBridgeVideoDrilldownEnabled").or_else(||settings.get("videoBridgeDrilldownEnabled"))==Some(&Value::Bool(true)),"remoteEnabled":crate::native::video::remote_enabled(&settings),"retainedBytes":bytes,"retainedEntries":entries});
         out["video"]["promotion"] = json!({"model":model,"segmentAware":"hold","contactSheet":"hold","contextVerified":false});
         out
     };
@@ -293,12 +293,27 @@ fn doctor(db: &Connection, i: &Input) -> Result<Response> {
         && marker["pendingBrowserVerification"] != true
         && marker["verifiedAt"].is_string();
     let cdp = env::var("CHATGPT_WEB_CODEX_CDP_URL").is_ok_and(|s| !s.trim().is_empty());
-    let chrome = data["chromeExecutablePath"]
-        .as_str()
-        .is_some_and(|p| Path::new(p).is_absolute() && Path::new(p).is_file())
-        || ["google-chrome", "chromium", "chromium-browser"]
+    let chrome = ["CHATGPT_WEB_CODEX_CHROME_PATH", "CHROME_PATH"]
+        .iter()
+        .filter_map(env::var_os)
+        .any(|p| Path::new(&p).is_file())
+        || [
+            "/usr/bin/google-chrome",
+            "/usr/bin/google-chrome-stable",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        ]
+        .iter()
+        .any(|p| Path::new(p).is_file())
+        || ["PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"]
             .iter()
-            .any(|n| services::local::find(n).is_some());
+            .filter_map(env::var_os)
+            .any(|base| {
+                Path::new(&base)
+                    .join("Google/Chrome/Application/chrome.exe")
+                    .is_file()
+            });
     let binary = runtime
         .join(if cfg!(windows) {
             "tunnel-client.exe"

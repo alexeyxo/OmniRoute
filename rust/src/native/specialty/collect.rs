@@ -255,6 +255,10 @@ async fn install(
     let skill = string(&v["skillId"]);
     if source.split('/').count() != 2
         || !source.split('/').all(segment)
+        || source.len() > 140
+        || source.len() < 3
+        || skill.len() > 100
+        || skill.contains('.')
         || !segment(skill)
         || !(1..=64).contains(&string(&v["name"]).len())
         || !(1..=1024).contains(&string(&v["description"]).len())
@@ -294,11 +298,22 @@ async fn install(
     let handler = format!(
         "// Installed from skills.sh\n// Source: {source}/{skill}\n// SKILL.md content:\n{content}"
     );
-    app.store.run(move |db| {
-            let id = uuid::Uuid::new_v4().to_string();
-            db.execute("INSERT INTO skills(id,api_key_id,name,version,description,schema,handler,enabled) VALUES(?,'system',?,?,?,?,?,1)",params![id,string(&v["name"]),string(&v["version"]),string(&v["description"]),json!({"input":{"content":"string"},"output":{"result":"string"}}).to_string(),handler])?;
+    app.store
+        .run(move |db| {
+            let schema = json!({"input":{"content":"string"},"output":{"result":"string"}});
+            let id = crate::catalog::save_skill(
+                db,
+                &v,
+                "system",
+                string(&v["version"]),
+                &schema,
+                &handler,
+                Some("skillssh"),
+            )?;
             Ok(Json(json!({"success":true,"id":id})).into_response())
-    }).await.unwrap_or_else(internal)
+        })
+        .await
+        .unwrap_or_else(internal)
 }
 
 async fn chaos(

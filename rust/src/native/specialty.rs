@@ -342,7 +342,7 @@ pub(crate) fn url(base: &str, fixture: &Fixture) -> String {
                 base.trim_start_matches("https://")
             )
         })
-        .unwrap_or_else(|| base.to_string())
+        .unwrap_or_else(|| crate::endpoint(base).to_string())
 }
 pub(super) fn client() -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()

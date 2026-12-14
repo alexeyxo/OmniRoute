@@ -68,6 +68,31 @@ async fn invalidate(State(app): State<App>) -> Response {
         .await
         .unwrap_or_else(internal)
 }
+// Keep the id (and execution history) when reinstalling a given version.
+// Older Rust databases lack the unique index on (api_key_id, name, version).
+pub(crate) fn save_skill(
+    db: &rusqlite::Connection,
+    data: &Value,
+    owner: &str,
+    version: &str,
+    schema: &Value,
+    handler: &str,
+    source: Option<&str>,
+) -> Result<String> {
+    let tags = match source {
+        Some("skillsmp") => json!(["popular", "marketplace"]),
+        Some("skillssh") => json!(["popular", "community"]),
+        _ => json!([]),
+    };
+    let name = data["name"].as_str().unwrap_or_default();
+    let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    Ok(db.query_row(
+    "INSERT INTO skills(id,api_key_id,name,version,description,schema,handler,enabled,mode,source_provider,tags,install_count,created_at,updated_at)
+    VALUES(COALESCE((SELECT id FROM skills WHERE api_key_id=?1 AND name=?2 AND version=?3 ORDER BY rowid LIMIT 1),?4),?1,?2,?3,?5,?6,?7,1,?8,?9,?10,?11,?12,?12)
+    ON CONFLICT(id) DO UPDATE SET description=excluded.description,schema=excluded.schema,handler=excluded.handler,
+    enabled=1,mode=excluded.mode,source_provider=excluded.source_provider,tags=excluded.tags,install_count=excluded.install_count,updated_at=excluded.updated_at RETURNING id",
+    params![owner,name,version,uuid::Uuid::new_v4().to_string(),data["description"].as_str(),schema.to_string(),handler,if source.is_some(){"auto"}else{"on"},source,tags.to_string(),i32::from(source.is_some()),now], |r|r.get(0))?)
+}
 async fn install(
     State(app): State<App>,
     uri: axum::http::Uri,
@@ -94,7 +119,6 @@ async fn install(
         {
             return Ok(bad("Expected a semantic version"));
         }
-        let id = uuid::Uuid::new_v4().to_string();
         let Some(handler) = data[if market {
             "skillMdContent"
         } else {
@@ -112,13 +136,33 @@ async fn install(
         if !schema.is_object() {
             return Ok(bad("Expected a skill schema"));
         }
+        if market
+            && (name.encode_utf16().count() > 64
+                || !data["description"]
+                    .as_str()
+                    .is_some_and(|s| (1..=1024).contains(&s.encode_utf16().count())))
+        {
+            return Ok(bad("Invalid skill metadata"));
+        }
         let owner = if market {
-            "skillsmp"
+            "system"
         } else {
             data["apiKeyId"].as_str().unwrap_or("system")
         };
-        // These handlers are stored as data. The Rust process does not evaluate user JavaScript.
-        db.execute("INSERT INTO skills(id,api_key_id,name,version,description,schema,handler,enabled,mode,source_provider) VALUES(?,?,?,?,?,?,?,1,'on',?)",params![id,owner,name,version,data["description"].as_str(),schema.to_string(),handler,market.then_some("skillsmp")])?;
+        let handler = if market {
+            format!("// Installed from SkillsMP\n// SKILL.md content:\n{handler}")
+        } else {
+            handler.to_owned()
+        };
+        let id = save_skill(
+            db,
+            &data,
+            owner,
+            version,
+            &schema,
+            &handler,
+            market.then_some("skillsmp"),
+        )?;
         Ok(Json(json!({"success":true,"id":id})).into_response())
     };
     app.store.run(action).await.unwrap_or_else(internal)

@@ -81,6 +81,16 @@ export async function checkQueue({
   try {
     const active = await request("hold-concurrency-stream");
     assert.equal(active.status, 200);
+    assert.match(active.headers.get("content-type"), /^text\/event-stream/);
+    const reader = active.body.pipeThrough(new TextDecoderStream()).getReader();
+    let output = "";
+    while (!output.includes("\n\n")) {
+      const chunk = await reader.read();
+      assert.ok(!chunk.done, "SSE ended before its first event");
+      output += chunk.value;
+    }
+    assert.match(output, /"content":"open"/);
+    assert.equal(streams.length, 1);
     assert.deepEqual(await stats(), gate.getStats());
     pending = request("blocked-concurrency-stream");
     const refPending = gate.acquireMany(requirements).catch((err) => err.code);
@@ -90,6 +100,11 @@ export async function checkQueue({
       if (snapshot[model]?.queued === 1) break;
       await delay(25);
     }
+    assert.equal(
+      streams[0].destroyed,
+      false,
+      "The upstream SSE socket closed while waiting for the queue"
+    );
     assert.deepEqual(snapshot, gate.getStats());
     assert.equal(snapshot[account].running, 1);
     assert.equal(received.length, before + 1);
@@ -104,7 +119,12 @@ export async function checkQueue({
     assert.equal(received.length, before + 1);
     assert.deepEqual(await stats(), {});
     streams[0].end("data: [DONE]\n\n");
-    assert.ok((await active.text()).includes("[DONE]"));
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      output += chunk.value;
+    }
+    assert.ok(output.includes("[DONE]"));
     const resumed = await request("after-concurrency-reset");
     assert.equal(resumed.status, 200);
     await resumed.text();

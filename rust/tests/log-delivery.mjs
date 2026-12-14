@@ -1,3 +1,4 @@
+import { paired } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -86,6 +87,72 @@ export async function checkDelivery({ base, api, cookie, dbs }) {
         await res.json()
       );
       assert.equal((await api(path + "/missing/" + action, { method: "POST" })).status, 401);
+    }
+    const { POST: add } = await import("../../src/app/api/log-export/destinations/route.ts");
+    const { deleteLogExportDestination } =
+      await import("../../src/lib/db/logExportDestinations.ts");
+    const config = {
+      name: "delivery",
+      type: "otlp-http",
+      enabled: false,
+      config: cfg,
+      batchSize: 1,
+      startFromCurrentPosition: true,
+    };
+    const created = await add(
+      new Request(base + "/api/" + path, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(config),
+      })
+    );
+    assert.equal(created.status, 201);
+    const { destination: reference } = await created.json();
+    try {
+      const native = await create(config);
+      seed("paired");
+      for (const action of ["test", "run", "run"]) {
+        const { POST } = await import(
+          "../../src/app/api/log-export/destinations/[id]/" + action + "/route.ts"
+        );
+        const id = reference.id;
+        const response = await POST(
+          new Request(base + "/api/" + path + "/" + id + "/" + action, { method: "POST", headers }),
+          { params: Promise.resolve({ id }) }
+        );
+        assert.equal(response.status, 200);
+        const ts = await response.json();
+        const rs = await request(native + "/" + action);
+        for (const [body, expectedId, db] of [
+          [ts, id, dbs[1]],
+          [rs, native.slice(1), dbs[0]],
+        ]) {
+          if (action === "test") assert.equal(body.ok, true);
+          else {
+            const { result } = body;
+            assert.equal(result.success, true);
+            assert.equal(result.destinationId, expectedId);
+            assert.equal(
+              result.cursorRowId,
+              db.prepare("SELECT rowid FROM call_logs WHERE id='send-paired'").get().rowid
+            );
+            result.destinationId = "<id>";
+            result.cursorRowId = "<rowid>";
+          }
+        }
+        assert.deepEqual(rs, ts);
+        paired("POST", "/api/" + path + "/[id]/" + action, 200);
+      }
+      assert.equal(calls.length, 4);
+      assert.deepEqual(calls[0].payload, { resourceSpans: [] });
+      assert.deepEqual(calls[1].payload, calls[0].payload);
+      assert.equal(calls[2].payload.resourceSpans.length, 1);
+      assert.deepEqual(calls[3].payload, calls[2].payload);
+      for (const call of calls) assert.equal(call.headers["x-example"], "test-private-value");
+      calls.length = 0;
+    } finally {
+      deleteLogExportDestination(reference.id);
+      for (const db of dbs) db.exec("DELETE FROM call_logs WHERE id='send-paired'");
     }
     const invalid = await create({
       type: "bigquery",

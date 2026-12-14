@@ -4,6 +4,19 @@ const target = process.env.FIXTURE_ORIGIN;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(target)) throw Error("Missing local test server");
 global.fetch = async function (input, init) {
   const url = new URL(input.url ?? input);
+  if (
+    process.env.PAIRED_TEST === "1" &&
+    process.env.CLIPROXYAPI_PORT &&
+    url.origin === "http://127.0.0.1:" + process.env.CLIPROXYAPI_PORT &&
+    url.pathname === "/healthz"
+  )
+    return realFetch(input, init);
+  if (
+    process.env.HEADROOM_TEST_ORIGIN &&
+    url.origin === process.env.HEADROOM_TEST_ORIGIN &&
+    url.hostname === "127.0.0.1"
+  )
+    return realFetch(input, init);
   if (url.origin === target || url.origin === "http://127.0.0.1:" + process.env.PORT)
     return realFetch(input, init);
   if (url.origin === "http://localhost:" + process.env.PORT)

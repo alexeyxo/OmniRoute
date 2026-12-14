@@ -62,6 +62,48 @@ pub fn routes() -> Router<App> {
     }
     router.merge(generator::routes())
 }
+fn alias_effort(entry: &Value) -> Option<String> {
+    let value = entry
+        .get("reasoningEffort")?
+        .as_str()?
+        .trim()
+        .to_ascii_lowercase();
+    match value.as_str() {
+        "extra" => Some("xhigh".into()),
+        "none" | "low" | "medium" | "high" | "xhigh" | "max" => Some(value),
+        _ => None,
+    }
+}
+
+// Old dashboard settings store a model string. Reading a single tool upgrades
+// its entries in memory and leaves the original SQLite record untouched.
+fn alias_entries(mappings: &Value) -> Value {
+    let mut result = json!({});
+    if let Some(map) = mappings.as_object() {
+        for (name, value) in map {
+            if name.is_empty() || name == "__proto__" {
+                continue;
+            }
+            let mut entry = json!({});
+            if let Some(model) = value
+                .as_str()
+                .or_else(|| value["model"].as_str())
+                .map(str::trim)
+                .filter(|m| !m.is_empty())
+            {
+                entry["model"] = json!(model);
+            }
+            if let Some(effort) = alias_effort(value) {
+                entry["reasoningEffort"] = json!(effort);
+            }
+            if entry != json!({}) {
+                result[name] = entry;
+            }
+        }
+    }
+    result
+}
+
 // The dashboard stores a separate model mapping for each tool.
 async fn aliases(
     State(app): State<App>,
@@ -80,7 +122,10 @@ async fn aliases(
             .run(move |db| {
                 let all = dashboard::values(db, NS)?;
                 let aliases = match query.remove("tool").filter(|s| !s.is_empty()) {
-                    Some(tool) => all.get(&tool).cloned().unwrap_or_else(|| json!({})),
+                    Some(tool) => all
+                        .get(&tool)
+                        .map(alias_entries)
+                        .unwrap_or_else(|| json!({})),
                     None => json!(all),
                 };
                 Ok(Json(json!({"aliases":aliases})).into_response())
@@ -96,27 +141,40 @@ async fn aliases(
     if tool.is_empty() && data["tool"].is_string() {
         details = vec![json!({"field":"tool","message":"tool and mappings required"})];
     }
-    let mut aliases = json!({});
+    let mut invalid_effort = false;
     if let Some(map) = data["mappings"].as_object() {
-        for (name, model) in map {
-            if let Some(value) = model.as_str().map(str::trim) {
-                if !value.is_empty() && name != "__proto__" {
-                    aliases[name] = json!(value);
-                }
-            } else {
-                let mut issues = validation::string_issues(&data["mappings"], &[name]);
-                for issue in &mut issues {
-                    issue["field"] = json!(format!("mappings.{name}"));
-                }
-                details.extend(issues);
+        for (name, value) in map {
+            if !value.is_string()
+                && (!value.is_object()
+                    || ["model", "reasoningEffort"]
+                        .iter()
+                        .any(|k| value.get(*k).is_some_and(|v| !v.is_string())))
+            {
+                details.push(json!({"field":format!("mappings.{name}"),"message":"Invalid input"}));
+            }
+            if value["reasoningEffort"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty())
+                && alias_effort(value).is_none()
+            {
+                invalid_effort = true;
             }
         }
     } else {
-        details.push(json!({"field":"mappings","message":"Expected a mapping object"}));
+        let received = validation::kind(data.get("mappings"));
+        details.push(json!({"field":"mappings","message":format!("Invalid input: expected record, received {received}")}));
     }
     if !details.is_empty() {
         return validation::invalid(details);
     }
+    if invalid_effort {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error":"Invalid reasoning effort"})),
+        )
+            .into_response();
+    }
+    let aliases = alias_entries(&data["mappings"]);
     app.store
         .run(move |db| {
             native::put(db, NS, &tool, &aliases)?;

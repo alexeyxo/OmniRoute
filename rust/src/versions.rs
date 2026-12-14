@@ -1,9 +1,8 @@
 // Only manage a child we started. Never signal a PID or execute a path from imported SQLite.
 use super::*;
 use axum::{extract::Query, http::HeaderMap};
-use rusqlite::params;
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeMap, io::Read, path::PathBuf, process::Stdio};
+use std::{collections::BTreeMap, io::Read, path::PathBuf};
 const TOOL: &str = "cliproxyapi";
 const REPO: &str = "router-for-me/CLIProxyAPI";
 pub fn routes() -> Router<App> {
@@ -164,148 +163,19 @@ async fn handle(
         return bad("Unsupported tool");
     }
     if let Some(v) = data.get("version")
-        && !v.as_str().is_some_and(|s| s.is_empty() || version(s))
+        && !v
+            .as_str()
+            .is_some_and(|s| s.trim().is_empty() || s.trim() == "latest" || version(s.trim()))
     {
         return bad("Invalid release version");
     }
-    match manage(&app, action, &data).await {
+    match native::services::version_manager(app, &data, headers, uri).await {
         Ok(r) => r,
         Err(e) => {
             eprintln!("Version manager: {e}");
             error(StatusCode::BAD_GATEWAY, "Tool management failed")
         }
     }
-}
-async fn health() -> Value {
-    let start = std::time::Instant::now();
-    let check = async {
-        let client = reqwest::Client::builder()
-            .no_proxy()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(5))
-            .build()?;
-        let mut reply = client
-            .get(crate::endpoint("http://127.0.0.1:8317/v1/models"))
-            .bearer_auth("omniroute-internal")
-            .send()
-            .await?;
-        ensure!(
-            reply.status().is_success(),
-            "HTTP {}",
-            reply.status().as_u16()
-        );
-        let mut bytes = Vec::new();
-        while let Some(chunk) = reply.chunk().await? {
-            ensure!(
-                bytes.len() + chunk.len() <= 4 * 1024 * 1024,
-                "Health response too large"
-            );
-            bytes.extend_from_slice(&chunk);
-        }
-        let response: Value = serde_json::from_slice(&bytes)?;
-        Ok::<_, anyhow::Error>(response["data"].as_array().map_or(0, Vec::len))
-    }
-    .await;
-    json!({"healthy":check.is_ok(),"latency":start.elapsed().as_millis() as u64,"modelCount":check.as_ref().copied().unwrap_or(0),"error":check.err().map(|e|e.to_string())})
-}
-async fn manage(app: &App, action: &str, data: &Value) -> Result<Response> {
-    let state = app.server.as_ref().unwrap();
-    let dir = state.data.join(TOOL);
-    let mut running = state.managed.lock().await;
-    if let Some(child) = running.as_mut()
-        && child.try_wait()?.is_some()
-    {
-        *running = None
-    }
-    if matches!(action, "install" | "check-update") {
-        let ver = if let Some(v) = data["version"].as_str().filter(|s| !s.is_empty()) {
-            v.trim_start_matches('v').to_owned()
-        } else {
-            let raw = download(
-                format!("https://api.github.com/repos/{REPO}/releases/latest"),
-                4 * 1024 * 1024,
-            )
-            .await?;
-            let v: Value = serde_json::from_slice(&raw)?;
-            let tag = v["tag_name"].as_str().unwrap_or_default();
-            ensure!(version(tag), "Invalid release");
-            tag.trim_start_matches('v').to_owned()
-        };
-        if action == "check-update" {
-            return app.store.run(move|db|{
-                db.execute("INSERT INTO version_manager(tool,current_version,last_update_check) VALUES(?1,?2,datetime('now')) ON CONFLICT(tool) DO UPDATE SET current_version=?2,last_update_check=datetime('now')",params![TOOL,ver])?;
-                let current:Option<String>=db.query_row("SELECT installed_version FROM version_manager WHERE tool=?",[TOOL],|r|r.get(0))?;
-                Ok(Json(json!({"current":current,"latest":ver,"updateAvailable":current.as_ref()!=Some(&ver)})).into_response())
-            }).await;
-        }
-        if running.is_some() {
-            return Ok(error(
-                StatusCode::CONFLICT,
-                "Stop the tool before installation",
-            ));
-        }
-        let path = install(dir, &ver).await?;
-        return app.store.run(move|db|{
-            db.execute("INSERT INTO version_manager(tool,installed_version,binary_path,status) VALUES(?1,?2,?3,'installed') ON CONFLICT(tool) DO UPDATE SET installed_version=?2,binary_path=?3,status='installed',pid=NULL",params![TOOL,ver,path.to_string_lossy()])?;
-            Ok(Json(json!({"success":true,"installedVersion":ver,"binaryPath":path})).into_response())
-        }).await;
-    }
-    if action != "start"
-        && let Some(mut child) = running.take()
-    {
-        child.kill().await?;
-    }
-    if action == "stop" {
-        app.store
-            .run(|db| {
-                db.execute(
-                    "UPDATE version_manager SET status='stopped',pid=NULL WHERE tool=?",
-                    [TOOL],
-                )?;
-                Ok(())
-            })
-            .await?;
-        return Ok(Json(json!({"success":true})).into_response());
-    }
-    if running.is_none() {
-        let path = dir.join("cli-proxy-api");
-        if !path.is_file() || path.is_symlink() {
-            return Ok(error(StatusCode::CONFLICT, "Install CLIProxyAPI first"));
-        }
-        let config = dir.join("config.yaml");
-        if !config.exists() {
-            tokio::fs::write(&config, "host: 127.0.0.1\nport: 8317\nlog_level: warn\n").await?
-        }
-        let mut child = tokio::process::Command::new(path.canonicalize()?)
-            .arg("-c")
-            .arg(config.canonicalize()?)
-            .current_dir(&dir)
-            .env_clear()
-            .env("HOME", dir.canonicalize()?)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()?;
-        tokio::time::sleep(Duration::from_millis(220)).await;
-        ensure!(child.try_wait()?.is_none(), "Tool exited at startup");
-        *running = Some(child)
-    }
-    let pid = running.as_ref().and_then(|c| c.id()).unwrap();
-    app.store
-        .run(move |db| {
-            db.execute(
-                "UPDATE version_manager SET pid=?,status='running',port=8317 WHERE tool=?",
-                params![pid, TOOL],
-            )?;
-            Ok(())
-        })
-        .await?;
-    let mut result = json!({"success":true,"pid":pid,"port":8317});
-    if action == "start" {
-        result["health"] = health().await;
-    }
-    Ok(Json(result).into_response())
 }
 #[test]
 fn validate_release() {

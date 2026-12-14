@@ -303,12 +303,14 @@ try {
     await save("editor", { code: " test/model ", ignored: " " });
     await save("terminal", { other: "test/model" });
     assert.deepEqual((await request(aliases)).aliases, {
-      editor: { code: "test/model" },
-      terminal: { other: "test/model" },
+      editor: { code: { model: "test/model" } },
+      terminal: { other: { model: "test/model" } },
     });
     await save("editor", {});
     assert.deepEqual((await request(aliases + "?tool=editor")).aliases, {});
-    assert.deepEqual((await request(aliases + "?tool=terminal")).aliases, { other: "test/model" });
+    assert.deepEqual((await request(aliases + "?tool=terminal")).aliases, {
+      other: { model: "test/model" },
+    });
     assert.equal(
       (
         await fetch(root + "/api/oauth/kiro/import", {

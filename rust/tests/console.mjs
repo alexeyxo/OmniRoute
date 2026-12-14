@@ -89,6 +89,8 @@ try {
   // The running native server can still hold a WAL write lock during fixture cleanup.
   dbs[0].exec("PRAGMA busy_timeout = 5000");
   try {
+    const { checkModelAliases } = await import("../../tests/integration/rust-model-aliases.mjs");
+    await checkModelAliases({ base, api, cookie, dbs });
     const { checkSettingsView } = await import("./settings-view.mjs");
     await checkSettingsView({ cookie, api, base, dbs, password });
     const { checkCatalog } = await import("./catalog.mjs");

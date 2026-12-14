@@ -139,6 +139,47 @@ fn rate(cost: &Value, source: Source) -> Option<Value> {
             }
         }
     }
+    if matches!(source, Source::Lite) {
+        let mut priced =
+            cost["input_cost_per_token"].is_number() || cost["output_cost_per_token"].is_number();
+        for field in [
+            "input_cost_per_second",
+            "output_cost_per_second",
+            "input_cost_per_image",
+            "output_cost_per_image",
+            "input_cost_per_pixel",
+            "output_cost_per_pixel",
+            "input_cost_per_character",
+            "output_cost_per_character",
+            "input_cost_per_video_per_second",
+            "output_cost_per_video_per_second",
+            "search_unit_cost",
+            "ocr_cost_per_page",
+            "ocr_cost_per_annotated_page",
+        ] {
+            if cost[field].is_number() {
+                entry[field] = cost[field].clone();
+                priced = true;
+            }
+        }
+        if entry.get("ocr_cost_per_annotated_page").is_none()
+            && cost["annotation_cost_per_page"]
+                .as_f64()
+                .is_some_and(|v| v >= 0.)
+        {
+            entry["ocr_cost_per_annotated_page"] = cost["annotation_cost_per_page"].clone();
+            priced = true;
+        }
+        if !priced {
+            return None;
+        }
+        if let Some(mode) = cost["mode"].as_str().filter(|m| !m.is_empty()) {
+            entry["mode"] = json!(mode);
+        }
+        if entry.get("input").is_none() {
+            entry["input"] = json!(0);
+        }
+    }
     entry.get("input")?;
     Some(entry)
 }
@@ -151,9 +192,6 @@ fn convert(raw: &Value, source: Source, capabilities: bool) -> Result<(Catalog, 
     {
         match source {
             Source::Lite => {
-                if !matches!(item["mode"].as_str(), None | Some("chat" | "completion")) {
-                    continue;
-                }
                 if let (Some(id), Some(price)) =
                     (item["litellm_provider"].as_str(), rate(item, source))
                 {
@@ -383,7 +421,20 @@ mod tests {
         db.execute_batch("CREATE TABLE key_value(namespace TEXT,key TEXT,value TEXT,PRIMARY KEY(namespace,key));")?;
         let data = json!({"openai/test":{"mode":"chat","litellm_provider":"openai","input_cost_per_token":0.000002},"openai/other":{"mode":"embedding","litellm_provider":"openai","input_cost_per_token":1.0}});
         let (p, _) = convert(&data, Source::Lite, false)?;
-        assert_eq!(p["cx"].len(), 1);
+        assert_eq!(p["cx"].len(), 2);
+        assert_eq!(p["cx"]["other"]["mode"], "embedding");
+        assert_eq!(
+            rate(&json!({"annotation_cost_per_page":0}), Source::Lite),
+            Some(json!({"input":0,"output":0,"ocr_cost_per_annotated_page":0}))
+        );
+        assert_eq!(
+            rate(
+                &json!({"annotation_cost_per_page":1,"ocr_cost_per_annotated_page":0,"mode":"ocr"}),
+                Source::Lite
+            )
+            .unwrap()["ocr_cost_per_annotated_page"],
+            0
+        );
         persist(&db, Source::Lite, p, None, json!({}))?;
         let charge = || billing::charge(&db, None, "cx", "test", 1000000, 0).map(|v| v.amount);
         assert_eq!(charge()?, 2.);

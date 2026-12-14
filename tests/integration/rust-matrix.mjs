@@ -7,6 +7,9 @@ import { resolve } from "node:path";
 import { registry } from "./rust-evidence.mjs";
 
 const suites = {
+  lifecycle: "tests/integration/rust-server-lifecycle.mjs",
+  video: "--import tsx tests/integration/rust-video-http.mjs",
+  releases: "tests/integration/rust-releases.mjs",
   rotation: "--import tsx tests/integration/rust-proxy-rotation.mjs",
   success: "tests/integration/rust-server-success.mjs",
   media: "tests/integration/rust-server-media.mjs",

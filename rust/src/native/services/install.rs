@@ -24,7 +24,7 @@ async fn npm(dir: &Path, args: &[&str]) -> Result<String> {
     ensure!(out.status.success(), "npm failed");
     Ok(String::from_utf8(out.stdout)?.trim().to_owned())
 }
-async fn latest(spec: &Spec, dir: &Path) -> Result<String> {
+pub(super) async fn latest(spec: &Spec, dir: &Path) -> Result<String> {
     let tag = match spec.id {
         "singbox" => PIN.to_owned(),
         "cliproxy" => {
@@ -169,7 +169,7 @@ impl Drop for Swap {
         });
     }
 }
-async fn run(app: &App, i: usize, update: bool, version: &str) -> Result<Value> {
+pub(super) async fn run(app: &App, i: usize, update: bool, version: &str) -> Result<Value> {
     let now = std::time::Instant::now();
     let server = app.server.as_ref().unwrap();
     let spec = &SERVICES[i];
@@ -226,10 +226,10 @@ async fn run(app: &App, i: usize, update: bool, version: &str) -> Result<Value> 
         let current = installed.clone();
         app.store.run(move |db| {
             let sql = "INSERT INTO version_manager(tool,installed_version,binary_path,status,port)
-                VALUES(?,?,?,'installed',?) ON CONFLICT(tool) DO UPDATE SET
-                status='installed',installed_version=excluded.installed_version,
+                VALUES(?,?,?,?,?) ON CONFLICT(tool) DO UPDATE SET
+                status=excluded.status,installed_version=excluded.installed_version,
                 binary_path=excluded.binary_path,error_message=NULL,pid=NULL,updated_at=datetime('now')";
-            db.execute(sql,params![spec.id,current,path.to_string_lossy(),spec.port()])?;
+            db.execute(sql,params![spec.id,current,path.to_string_lossy(),if spec.id=="cliproxy" {"stopped"}else{"installed"},spec.port()])?;
             Ok(())
         }).await?;
         swap.commit = true;

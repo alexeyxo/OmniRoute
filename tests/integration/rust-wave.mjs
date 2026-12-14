@@ -234,8 +234,10 @@ export default async function wave(ctx) {
   const mockCLI = async (name, js) =>
     writeFile(join(bin, name), "#!/usr/bin/env node\n" + js, { mode: 0o700 });
   await mockCLI("podman", 'console.log(process.argv.slice(2).join(" "))');
-  assert.ok((await read("local/redis/start", "POST")).stdout.includes("127.0.0.1:6379:6379"));
-  assert.equal((await read("local/redis/stop", "POST")).stdout, "stop omniroute-redis");
+  assert.ok(
+    (await pair("local/redis/start", "POST", 200, {})).stdout.includes("127.0.0.1:6379:6379")
+  );
+  assert.equal((await pair("local/redis/stop", "POST", 200, {})).stdout, "stop omniroute-redis");
   db.prepare(
     "INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES('settings','headroomUrl',?)"
   ).run(JSON.stringify("http://127.0.0.1:" + ctx.headPort));

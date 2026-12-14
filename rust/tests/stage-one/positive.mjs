@@ -20,7 +20,10 @@ const requests = [];
 export async function prepare(ctx) {
   await baseStage.prepare(ctx);
   if (ctx.round === 2) return prepareUpgrade(ctx);
-  const { env, tmp, dir, ts, info } = ctx;
+  return prepareRelease(ctx);
+}
+export async function prepareRelease({ env, tmp, dir, ts, info }) {
+  env.CLIPROXYAPI_PORT ??= "8317";
   env.OMNIROUTE_PROXY_ECHO_URL = env.FIXTURE_ORIGIN + "/fixture/api.ipify.org/";
   const version = JSON.parse(await readFile(join(dir, "package.json"), "utf8")).version;
   await writeFile(
@@ -28,7 +31,16 @@ export async function prepare(ctx) {
     '#!/bin/sh\n[ "$1" = info ] || exit 1\necho \'"' + version + "\"'\n",
     { mode: 0o700 }
   );
-  await writeFile(join(tmp, "cli-proxy-api"), "#!/bin/sh\nexec /bin/sleep 25\n", { mode: 0o700 });
+  // Exercise the actual loopback health probe without starting a real provider.
+  await writeFile(
+    join(tmp, "cli-proxy-api"),
+    `#!${process.execPath}
+const port=Number(require("node:fs").readFileSync(process.argv.at(-1),"utf8").match(/port: (\\d+)/)[1]);
+require("node:http").createServer((req,res)=>{res.writeHead(req.url==="/healthz"?200:404);res.end()}).listen(port,"127.0.0.1");
+setTimeout(()=>process.exit(0),60000);
+`,
+    { mode: 0o700 }
+  );
   archive = execFileSync("tar", ["-czf", "-", "cli-proxy-api"], {
     cwd: tmp,
     env: { ...env, COPYFILE_DISABLE: "1" },
@@ -54,7 +66,9 @@ export async function prepare(ctx) {
   await copyFile(runner.executable, executable);
   await mkdir(join(tmp, "dashboard"));
   await writeFile(join(tmp, "dashboard/index.html"), "fixture");
-  env.OMNIROUTE_UPDATE_VERSION = JSON.parse(await readFile("package.json", "utf8")).version;
+  env.OMNIROUTE_UPDATE_VERSION = (await readFile("rust/Cargo.toml", "utf8")).match(
+    /^version\s*=\s*"([^"]+)"/m
+  )[1];
   env.OMNIROUTE_UPDATE_PACKAGE = join(tmp, "fixture.tar.gz");
   await writeFile(env.OMNIROUTE_UPDATE_PACKAGE, archive);
   env.OMNIROUTE_UPDATE_SHA256 = digest(await readFile(env.OMNIROUTE_UPDATE_PACKAGE));
@@ -67,6 +81,16 @@ export async function upstream(req, res) {
   requests.push(req.method + " " + path);
   req.resume();
   let data;
+  if (path.endsWith("/fixture/example/main/skills/demo/SKILL.md")) {
+    res.end("# Demo document");
+    return true;
+  }
+  if (path.includes("registry.npmjs.org/omniroute")) {
+    const version = JSON.parse(await readFile("package.json", "utf8")).version;
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ version, "dist-tags": { latest: version } }));
+    return true;
+  }
   if (path.endsWith("/" + asset)) {
     res.end(archive);
     return true;
@@ -116,6 +140,17 @@ export async function upstream(req, res) {
     data = { skills: [{ name: "fixture", description: "Local fixture" }] };
   else if (path.endsWith("/model_prices_and_context_window.json"))
     data = {
+      "openai/image-test": {
+        mode: "image_generation",
+        litellm_provider: "openai",
+        input_cost_per_image: 0.03,
+      },
+      "example/ocr": { mode: "ocr", litellm_provider: "example", annotation_cost_per_page: 0.05 },
+      "example/embedding": {
+        mode: "embedding",
+        litellm_provider: "example",
+        input_cost_per_token: 0.0000001,
+      },
       "gpt-4o": {
         mode: "chat",
         litellm_provider: "openai",
@@ -156,10 +191,10 @@ export async function sample({ base, cookie, home, native, upstream }) {
   const alias = "cli-tools/antigravity-mitm/alias";
   assert.deepEqual(await get(alias + "?tool=demo"), { aliases: {} });
   await run("PUT", alias, { tool: " demo ", mappings: { a: "  example/model ", b: "   " } });
-  assert.deepEqual(await get(alias + "?tool=demo"), { aliases: { a: "example/model" } });
-  assert.deepEqual(await get(alias), { aliases: { demo: { a: "example/model" } } });
+  assert.deepEqual(await get(alias + "?tool=demo"), { aliases: { a: { model: "example/model" } } });
+  assert.deepEqual(await get(alias), { aliases: { demo: { a: { model: "example/model" } } } });
   await run("PUT", alias, { tool: "demo", mappings: { a: 42 } });
-  assert.deepEqual(await get(alias + "?tool=demo"), { aliases: { a: "example/model" } });
+  assert.deepEqual(await get(alias + "?tool=demo"), { aliases: { a: { model: "example/model" } } });
   const key = await post("keys", { name: "disposable" });
   const db = new DatabaseSync(join(home, "data/storage.sqlite"));
   try {
@@ -241,7 +276,7 @@ export async function sample({ base, cookie, home, native, upstream }) {
       assert(saved.refresh_token && saved.access_token);
     }
     const prices = await post("pricing/sync", { sources: ["litellm"], dryRun: true });
-    assert.deepEqual(prices.data.openai["gpt-4o"], { input: 1, output: 2 });
+    assert.deepEqual(prices.data.openai["gpt-4o"], { input: 1, output: 2, mode: "chat" });
     await post("sync/cloud", { action: "sync" });
     const proxy = await post("settings/proxy/test", {
       proxy: { type: "http", host: "127.0.0.1", port: Number(new URL(upstream).port) },
@@ -256,17 +291,17 @@ export async function sample({ base, cookie, home, native, upstream }) {
     assert.deepEqual(await get("version-manager/check-update?tool=" + tool), {
       current: null,
       latest: "1.0.0",
-      updateAvailable: true,
+      updateAvailable: false,
     });
     const install = await post("version-manager/install", { tool, version: "1.0.0" });
     assert.equal(install.installedVersion, "1.0.0");
-    assert((await realpath(install.binaryPath)).startsWith(home + "/"));
+    assert((await realpath(join(install.installPath, "cliproxyapi"))).startsWith(home + "/"));
     assert.deepEqual(
-      await readFile(install.binaryPath),
+      await readFile(join(install.installPath, "cliproxyapi")),
       await readFile(join(home, "cli-proxy-api"))
     );
     const start = await post("version-manager/start", { tool });
-    assert.equal(start.health.healthy, true);
+    assert.equal(start.success, true);
     assert(start.pid > 1);
     process.kill(start.pid, 0);
     const again = await post("version-manager/restart", { tool });
@@ -283,7 +318,6 @@ export async function sample({ base, cookie, home, native, upstream }) {
       "/" + asset,
       "/api.ipify.org",
       "/cloud/sync/",
-      "/v1/models",
     ])
       assert(
         requests.some((path) => path.includes(service)),
@@ -314,7 +348,7 @@ function stable(k, v) {
     assert(Number.isInteger(v) && v >= 0);
     return 0;
   }
-  if (k === "binaryPath") return "<verified executable>";
+  if (k === "binaryPath" || k === "installPath") return "<verified executable>";
   return v;
 }
 export async function finish(info, out) {

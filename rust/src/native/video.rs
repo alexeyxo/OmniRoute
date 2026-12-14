@@ -50,7 +50,7 @@ pub(crate) struct Cache {
 impl Cache {
     fn live(&self) -> std::sync::MutexGuard<'_, VecDeque<Entry>> {
         let mut items = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-        items.retain(|e| e.created.elapsed() < Duration::from_secs(900));
+        items.retain(|e| e.created.elapsed() < Duration::from_secs(600));
         items
     }
     pub(super) fn usage(&self) -> (usize, usize) {
@@ -62,8 +62,21 @@ impl Cache {
         items.retain(|e| {
             !(e.owner == entry.owner && e.session == entry.session && e.video == entry.video)
         });
+        let mut used = entry.size;
+        let mut count = 1;
+        for old in items.iter().filter(|e| e.owner == entry.owner) {
+            used += old.size;
+            count += 1;
+        }
+        while count > 16 || used > 64 * MB {
+            let Some(index) = items.iter().position(|e| e.owner == entry.owner) else {
+                break;
+            };
+            used -= items.remove(index).unwrap().size;
+            count -= 1;
+        }
         items.push_back(entry);
-        while items.len() > 64 || items.iter().map(|e| e.size).sum::<usize>() > 64 * MB {
+        while items.len() > 64 || items.iter().map(|e| e.size).sum::<usize>() > 256 * MB {
             items.pop_front();
         }
     }
@@ -112,6 +125,24 @@ async fn handle(
     }
     response
 }
+pub(super) fn remote_enabled(settings: &BTreeMap<String, Value>) -> bool {
+    if let Some(v) = settings
+        .get("modalityBridgeVideoDrilldownRemoteEnabled")
+        .and_then(Value::as_bool)
+    {
+        return v;
+    }
+    if settings.contains_key("videoBridgeDrilldownRemoteEnabled") {
+        return settings.get("videoBridgeDrilldownEnabled") == Some(&json!(true))
+            && settings.get("videoBridgeDrilldownRemoteEnabled") == Some(&json!(true));
+    }
+    env::var("OMNIROUTE_VIDEO_BRIDGE_DRILLDOWN_REMOTE_ENABLED").is_ok_and(|v| {
+        matches!(
+            v.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        )
+    })
+}
 fn internal_error(_: anyhow::Error) -> Response {
     issue(422, "Video extraction failed")
 }
@@ -129,11 +160,8 @@ async fn run(
         let enabled = app
             .store
             .run(|db| {
-                Ok(
-                    panel::getv(db, "settings", "videoBridgeDrilldownEnabled")? == true
-                        && panel::getv(db, "settings", "videoBridgeDrilldownRemoteEnabled")?
-                            == true,
-                )
+                let settings = dashboard::values(db, "settings")?;
+                Ok(remote_enabled(&settings))
             })
             .await?;
         if !enabled {
@@ -222,30 +250,60 @@ async fn run(
                 e.session == session && (method == Method::DELETE || e.video == video)
             }
     };
-    let mut items = cache.live();
-    if method == Method::DELETE {
-        let n = items.len();
-        items.retain(|e| !matches(e));
-        return Ok(Json(json!({"removed":n-items.len()})).into_response());
+    if remote {
+        let mut names = std::collections::BTreeSet::new();
+        if url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
+            .any(|(k, _)| !names.insert(k))
+            || (method == Method::DELETE && q.len() != 1)
+            || q.keys().any(|k| {
+                !matches!(
+                    k.as_str(),
+                    "handle" | "start" | "end" | "frames" | "limit" | "page" | "variant"
+                )
+            })
+            || q.contains_key("limit") && q.contains_key("frames")
+            || ["limit", "frames", "page"]
+                .iter()
+                .filter_map(|k| q.get(*k))
+                .any(|s| s.is_empty() || s.len() > 9 || !s.bytes().all(|c| c.is_ascii_digit()))
+        {
+            return Ok(issue(400, "Invalid Video Bridge drill-down query"));
+        }
     }
-    let Some(entry) = items.iter().find(|e| matches(e)) else {
-        return Ok(issue(404, "Video Bridge drill-down result was not found"));
+    let mut data = {
+        let mut items = cache.live();
+        if method == Method::DELETE {
+            let n = items.len();
+            items.retain(|e| !matches(e));
+            return Ok(Json(json!({"removed":n-items.len()})).into_response());
+        }
+        let Some(entry) = items.iter().find(|e| matches(e)) else {
+            return Ok(issue(404, "Video Bridge drill-down result was not found"));
+        };
+        entry.data.clone()
     };
-    let mut data = entry.data.clone();
-    drop(items);
     let duration = data["durationSeconds"].as_f64().unwrap();
     let start = q.get("start").map_or(0., |s| s.parse().unwrap_or(-1.));
     let end = q.get("end").map_or(duration, |s| s.parse().unwrap_or(-1.));
     let page = q
         .get("page")
         .map_or(0, |s| s.parse::<usize>().unwrap_or(usize::MAX));
-    let variant = q.get("variant").map_or("standard", String::as_str);
+    let variant = q.get("variant").map_or("detail", String::as_str);
+    let default_count = if remote {
+        match variant {
+            "preview" => 3,
+            "standard" => 6,
+            _ => 8,
+        }
+    } else {
+        16
+    };
     let count = q
         .get("limit")
         .or(q.get("frames"))
-        .map_or(16, |s| s.parse::<usize>().unwrap_or_default());
-    if !(1..=16).contains(&count)
-        || page > 1000
+        .map_or(default_count, |s| s.parse::<usize>().unwrap_or_default());
+    if !(1..=if remote { 8 } else { 16 }).contains(&count)
+        || page > 999999999
         || !matches!(variant, "preview" | "standard" | "detail")
         || !(0.0..end).contains(&start)
         || end > duration
@@ -258,7 +316,7 @@ async fn run(
             .as_f64()
             .is_some_and(|t| (start..=end).contains(&t))
     });
-    if frames.is_empty() && !remote {
+    if frames.is_empty() {
         return Ok(issue(404, "Video Bridge drill-down result was not found"));
     }
     let more = frames.len() > (page + 1) * count;
@@ -266,6 +324,18 @@ async fn run(
     frames.drain(..offset);
     frames.truncate(count);
     if remote {
+        if tokio::time::timeout(Duration::from_secs(30), variant_frames(&mut data, variant))
+            .await
+            .map_or(true, |r| r.is_err())
+        {
+            return Ok(issue(
+                503,
+                "Video Bridge drill-down is temporarily unavailable",
+            ));
+        }
+        if !cache.live().iter().any(matches) {
+            return Ok(issue(404, "Video Bridge drill-down result was not found"));
+        }
         data["page"] = json!(page);
         data["variant"] = json!(variant);
         data["hasMore"] = json!(more)
@@ -275,10 +345,72 @@ async fn run(
     }
     Ok(Json(data).into_response())
 }
+async fn variant_frames(data: &mut Value, variant: &str) -> Result<()> {
+    let max = match variant {
+        "preview" => 320,
+        "standard" => 640,
+        _ => 1280,
+    };
+    let parent = data["derivation"]["contentHash"].clone();
+    let mut hash = Sha256::new();
+    hash.update(json!(["video-drilldown/variant-v1", parent, variant]).to_string());
+    let frames = data["frames"].as_array_mut().unwrap();
+    for frame in frames.iter_mut() {
+        if frame["width"].as_u64().unwrap() > max || frame["height"].as_u64().unwrap() > max {
+            let raw = STANDARD.decode(text(&frame["dataUri"]).split_once(',').unwrap().1)?;
+            let filter = format!("scale={max}:{max}:force_original_aspect_ratio=decrease");
+            let bytes = process(
+                "ffmpeg",
+                &[
+                    "-f",
+                    "mjpeg",
+                    "-i",
+                    "pipe:0",
+                    "-vf",
+                    &filter,
+                    "-frames:v",
+                    "1",
+                    "-c:v",
+                    "mjpeg",
+                    "-f",
+                    "image2pipe",
+                    "pipe:1",
+                ],
+                Bytes::from(raw),
+                4 * MB,
+            )
+            .await?;
+            let meta = probe(Bytes::from(bytes.clone()), true).await?;
+            frame["width"] = meta["width"].clone();
+            frame["height"] = meta["height"].clone();
+            frame["dataUri"] = json!(format!("data:image/jpeg;base64,{}", STANDARD.encode(bytes)));
+        }
+        let uri = text(&frame["dataUri"]);
+        hash.update(format!(
+            "[{},{},{},{}]",
+            frame["timestampSeconds"].as_f64().unwrap(),
+            frame["width"],
+            frame["height"],
+            uri.len()
+        ));
+        hash.update(uri);
+    }
+    let (w, h) = frames.first().map_or((0, 0), |f| {
+        (f["width"].as_u64().unwrap(), f["height"].as_u64().unwrap())
+    });
+    let d = &mut data["derivation"];
+    d["contentHash"] = json!(format!("sha256:{}", hex::encode(hash.finalize())));
+    d["parent"]["contentHash"] = parent;
+    d["policy"] = json!(format!("{}/{variant}", text(&d["policy"])));
+    d["version"] = json!("video-drilldown/variant-v1");
+    d["resolution"] = json!({"width":w,"height":h});
+    Ok(())
+}
 async fn process(bin: &str, args: &[&str], bytes: Bytes, limit: usize) -> Result<Vec<u8>> {
     let file = find(bin).ok_or_else(|| anyhow::anyhow!("missing video runtime"))?;
-    let mut child = command(file)
-        .args([
+    let mut cmd = command(file);
+    if matches!(bin, "ffmpeg" | "ffprobe") {
+        cmd.args([
             "-v",
             "error",
             "-protocol_whitelist",
@@ -287,7 +419,9 @@ async fn process(bin: &str, args: &[&str], bytes: Bytes, limit: usize) -> Result
             "67108864",
             "-threads",
             "1",
-        ])
+        ]);
+    }
+    let mut child = cmd
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -307,6 +441,45 @@ async fn process(bin: &str, args: &[&str], bytes: Bytes, limit: usize) -> Result
         "video processing failed"
     );
     Ok(data)
+}
+// Match sharp's default JPEG quality and optimized Huffman tables. The JFIF
+// density marker is not part of the canonical bytes used for derivation hashes.
+async fn canonical_jpeg(raw: Bytes) -> Result<Bytes> {
+    if find("djpeg").is_none() || find("cjpeg").is_none() {
+        // On FFmpeg-only hosts keep the existing encoding after a full decode.
+        process(
+            "ffmpeg",
+            &[
+                "-xerror",
+                "-f",
+                "mjpeg",
+                "-i",
+                "pipe:0",
+                "-frames:v",
+                "1",
+                "-f",
+                "hash",
+                "pipe:1",
+            ],
+            raw.clone(),
+            1024,
+        )
+        .await?;
+        return Ok(raw);
+    }
+    let pixels = process("djpeg", &["-rgb"], raw, 8192 * 8192 * 3 + 256).await?;
+    let mut data = process(
+        "cjpeg",
+        &["-quality", "80", "-optimize"],
+        Bytes::from(pixels),
+        4 * MB + 18,
+    )
+    .await?;
+    if data.len() >= 20 && data.starts_with(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00") {
+        data.drain(2..20);
+    }
+    anyhow::ensure!(data.len() <= 4 * MB, "JPEG too large");
+    Ok(Bytes::from(data))
 }
 async fn probe(bytes: Bytes, jpeg: bool) -> Result<Value> {
     let fmt = if jpeg {
@@ -413,19 +586,25 @@ async fn store(cache: &Cache, owner: String, v: Value) -> Result<Response> {
             "invalid frame"
         );
         let bytes = Bytes::from(STANDARD.decode(encoded)?);
-        size += bytes.len();
         anyhow::ensure!(
-            bytes.len() <= 4 * MB
-                && size <= 32 * MB
-                && bytes.starts_with(&[255, 216])
-                && bytes.ends_with(&[255, 217]),
+            bytes.len() <= 4 * MB && bytes.starts_with(&[255, 216]) && bytes.ends_with(&[255, 217]),
             "invalid frame"
         );
         let meta = probe(bytes.clone(), true).await?;
+        if let Some(first) = frames.first() {
+            let first: &Value = first;
+            anyhow::ensure!(
+                first["width"] == meta["width"] && first["height"] == meta["height"],
+                "Mixed resolutions"
+            );
+        }
+        let bytes = canonical_jpeg(bytes).await?;
+        size += bytes.len();
+        anyhow::ensure!(size <= 32 * MB, "Frame budget exceeded");
         hash_part(&mut hash, t.to_string());
         hash_part(&mut hash, format!("{}x{}", meta["width"], meta["height"]));
         hash_part(&mut hash, &bytes);
-        frames.push(json!({"dataUri":f["dataUri"],"timestampSeconds":t,"width":meta["width"],"height":meta["height"]}))
+        frames.push(json!({"dataUri":format!("data:image/jpeg;base64,{}",STANDARD.encode(&bytes)),"timestampSeconds":t,"width":meta["width"],"height":meta["height"]}))
     }
     let handle = format!("v1.{}", URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>()));
     let derivation = json!({"contentHash":format!("sha256:{}",hex::encode(hash.finalize())),"createdAt":chrono::Utc::now().timestamp_millis(),"format":"image/jpeg","parent":{"contentHash":parent,"referenceHash":format!("sha256:{}",keys::secret::fingerprint(video))},"policy":d["policy"],"resolution":{"width":frames[0]["width"],"height":frames[0]["height"]},"version":d["version"]});
@@ -458,6 +637,19 @@ async fn extract(bytes: Bytes, q: &Params) -> Result<Response> {
     if !(mode == "frames" && (1..=16).contains(&n) || mode == "audio" && q.len() == 1) {
         return Ok(issue(400, "Invalid Video Bridge extraction parameters"));
     }
+    if q.keys().any(|k| {
+        !matches!(
+            k.as_str(),
+            "mode" | "frames" | "samplingPolicy" | "start" | "end"
+        )
+    }) || q
+        .get("samplingPolicy")
+        .is_some_and(|v| !matches!(v.as_str(), "uniform" | "scene_aware" | "segment_aware"))
+        || q.get("frames")
+            .is_some_and(|v| v.len() > 2 || !v.bytes().all(|c| c.is_ascii_digit()))
+    {
+        return Ok(issue(400, "Invalid Video Bridge extraction parameters"));
+    }
     let info = probe(bytes.clone(), false).await?;
     let duration = text(&info["duration"]).parse::<f64>()?;
     anyhow::ensure!(duration > 0. && duration <= 600., "invalid video duration");
@@ -484,19 +676,35 @@ async fn extract(bytes: Bytes, q: &Params) -> Result<Response> {
     if !(0.0..end).contains(&start) || end > duration {
         return Ok(issue(400, "Invalid focus window"));
     }
+    let n = n.min(((end - start).floor() as usize).max(1));
+    // Select the first decoded frame at each requested midpoint in one pass.
+    let due = (0..n)
+        .map(|i| {
+            format!(
+                "gte(t,{:.3})",
+                start + (i as f64 + 0.5) * (end - start) / n as f64
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("+");
     let filter = format!(
-        "trim=start={start}:end={end},setpts=PTS-STARTPTS,fps={:.8}:round=up,scale=w='min(1280,iw)':h=-2",
-        n as f64 / (end - start)
+        "select='gt({due},selected_n)',scale=w='min(1024,iw)':h='min(1024,ih)':force_original_aspect_ratio=decrease"
     );
     let count = n.to_string();
     args.extend([
         "-an",
+        "-filter_threads",
+        "1",
+        "-fps_mode",
+        "vfr",
         "-vf",
         &filter,
         "-frames:v",
         &count,
         "-c:v",
         "mjpeg",
+        "-q:v",
+        "2",
         "-f",
         "image2pipe",
         "pipe:1",
@@ -511,13 +719,19 @@ async fn extract(bytes: Bytes, q: &Params) -> Result<Response> {
                 data.starts_with(&[255, 216]) && data.len() <= 4 * MB,
                 "invalid jpeg"
             );
-            frames.push(json!({"timestampSeconds":start+frames.len() as f64*(end-start)/n as f64,"dataUri":format!("data:image/jpeg;base64,{}",STANDARD.encode(data))}));
+            frames.push(json!({"timestampSeconds":start+(frames.len() as f64+0.5)*(end-start)/n as f64,"dataUri":format!("data:image/jpeg;base64,{}",STANDARD.encode(data))}));
             pos = i + 2;
         }
     }
-    anyhow::ensure!(!frames.is_empty() && frames.len() <= n, "bad frame count");
+    anyhow::ensure!(frames.len() == n && pos == out.len(), "bad frame count");
+    let policy = q.get("samplingPolicy").map_or("uniform", String::as_str);
+    let mut sampling =
+        json!({"candidateCount":0,"policyEffective":"uniform","policyRequested":policy});
+    if q.contains_key("start") || q.contains_key("end") {
+        sampling["focusWindow"] = json!({"startSeconds":start,"endSeconds":end});
+    }
     Ok(
-        Json(json!({"durationSeconds":duration,"frames":frames,"sampling":{"policy":"uniform"}}))
+        Json(json!({"durationSeconds":duration,"frames":frames,"sampling":sampling}))
             .into_response(),
     )
 }
