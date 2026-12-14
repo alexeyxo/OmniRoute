@@ -158,19 +158,9 @@ fn validate(v: &Value, create: bool) -> Option<String> {
         .map(|p| wrong("params", "record", Some(p)))
 }
 
-fn valid_uuid(id: &str) -> bool {
-    let Ok(uuid) = uuid::Uuid::parse_str(id) else {
-        return false;
-    };
-    id.len() == 36
-        && (uuid.is_nil()
-            || uuid.is_max()
-            || (uuid.get_variant() == uuid::Variant::RFC4122
-                && (1..=8).contains(&uuid.get_version_num())))
-}
 fn persist(db: &Connection, id: &str, method: Method, body: &[u8]) -> Result<Response> {
     let create = method == Method::POST;
-    if !create && !valid_uuid(id) {
+    if !create && !validation::valid_uuid(id) {
         return Ok(failure(
             StatusCode::BAD_REQUEST,
             "Invalid preset id: must be a valid UUID",

@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { AIMLAPI_TOOLBOX_MAX_COST_USD } from "@omniroute/open-sse/config/aimlapiToolbox.ts";
+import { FETCH_PROVIDERS } from "./fetchProviders";
 import {
   SEARCH_PROVIDERS,
   getSearchCredentialFallbacks,
 } from "@omniroute/open-sse/config/searchRegistry.ts";
-import {
-  WEB_FETCH_FREE_QUOTA,
-  type WebFetchProviderId,
-} from "@omniroute/open-sse/config/webFetchProviders.ts";
+import { WEB_FETCH_FREE_QUOTA } from "@omniroute/open-sse/config/webFetchProviders.ts";
 import { isAuthenticated } from "@/shared/utils/apiAuth";
 import { getProviderCredentials } from "@/sse/services/auth";
 import { isAllRateLimitedCredentials } from "@/app/api/v1/_shared/rateLimit";
@@ -17,74 +14,6 @@ import {
   type SearchProviderCatalogItem,
 } from "@/shared/schemas/searchTools";
 import * as log from "@/sse/utils/logger";
-
-// ---------------------------------------------------------------------------
-// Fetch provider catalog metadata
-// ---------------------------------------------------------------------------
-
-interface FetchProviderDef {
-  id: WebFetchProviderId;
-  name: string;
-  costPerQuery: number;
-  fetchFormats: string[];
-}
-
-const FETCH_PROVIDERS: FetchProviderDef[] = [
-  {
-    id: "firecrawl",
-    name: "Firecrawl",
-    costPerQuery: 0.002,
-    fetchFormats: ["markdown", "html", "links", "screenshot"],
-  },
-  {
-    id: "jina-reader",
-    name: "Jina Reader (r.jina.ai)",
-    costPerQuery: 0.0005,
-    fetchFormats: ["markdown", "text"],
-  },
-  {
-    id: "tavily-search",
-    name: "Tavily Extract",
-    costPerQuery: 0.001,
-    fetchFormats: ["markdown", "text"],
-  },
-  {
-    id: "tinyfish",
-    name: "TinyFish Fetch",
-    costPerQuery: 0,
-    fetchFormats: ["markdown", "html"],
-  },
-  {
-    id: "nimble-search",
-    name: "Nimble Extract",
-    costPerQuery: 0.005,
-    fetchFormats: ["markdown", "html", "links", "screenshot"],
-  },
-  {
-    id: "anysearch-search",
-    name: "AnySearch",
-    costPerQuery: 0,
-    fetchFormats: ["markdown"],
-  },
-  {
-    id: "parallel-search",
-    name: "Parallel Extract",
-    costPerQuery: 0.001,
-    fetchFormats: ["markdown"],
-  },
-  {
-    id: "keenable-search",
-    name: "Keenable Fetch",
-    costPerQuery: 0,
-    fetchFormats: ["markdown"],
-  },
-  {
-    id: "aimlapi",
-    name: "AI/ML API Toolbox",
-    costPerQuery: AIMLAPI_TOOLBOX_MAX_COST_USD,
-    fetchFormats: ["markdown"],
-  },
-];
 
 // ---------------------------------------------------------------------------
 // Credential status resolution

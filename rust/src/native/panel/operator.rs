@@ -159,8 +159,8 @@ fn bridge(db: &Connection, i: &Input) -> Result<Response> {
             }
             Some(
                 String::from_utf8_lossy(&r.stdout)
-                    .lines()
-                    .next()?
+                    .split_whitespace()
+                    .nth(2)?
                     .to_owned(),
             )
         };

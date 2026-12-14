@@ -386,15 +386,25 @@ fn hermes(files: &[PathBuf], new: &mut Files, read: bool, v: &Value, base: &str)
     let mut meta = object(new[2].as_deref())?;
     if read {
         let mut r = json!({});
-        if a["model"]["default"].is_string() {
-            r["default"] = a["model"]["default"].clone()
-        }
-        if a["delegation"]["model"].is_string() {
-            r["delegation"] = a["delegation"]["model"].clone()
-        }
-        for (k, x) in a["auxiliary"].as_object().into_iter().flatten() {
-            if x["model"].is_string() {
-                r[k] = x["model"].clone()
+        for role in crate::billing::PUBLIC["hermesRoles"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            let (block, field) = match role {
+                "default" => (&a["model"], "default"),
+                "delegation" => (&a["delegation"], "model"),
+                _ => (&a["auxiliary"][role], "model"),
+            };
+            if let Some(model) = block[field].as_str().filter(|s| !s.is_empty()) {
+                let mut entry = json!({"model":model});
+                for key in ["provider", "base_url"] {
+                    if let Some(v) = block.get(key) {
+                        entry[key] = v.clone()
+                    }
+                }
+                r[role] = entry;
             }
         }
         return Ok(json!({"success":true,"roles":r,"firstSetupAt":meta["firstSetupAt"]}));

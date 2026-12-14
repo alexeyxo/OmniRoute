@@ -353,9 +353,9 @@ export default async function wave(ctx) {
     "skipped"
   );
   db.prepare(
-    "INSERT INTO free_proxies(id,source,host,port) VALUES('temporary','fixture','127.0.0.1',8080)"
+    "INSERT INTO free_proxies(id,source,host,port) VALUES('temporary','webshare','127.0.0.1',8080)"
   ).run();
-  assert.equal((await read("settings/free-proxies?source=fixture", "DELETE")).deleted, 1);
+  assert.equal((await read("settings/free-proxies?source=webshare", "DELETE")).deleted, 1);
   db.prepare(
     "INSERT INTO call_logs(id,timestamp,provider,model,method,path,status,response_body,api_key_id) VALUES ('wave-log',datetime('now'),'demo','fixture','POST','/v1/chat/completions',200,?,?)"
   ).run(JSON.stringify({ id: "previous" }), keyId);

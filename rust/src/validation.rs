@@ -516,3 +516,14 @@ pub(crate) fn field_with_length(
     }
     Ok(v.clone())
 }
+
+pub(crate) fn valid_uuid(id: &str) -> bool {
+    let Ok(uuid) = uuid::Uuid::parse_str(id) else {
+        return false;
+    };
+    id.len() == 36
+        && (uuid.is_nil()
+            || uuid.is_max()
+            || (uuid.get_variant() == uuid::Variant::RFC4122
+                && (1..=8).contains(&uuid.get_version_num())))
+}

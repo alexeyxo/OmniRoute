@@ -6,11 +6,18 @@ import { NOAUTH_PROVIDERS } from "../../src/shared/constants/providers/noauth.ts
 import { REGISTRY } from "../../open-sse/config/providerRegistry.ts";
 import {
   SEARCH_PROVIDERS,
+  getSearchCredentialFallbacks,
   summarizeSearchFreeQuotas,
 } from "../../open-sse/config/searchRegistry.ts";
 import { CLI_TOOL_IDS, getCliToolCommandCandidates } from "../../src/shared/services/cliRuntime.ts";
 import { getRegisteredEndpointAdapterStatuses } from "../../src/lib/providerModels/endpointAdapterAvailability.ts";
 import { familyCanonicalOf } from "../../src/lib/providerFamilyAgg.ts";
+import { FETCH_PROVIDERS } from "../../src/app/api/search/providers/fetchProviders.ts";
+import { WEB_FETCH_FREE_QUOTA } from "../../open-sse/config/webFetchProviders.ts";
+import { ollamaModels } from "../../open-sse/config/ollamaModels.ts";
+import { buildAliasMaps } from "../../src/app/api/v1/models/catalogProviderMaps.ts";
+import { buildConnectedProviders } from "../../src/app/api/launch/providers/connectedProviders.ts";
+import { HERMES_AGENT_ROLES } from "../../src/lib/cli-helper/config-generator/hermes-agent.ts";
 const commands = Object.fromEntries(
   CLI_TOOL_IDS.map((id) => [
     id,
@@ -41,7 +48,37 @@ const adapters = Object.fromEntries(
     getRegisteredEndpointAdapterStatuses(id),
   ])
 );
+const { aliasToProviderId } = buildAliasMaps();
+const launchProviders = Object.fromEntries(
+  Object.keys(aliasToProviderId).map((provider) => [
+    provider,
+    buildConnectedProviders([{ provider }], [], []).providers[0] ?? null,
+  ])
+);
+const searchCatalog = [
+  ...Object.values(SEARCH_PROVIDERS).map(
+    ({ id, name, costPerQuery, freeMonthlyQuota, searchTypes, disabled }) => ({
+      id,
+      name,
+      kind: "search",
+      costPerQuery,
+      freeMonthlyQuota,
+      searchTypes,
+      disabled,
+      fallbacks: getSearchCredentialFallbacks(id),
+    })
+  ),
+  ...FETCH_PROVIDERS.map((p) => ({
+    ...p,
+    kind: "fetch",
+    freeMonthlyQuota: WEB_FETCH_FREE_QUOTA[p.id].monthly,
+  })),
+];
 const data = {
+  hermesRoles: HERMES_AGENT_ROLES.map(({ id }) => id),
+  launchProviders,
+  searchCatalog,
+  ollamaModels,
   adapters,
   noAuth: Object.values(NOAUTH_PROVIDERS)
     .flatMap((p) => [p.id, p.alias])

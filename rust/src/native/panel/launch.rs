@@ -11,6 +11,56 @@ pub(super) fn routes() -> Router<App> {
         )
         .route("/api/launch/sessions/{id}/usage", get(handle))
 }
+fn connected(db: &Connection) -> Result<Response> {
+    let blocked = getv(db, "settings", "blockedProviders")?;
+    let blocked: BTreeSet<_> = blocked
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let mut providers = std::collections::BTreeMap::<String, BTreeSet<String>>::new();
+    let catalog = &billing::PUBLIC["launchProviders"];
+    let mut statement = db.prepare(
+        "SELECT DISTINCT c.provider, nullif(n.prefix,'')
+        FROM provider_connections c LEFT JOIN provider_nodes n ON n.id=c.provider
+        WHERE coalesce(c.is_active,1)=1 AND c.provider!=''
+        AND (lower(trim(coalesce(c.test_status,''))) NOT IN ('expired','banned','credits_exhausted')
+             OR (c.provider='openrouter' AND lower(trim(c.test_status))='credits_exhausted'))",
+    )?;
+    let connections = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, Option<String>>(1)?))
+    })?;
+    for row in connections {
+        let (raw, node) = row?;
+        if blocked.contains(raw.as_str()) {
+            continue;
+        }
+        let (id, prefixes) = if let Some(prefix) = node {
+            (prefix.clone(), vec![prefix])
+        } else if let Some(entry) = catalog.get(&raw) {
+            // Registered keyless providers are not connected accounts.
+            let Some(id) = entry["id"].as_str() else {
+                continue;
+            };
+            (
+                id.to_owned(),
+                serde_json::from_value(entry["prefixes"].clone())?,
+            )
+        } else {
+            (raw.clone(), vec![raw])
+        };
+        if !prefixes.iter().any(|p| blocked.contains(p.as_str())) {
+            providers.entry(id).or_default().extend(prefixes);
+        }
+    }
+    let prefixes: BTreeSet<_> = providers.values().flatten().collect();
+    let entries: Vec<_> = providers
+        .iter()
+        .map(|(id, p)| json!({"id":id,"prefixes":p}))
+        .collect();
+    ok(json!({"providers":entries,"prefixes":prefixes}))
+}
 fn random<const N: usize>() -> String {
     data_encoding::BASE32_NOPAD
         .encode(&{
@@ -124,9 +174,7 @@ async fn handle(
  let path=uri.path();
  if path.ends_with("capabilities"){return ok(json!({"version":1,"apiVersion":1,"specVersion":1,"features":["sessions","heartbeat","revoke","view","usage","session-tag","connected-providers"],"sessions":{"tokenPrefix":"olx_","ttlSec":{"default":900,"min":60,"max":3600}},"view":{"strategies":["inject","server-view","both"],"maxIds":5000,"prefix":false,"shapes":["openai","codex"],"connectedProviders":true},"policy":[],"mcp":false,"usage":true}))}
  if path.ends_with("providers"){
- let blocked=getv(db,"settings","blockedProviders")?;
- let providers:Vec<_>=rows(db,"SELECT DISTINCT provider id FROM provider_connections WHERE is_active=1 AND (length(api_key)>0 OR length(access_token)>0 OR length(refresh_token)>0) ORDER BY provider",[])?.into_iter().filter(|x|!blocked.as_array().is_some_and(|l|l.contains(&x["id"]))).map(|x|json!({"id":x["id"],"prefixes":[x["id"]]})).collect();
- return ok(json!({"providers":providers,"prefixes":providers.iter().map(|x|&x["id"]).collect::<Vec<_>>()}))}
+ return connected(db)}
  let child=key.starts_with("olx_");
  if m==Method::POST{
  if child{return fail(403,"A launch session token cannot mint another session")}

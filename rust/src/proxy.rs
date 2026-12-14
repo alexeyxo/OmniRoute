@@ -1119,7 +1119,9 @@ async fn forward_inner(
                 call_id: call_id.clone(),
                 attempt: pos,
                 details: (app.server.is_some()
-                    && snapshot.settings.get("call_log_pipeline_enabled") == Some(&json!(true))
+                    && reports::pipeline_enabled(
+                        snapshot.settings.get("call_log_pipeline_enabled"),
+                    )
                     && !no_log
                     && fields.is_empty())
                 .then(|| {

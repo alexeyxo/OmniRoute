@@ -16,9 +16,69 @@ pub fn routes() -> Router<App> {
     }
     r
 }
-async fn list() -> Json<Value> {
-    let rows=PROVIDERS.values().map(|v|json!({"id":v["id"],"name":v["name"],"object":"search_provider","created":routing::timestamp(),"search_types":v["searchTypes"]})).collect::<Vec<_>>();
-    Json(json!({"object":"list","data":rows}))
+async fn list(State(app): State<App>) -> Response {
+    match app.store.run(|db| directory(db, false)).await {
+        Ok(data) => Json(data).into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+pub(crate) fn directory(db: &rusqlite::Connection, dashboard: bool) -> Result<Value> {
+    let mut providers = vec![];
+    let mut data = vec![];
+    let created = routing::timestamp();
+    let settings = dashboard::values(db, "settings")?;
+    let blocked = settings.get("blockedProviders").and_then(Value::as_array);
+    let mut status=db.prepare("SELECT max(CASE WHEN unixepoch(rate_limited_until)>unixepoch() THEN 1 ELSE 2 END)
+        FROM provider_connections WHERE provider=?1 AND is_active=1 AND coalesce(test_status,'') NOT IN ('expired','banned')")?;
+    for item in billing::PUBLIC["searchCatalog"]
+        .as_array()
+        .into_iter()
+        .flatten()
+    {
+        let id = item["id"].as_str().unwrap();
+        let base = id.strip_suffix("-search").unwrap_or(id);
+        if !dashboard
+            && (item["kind"] != "search"
+                || item["disabled"] == true
+                || blocked.is_some_and(|b| {
+                    b.iter()
+                        .any(|v| v == id || v == base || v == &billing::PUBLIC["aliases"][id])
+                }))
+        {
+            continue;
+        }
+        if dashboard {
+            let mut row = item.clone();
+            let props = row.as_object_mut().unwrap();
+            props.remove("disabled");
+            props.remove("fallbacks");
+            let mut best = 0;
+            for provider in std::iter::once(id).chain(
+                item["fallbacks"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str),
+            ) {
+                let state: Option<i32> = status.query_row([provider], |r| r.get(0))?;
+                best = best.max(state.unwrap_or_default());
+            }
+            row["status"] = json!(match best {
+                2 => "configured",
+                1 => "rate_limited",
+                _ => "missing",
+            });
+            row["configureHref"] = json!("/dashboard/providers");
+            providers.push(row);
+        }
+        data.push(json!({"id":id,"name":item["name"],"object":"search_provider","created":created,"search_types":item.get("searchTypes").cloned().unwrap_or(json!([]))}));
+    }
+    Ok(if dashboard {
+        json!({"providers":providers,"data":data})
+    } else {
+        json!({"object":"list","data":data})
+    })
 }
 async fn analytics(State(app): State<App>, key: Option<axum::Extension<keys::Policy>>) -> Response {
     let id = key.map(|k| k.0.id);
@@ -268,7 +328,7 @@ async fn attempt(
         let detail = body.clone();
         let logged=app.store.run(move|db|{
             let tx=db.unchecked_transaction()?;
-            let request=if dashboard::values(&tx,"settings")?.get("call_log_pipeline_enabled")==Some(&json!(true)){
+            let request=if reports::pipeline_enabled(dashboard::values(&tx,"settings")?.get("call_log_pipeline_enabled")){
                 Some(detail.to_string())
             }else{None};
             if let Some(id)=&key && amount>0.{

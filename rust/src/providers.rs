@@ -248,7 +248,7 @@ pub async fn probe(
         if path == "/api/provider-nodes/validate" {
             return Json(json!({"valid":ok,"error":message})).into_response();
         }
-        return Json(json!({"valid":ok,"success":ok,"error":message,"method":"models"}))
+        return Json(json!({"valid":ok,"error":message,"warning":null,"method":"models_endpoint","capabilities":null,"providerSpecificData":null}))
             .into_response();
     }
     if !ok {

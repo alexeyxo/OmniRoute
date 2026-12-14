@@ -12,6 +12,16 @@ use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
 type QueryMap = BTreeMap<String, String>;
 
+pub(crate) fn pipeline_enabled(value: Option<&Value>) -> bool {
+    let flag = |s: &str| s.trim() == "1" || s.trim().eq_ignore_ascii_case("true");
+    if let Ok(setting) = env::var("ENABLE_REQUEST_LOGS") {
+        return flag(&setting);
+    }
+    value.is_some_and(|v| {
+        v == true || v.as_f64().is_some_and(|n| n != 0.0) || v.as_str().is_some_and(flag)
+    })
+}
+
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
         .route("/api/provider-stats", get(providers::stats))
@@ -366,7 +376,7 @@ async fn report(
                 )?;
                 let total: i64 =
                     db.query_row("SELECT count(*) FROM request_detail_logs", [], |r| r.get(0))?;
-                json!({"logs":logs,"total":total,"enabled":dashboard::values(db,"settings")?.get("call_log_pipeline_enabled")==Some(&json!(true))})
+                json!({"logs":logs,"total":total,"enabled":pipeline_enabled(dashboard::values(db,"settings")?.get("call_log_pipeline_enabled"))})
             }
             "/api/sessions" => {
                 let sessions = rows(
@@ -459,17 +469,7 @@ async fn report(
                 }
                 json!({"caches":caches,"intervalMinutes":maintenance::interval_minutes(),"lastAutoSyncAt":maintenance::last_limits(db)?})
             }
-            "/api/search/providers" => {
-                let mut search: BTreeMap<String, Value> =
-                    serde_json::from_str(include_str!("../search.json"))?;
-                for (id, p) in &mut search {
-                    let active:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM provider_connections WHERE provider=? AND is_active=1)",[id],|r|r.get(0))?;
-                    p["status"] = json!(if active { "active" } else { "no_credentials" });
-                }
-                let created = routing::timestamp();
-                let data=search.values().map(|p|json!({"id":p["id"],"object":"search_provider","created":created,"name":p["name"],"search_types":p["searchTypes"].as_array().cloned().unwrap_or_default()})).collect::<Vec<_>>();
-                json!({"providers":search.into_values().collect::<Vec<_>>(),"data":data})
-            }
+            "/api/search/providers" => search::directory(db, true)?,
             "/api/search/stats" => {
                 let mut providers = json!({});
                 for row in rows(
@@ -561,16 +561,28 @@ async fn action(
     Query(q): Query<QueryMap>,
     bytes: axum::body::Bytes,
 ) -> Response {
-    let data: Value = serde_json::from_slice(&bytes).unwrap_or_default();
     let path = uri.path().to_owned();
+    let data: Value = match serde_json::from_slice(&bytes) {
+        Ok(v) => v,
+        Err(_) if path == "/api/logs/detail" => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error":"Invalid JSON body"})),
+            )
+                .into_response();
+        }
+        Err(_) => Value::Null,
+    };
     let out=app.store.run(move|db|{
         let tx=db.unchecked_transaction()?;
         let result=match path.as_str(){
             "/api/logs/detail"=>{
-                if !data["enabled"].is_boolean() && !matches!(data["enabled"].as_str(),Some("1"|"0")){return Ok(bad("Expected enabled"))}
+                if !data.is_object(){return Ok((StatusCode::BAD_REQUEST,Json(json!({"error":"Request body must be a JSON object"}))).into_response())}
                 let enabled=data["enabled"]==true || data["enabled"]=="1";
-                native::put(&tx,"settings","call_log_pipeline_enabled",&json!(enabled))?;
-                json!({"success":true,"enabled":enabled,"message":if enabled{"Pipeline capture enabled"}else{"Pipeline capture disabled"}})
+                for (ns,key) in [("settings","call_log_pipeline_enabled"),("settings","detailed_logs_enabled"),("databaseSettings","logs.detailedLogsEnabled"),("databaseSettings","logs.callLogPipelineEnabled")]{
+                    native::put(&tx,ns,key,&json!(enabled))?;
+                }
+                json!({"success":true,"enabled":enabled,"message":if enabled{"Pipeline capture enabled. New request artifacts will include per-stage payloads."}else{"Pipeline capture disabled."}})
             }
             "/api/cache/stats"=>{
                 tx.execute("DELETE FROM semantic_cache",[])?;
@@ -623,7 +635,12 @@ async fn refresh(State(app): State<App>, uri: axum::http::Uri) -> Response {
     data["total"] = total.into();
     data["succeeded"] = (total - errors.len()).into();
     data["failed"] = errors.len().into();
-    data["errors"] = json!(errors);
+    data["errors"] = Value::Object(
+        errors
+            .into_iter()
+            .filter_map(|e| Some((e["connectionId"].as_str()?.to_owned(), e["error"].clone())))
+            .collect(),
+    );
     Json(data).into_response()
 }
 

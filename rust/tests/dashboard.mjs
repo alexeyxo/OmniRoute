@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -657,7 +657,13 @@ try {
       "PUT"
     );
     await request(proxyPath + "?id=" + server.id, undefined, true, "DELETE");
-    assert.equal((await request("/v1/search")).data.length, 5);
+    const { searchCatalog } = JSON.parse(
+      await readFile(new URL("../schema/public-catalog.json", import.meta.url), "utf8")
+    );
+    assert.deepEqual(
+      (await request("/v1/search")).data.map((p) => p.id),
+      searchCatalog.filter((p) => p.kind === "search" && !p.disabled).map((p) => p.id)
+    );
     for (const path of [
       "/api/usage/quota",
       "/api/usage/utilization?range=24h",

@@ -1,4 +1,3038 @@
 {
+  "hermesRoles": [
+    "default",
+    "delegation",
+    "vision",
+    "compression",
+    "skills_hub",
+    "approval",
+    "review",
+    "mcp",
+    "title_generation",
+    "memory_query_rewrite",
+    "tts_audio_tags",
+    "triage_specifier",
+    "kanban_decomposer",
+    "profile_describer",
+    "goal_judge",
+    "curator",
+    "monitor",
+    "background_review",
+    "moa_reference",
+    "moa_aggregator"
+  ],
+  "launchProviders": {
+    "devin-cli-agentic": null,
+    "dva": null,
+    "duckduckgo-web": null,
+    "ddgw": null,
+    "cloudflare-playground": null,
+    "cfp": null,
+    "veoaifree-web": null,
+    "veo-free": null,
+    "auggie": null,
+    "aug": null,
+    "zcode": null,
+    "zc": null,
+    "minimax-code": null,
+    "mmcode": null,
+    "codex-app-server": null,
+    "cxa": null,
+    "aihorde": null,
+    "horde": null,
+    "bilibili-index-translate": null,
+    "chatgpt": {
+      "id": "chatgpt",
+      "prefixes": ["chatgpt"]
+    },
+    "ghe-copilot": {
+      "id": "ghe-copilot",
+      "prefixes": ["ghe-copilot"]
+    },
+    "xai-oauth": {
+      "id": "xai-oauth",
+      "prefixes": ["xai-oauth", "xao"]
+    },
+    "xao": {
+      "id": "xai-oauth",
+      "prefixes": ["xai-oauth", "xao"]
+    },
+    "openference": {
+      "id": "openference",
+      "prefixes": ["of", "openference"]
+    },
+    "of": {
+      "id": "openference",
+      "prefixes": ["of", "openference"]
+    },
+    "renderhour": {
+      "id": "renderhour",
+      "prefixes": ["renderhour"]
+    },
+    "grok-cli": {
+      "id": "grok-cli",
+      "prefixes": ["gc", "grok-cli"]
+    },
+    "gc": {
+      "id": "grok-cli",
+      "prefixes": ["gc", "grok-cli"]
+    },
+    "qwenwork": {
+      "id": "qwenwork",
+      "prefixes": ["qwenwork", "qww"]
+    },
+    "qww": {
+      "id": "qwenwork",
+      "prefixes": ["qwenwork", "qww"]
+    },
+    "qwenwork-enterprise": {
+      "id": "qwenwork-enterprise",
+      "prefixes": ["qwenwork-enterprise", "qwwe"]
+    },
+    "qwwe": {
+      "id": "qwenwork-enterprise",
+      "prefixes": ["qwenwork-enterprise", "qwwe"]
+    },
+    "qoder": {
+      "id": "qoder",
+      "prefixes": ["if", "qoder"]
+    },
+    "if": {
+      "id": "qoder",
+      "prefixes": ["if", "qoder"]
+    },
+    "agy": {
+      "id": "agy",
+      "prefixes": ["agy"]
+    },
+    "kiro": {
+      "id": "kiro",
+      "prefixes": ["kiro", "kr"]
+    },
+    "kr": {
+      "id": "kiro",
+      "prefixes": ["kiro", "kr"]
+    },
+    "amazon-q": {
+      "id": "amazon-q",
+      "prefixes": ["amazon-q", "aq"]
+    },
+    "aq": {
+      "id": "amazon-q",
+      "prefixes": ["amazon-q", "aq"]
+    },
+    "claude": {
+      "id": "claude",
+      "prefixes": ["cc", "claude"]
+    },
+    "cc": {
+      "id": "claude",
+      "prefixes": ["cc", "claude"]
+    },
+    "antigravity": {
+      "id": "antigravity",
+      "prefixes": ["antigravity"]
+    },
+    "codex": {
+      "id": "codex",
+      "prefixes": ["codex", "cx"]
+    },
+    "cx": {
+      "id": "codex",
+      "prefixes": ["codex", "cx"]
+    },
+    "github": {
+      "id": "github",
+      "prefixes": ["gh", "github"]
+    },
+    "gh": {
+      "id": "github",
+      "prefixes": ["gh", "github"]
+    },
+    "gitlab-duo": {
+      "id": "gitlab-duo",
+      "prefixes": ["gitlab-duo", "gld"]
+    },
+    "cursor": {
+      "id": "cursor",
+      "prefixes": ["cu", "cursor"]
+    },
+    "cu": {
+      "id": "cursor",
+      "prefixes": ["cu", "cursor"]
+    },
+    "zed": {
+      "id": "zed",
+      "prefixes": ["zed"]
+    },
+    "zd": {
+      "id": "zed",
+      "prefixes": ["zed"]
+    },
+    "zed-hosted": {
+      "id": "zed-hosted",
+      "prefixes": ["zed-hosted"]
+    },
+    "trae": {
+      "id": "trae",
+      "prefixes": ["tr", "trae"]
+    },
+    "tr": {
+      "id": "trae",
+      "prefixes": ["tr", "trae"]
+    },
+    "kimi-coding": {
+      "id": "kimi-coding",
+      "prefixes": ["kimi-coding", "kmc"]
+    },
+    "kmc": {
+      "id": "kimi-coding",
+      "prefixes": ["kimi-coding", "kmc"]
+    },
+    "kilocode": {
+      "id": "kilocode",
+      "prefixes": ["kc", "kilocode"]
+    },
+    "kc": {
+      "id": "kilocode",
+      "prefixes": ["kc", "kilocode"]
+    },
+    "megabrain": {
+      "id": "megabrain",
+      "prefixes": ["mb", "megabrain"]
+    },
+    "mb": {
+      "id": "megabrain",
+      "prefixes": ["mb", "megabrain"]
+    },
+    "cline": {
+      "id": "cline",
+      "prefixes": ["cl", "cline"]
+    },
+    "cl": {
+      "id": "cline",
+      "prefixes": ["cl", "cline"]
+    },
+    "clinepass": {
+      "id": "clinepass",
+      "prefixes": ["clinepass", "cp"]
+    },
+    "cp": {
+      "id": "clinepass",
+      "prefixes": ["clinepass", "cp"]
+    },
+    "devin-desktop": {
+      "id": "devin-desktop",
+      "prefixes": ["devin-desktop"]
+    },
+    "devin-cli": {
+      "id": "devin-cli",
+      "prefixes": ["devin-cli", "dv"]
+    },
+    "dv": {
+      "id": "devin-cli",
+      "prefixes": ["devin-cli", "dv"]
+    },
+    "codebuddy-cn": {
+      "id": "codebuddy-cn",
+      "prefixes": ["cbcn", "codebuddy-cn"]
+    },
+    "cbcn": {
+      "id": "codebuddy-cn",
+      "prefixes": ["cbcn", "codebuddy-cn"]
+    },
+    "codebuddy-intl": {
+      "id": "codebuddy-intl",
+      "prefixes": ["cbai", "codebuddy-intl"]
+    },
+    "cbai": {
+      "id": "codebuddy-intl",
+      "prefixes": ["cbai", "codebuddy-intl"]
+    },
+    "workbuddy": {
+      "id": "workbuddy",
+      "prefixes": ["wb", "workbuddy"]
+    },
+    "wb": {
+      "id": "workbuddy",
+      "prefixes": ["wb", "workbuddy"]
+    },
+    "muse-code": {
+      "id": "muse-code",
+      "prefixes": ["mc", "muse-code"]
+    },
+    "mc": {
+      "id": "muse-code",
+      "prefixes": ["mc", "muse-code"]
+    },
+    "freebuff": {
+      "id": "freebuff",
+      "prefixes": ["fb", "freebuff"]
+    },
+    "ainetcafe": {
+      "id": "ainetcafe",
+      "prefixes": ["ainetcafe"]
+    },
+    "onomeo": {
+      "id": "onomeo",
+      "prefixes": ["onomeo"]
+    },
+    "unifically": {
+      "id": "unifically",
+      "prefixes": ["unifically"]
+    },
+    "martllm": {
+      "id": "martllm",
+      "prefixes": ["martllm", "mll"]
+    },
+    "mll": {
+      "id": "martllm",
+      "prefixes": ["martllm", "mll"]
+    },
+    "dothoosh": {
+      "id": "dothoosh",
+      "prefixes": ["dh", "dothoosh"]
+    },
+    "dh": {
+      "id": "dothoosh",
+      "prefixes": ["dh", "dothoosh"]
+    },
+    "uncloseai": {
+      "id": "uncloseai",
+      "prefixes": ["unc", "uncloseai"]
+    },
+    "unc": {
+      "id": "uncloseai",
+      "prefixes": ["unc", "uncloseai"]
+    },
+    "oneminai": {
+      "id": "oneminai",
+      "prefixes": ["1min", "oneminai"]
+    },
+    "1min": {
+      "id": "oneminai",
+      "prefixes": ["1min", "oneminai"]
+    },
+    "cheaperinference": {
+      "id": "cheaperinference",
+      "prefixes": ["cheaperinference", "cinf"]
+    },
+    "cinf": {
+      "id": "cheaperinference",
+      "prefixes": ["cheaperinference", "cinf"]
+    },
+    "charm-hyper": {
+      "id": "charm-hyper",
+      "prefixes": ["charm-hyper"]
+    },
+    "agentrouter": {
+      "id": "agentrouter",
+      "prefixes": ["agentrouter"]
+    },
+    "unorouter": {
+      "id": "unorouter",
+      "prefixes": ["unorouter"]
+    },
+    "ttoken": {
+      "id": "ttoken",
+      "prefixes": ["ttoken"]
+    },
+    "command-code": {
+      "id": "command-code",
+      "prefixes": ["cmd", "command-code"]
+    },
+    "cmd": {
+      "id": "command-code",
+      "prefixes": ["cmd", "command-code"]
+    },
+    "openrouter": {
+      "id": "openrouter",
+      "prefixes": ["openrouter"]
+    },
+    "opper": {
+      "id": "opper",
+      "prefixes": ["opper"]
+    },
+    "requesty": {
+      "id": "requesty",
+      "prefixes": ["requesty"]
+    },
+    "zylo-api": {
+      "id": "zylo-api",
+      "prefixes": ["zylo", "zylo-api"]
+    },
+    "zylo": {
+      "id": "zylo-api",
+      "prefixes": ["zylo", "zylo-api"]
+    },
+    "cloudgpu": {
+      "id": "cloudgpu",
+      "prefixes": ["cgpu", "cloudgpu"]
+    },
+    "cgpu": {
+      "id": "cloudgpu",
+      "prefixes": ["cgpu", "cloudgpu"]
+    },
+    "fastrouter": {
+      "id": "fastrouter",
+      "prefixes": ["fastrouter"]
+    },
+    "anyapi": {
+      "id": "anyapi",
+      "prefixes": ["anyapi"]
+    },
+    "electronhub": {
+      "id": "electronhub",
+      "prefixes": ["electronhub"]
+    },
+    "llmgateway": {
+      "id": "llmgateway",
+      "prefixes": ["llmgateway"]
+    },
+    "lyceum": {
+      "id": "lyceum",
+      "prefixes": ["lyceum"]
+    },
+    "llm-kiwi": {
+      "id": "llm-kiwi",
+      "prefixes": ["llm-kiwi", "llmkiwi"]
+    },
+    "llmkiwi": {
+      "id": "llm-kiwi",
+      "prefixes": ["llm-kiwi", "llmkiwi"]
+    },
+    "literouter": {
+      "id": "literouter",
+      "prefixes": ["literouter"]
+    },
+    "greenpt": {
+      "id": "greenpt",
+      "prefixes": ["greenpt"]
+    },
+    "eurouter": {
+      "id": "eurouter",
+      "prefixes": ["eurouter"]
+    },
+    "y-api": {
+      "id": "y-api",
+      "prefixes": ["y-api"]
+    },
+    "mnn-ai": {
+      "id": "mnn-ai",
+      "prefixes": ["mnn-ai"]
+    },
+    "meganova-ai": {
+      "id": "meganova-ai",
+      "prefixes": ["meganova-ai"]
+    },
+    "mixlayer": {
+      "id": "mixlayer",
+      "prefixes": ["mixlayer"]
+    },
+    "speka": {
+      "id": "speka",
+      "prefixes": ["speka"]
+    },
+    "tokenreply": {
+      "id": "tokenreply",
+      "prefixes": ["tokenreply"]
+    },
+    "yolo-auto": {
+      "id": "yolo-auto",
+      "prefixes": ["yolo-auto"]
+    },
+    "dxnt": {
+      "id": "dxnt",
+      "prefixes": ["dxnt"]
+    },
+    "cloudcode-one": {
+      "id": "cloudcode-one",
+      "prefixes": ["cloudcode-one"]
+    },
+    "ofoxai": {
+      "id": "ofoxai",
+      "prefixes": ["ofoxai"]
+    },
+    "zerolimitai": {
+      "id": "zerolimitai",
+      "prefixes": ["zerolimitai"]
+    },
+    "chatanywhere": {
+      "id": "chatanywhere",
+      "prefixes": ["chatanywhere"]
+    },
+    "helyxai": {
+      "id": "helyxai",
+      "prefixes": ["helyxai"]
+    },
+    "auriko": {
+      "id": "auriko",
+      "prefixes": ["auriko"]
+    },
+    "poixe-ai": {
+      "id": "poixe-ai",
+      "prefixes": ["poixe-ai"]
+    },
+    "naga-ai": {
+      "id": "naga-ai",
+      "prefixes": ["naga-ai"]
+    },
+    "chat-oripe": {
+      "id": "chat-oripe",
+      "prefixes": ["chat-oripe"]
+    },
+    "freeinference": {
+      "id": "freeinference",
+      "prefixes": ["freeinference"]
+    },
+    "free-ai": {
+      "id": "free-ai",
+      "prefixes": ["free-ai"]
+    },
+    "dgrid": {
+      "id": "dgrid",
+      "prefixes": ["dgrid"]
+    },
+    "qiniu": {
+      "id": "qiniu",
+      "prefixes": ["qiniu"]
+    },
+    "orcarouter": {
+      "id": "orcarouter",
+      "prefixes": ["orcarouter"]
+    },
+    "api-airforce": {
+      "id": "api-airforce",
+      "prefixes": ["af", "api-airforce"]
+    },
+    "af": {
+      "id": "api-airforce",
+      "prefixes": ["af", "api-airforce"]
+    },
+    "crof": {
+      "id": "crof",
+      "prefixes": ["crof"]
+    },
+    "bazaarlink": {
+      "id": "bazaarlink",
+      "prefixes": ["bazaarlink", "bzl"]
+    },
+    "bzl": {
+      "id": "bazaarlink",
+      "prefixes": ["bazaarlink", "bzl"]
+    },
+    "synthetic": {
+      "id": "synthetic",
+      "prefixes": ["synthetic"]
+    },
+    "kilo-gateway": {
+      "id": "kilo-gateway",
+      "prefixes": ["kg", "kilo-gateway"]
+    },
+    "kg": {
+      "id": "kilo-gateway",
+      "prefixes": ["kg", "kilo-gateway"]
+    },
+    "wafer": {
+      "id": "wafer",
+      "prefixes": ["wafer"]
+    },
+    "opencode-zen": {
+      "id": "opencode-zen",
+      "prefixes": ["opencode-zen"]
+    },
+    "opencode-go": {
+      "id": "opencode-go",
+      "prefixes": ["opencode-go"]
+    },
+    "dahl": {
+      "id": "dahl",
+      "prefixes": ["dahl"]
+    },
+    "freetheai": {
+      "id": "freetheai",
+      "prefixes": ["freetheai", "fta"]
+    },
+    "fta": {
+      "id": "freetheai",
+      "prefixes": ["freetheai", "fta"]
+    },
+    "g4f-groq": {
+      "id": "g4f-groq",
+      "prefixes": ["g4f-groq", "g4fgroq"]
+    },
+    "g4fgroq": {
+      "id": "g4f-groq",
+      "prefixes": ["g4f-groq", "g4fgroq"]
+    },
+    "g4f-gemini": {
+      "id": "g4f-gemini",
+      "prefixes": ["g4f-gemini", "g4fgem"]
+    },
+    "g4fgem": {
+      "id": "g4f-gemini",
+      "prefixes": ["g4f-gemini", "g4fgem"]
+    },
+    "g4f-pollinations": {
+      "id": "g4f-pollinations",
+      "prefixes": ["g4f-pollinations", "g4fpol"]
+    },
+    "g4fpol": {
+      "id": "g4f-pollinations",
+      "prefixes": ["g4f-pollinations", "g4fpol"]
+    },
+    "g4f-ollama": {
+      "id": "g4f-ollama",
+      "prefixes": ["g4f-ollama", "g4foll"]
+    },
+    "g4foll": {
+      "id": "g4f-ollama",
+      "prefixes": ["g4f-ollama", "g4foll"]
+    },
+    "g4f-nvidia": {
+      "id": "g4f-nvidia",
+      "prefixes": ["g4f-nvidia", "g4fnv"]
+    },
+    "g4fnv": {
+      "id": "g4f-nvidia",
+      "prefixes": ["g4f-nvidia", "g4fnv"]
+    },
+    "vercel-ai-gateway": {
+      "id": "vercel-ai-gateway",
+      "prefixes": ["vag", "vercel-ai-gateway"]
+    },
+    "vag": {
+      "id": "vercel-ai-gateway",
+      "prefixes": ["vag", "vercel-ai-gateway"]
+    },
+    "llm7": {
+      "id": "llm7",
+      "prefixes": ["llm7"]
+    },
+    "llamagate": {
+      "id": "llamagate",
+      "prefixes": ["llamagate"]
+    },
+    "gitlawb": {
+      "id": "gitlawb",
+      "prefixes": ["gitlawb", "glb"]
+    },
+    "glb": {
+      "id": "gitlawb",
+      "prefixes": ["gitlawb", "glb"]
+    },
+    "gitlawb-gmi": {
+      "id": "gitlawb-gmi",
+      "prefixes": ["gitlawb-gmi", "glb-gmi"]
+    },
+    "glb-gmi": {
+      "id": "gitlawb-gmi",
+      "prefixes": ["gitlawb-gmi", "glb-gmi"]
+    },
+    "nanogpt": {
+      "id": "nanogpt",
+      "prefixes": ["nanogpt"]
+    },
+    "nan": {
+      "id": "nan",
+      "prefixes": ["nan"]
+    },
+    "aimlapi": {
+      "id": "aimlapi",
+      "prefixes": ["aiml", "aimlapi"]
+    },
+    "aiml": {
+      "id": "aimlapi",
+      "prefixes": ["aiml", "aimlapi"]
+    },
+    "novita": {
+      "id": "novita",
+      "prefixes": ["novita"]
+    },
+    "piapi": {
+      "id": "piapi",
+      "prefixes": ["pi", "piapi"]
+    },
+    "pi": {
+      "id": "piapi",
+      "prefixes": ["pi", "piapi"]
+    },
+    "getgoapi": {
+      "id": "getgoapi",
+      "prefixes": ["getgoapi", "ggo"]
+    },
+    "ggo": {
+      "id": "getgoapi",
+      "prefixes": ["getgoapi", "ggo"]
+    },
+    "laozhang": {
+      "id": "laozhang",
+      "prefixes": ["laozhang", "lz"]
+    },
+    "lz": {
+      "id": "laozhang",
+      "prefixes": ["laozhang", "lz"]
+    },
+    "thebai": {
+      "id": "thebai",
+      "prefixes": ["thebai"]
+    },
+    "bai": {
+      "id": "bai",
+      "prefixes": ["bai"]
+    },
+    "fenayai": {
+      "id": "fenayai",
+      "prefixes": ["fenayai"]
+    },
+    "empower": {
+      "id": "empower",
+      "prefixes": ["empower"]
+    },
+    "poe": {
+      "id": "poe",
+      "prefixes": ["poe"]
+    },
+    "chutes": {
+      "id": "chutes",
+      "prefixes": ["chutes"]
+    },
+    "factory": {
+      "id": "factory",
+      "prefixes": ["factory"]
+    },
+    "bluesminds": {
+      "id": "bluesminds",
+      "prefixes": ["bluesminds", "bm"]
+    },
+    "bm": {
+      "id": "bluesminds",
+      "prefixes": ["bluesminds", "bm"]
+    },
+    "freemodel-dev": {
+      "id": "freemodel-dev",
+      "prefixes": ["fmd", "freemodel-dev"]
+    },
+    "fmd": {
+      "id": "freemodel-dev",
+      "prefixes": ["fmd", "freemodel-dev"]
+    },
+    "freeaiapikey": {
+      "id": "freeaiapikey",
+      "prefixes": ["faik", "freeaiapikey"]
+    },
+    "faik": {
+      "id": "freeaiapikey",
+      "prefixes": ["faik", "freeaiapikey"]
+    },
+    "zenmux": {
+      "id": "zenmux",
+      "prefixes": ["zenmux", "zm"]
+    },
+    "zm": {
+      "id": "zenmux",
+      "prefixes": ["zenmux", "zm"]
+    },
+    "openadapter": {
+      "id": "openadapter",
+      "prefixes": ["oad", "openadapter"]
+    },
+    "oad": {
+      "id": "openadapter",
+      "prefixes": ["oad", "openadapter"]
+    },
+    "dit": {
+      "id": "dit",
+      "prefixes": ["dai", "dit"]
+    },
+    "dai": {
+      "id": "dit",
+      "prefixes": ["dai", "dit"]
+    },
+    "tokenrouter": {
+      "id": "tokenrouter",
+      "prefixes": ["tokenrouter", "trk"]
+    },
+    "trk": {
+      "id": "tokenrouter",
+      "prefixes": ["tokenrouter", "trk"]
+    },
+    "token-kiosk": {
+      "id": "token-kiosk",
+      "prefixes": ["tk", "token-kiosk"]
+    },
+    "tk": {
+      "id": "token-kiosk",
+      "prefixes": ["tk", "token-kiosk"]
+    },
+    "sumopod": {
+      "id": "sumopod",
+      "prefixes": ["sumopod"]
+    },
+    "x5lab": {
+      "id": "x5lab",
+      "prefixes": ["x5lab"]
+    },
+    "chenzk": {
+      "id": "chenzk",
+      "prefixes": ["chenzk"]
+    },
+    "kenari": {
+      "id": "kenari",
+      "prefixes": ["kenari"]
+    },
+    "tokenmarket": {
+      "id": "tokenmarket",
+      "prefixes": ["tokenmarket"]
+    },
+    "tokenharbor": {
+      "id": "tokenharbor",
+      "prefixes": ["tokenharbor"]
+    },
+    "jembatanai": {
+      "id": "jembatanai",
+      "prefixes": ["jai", "jembatanai"]
+    },
+    "jai": {
+      "id": "jembatanai",
+      "prefixes": ["jai", "jembatanai"]
+    },
+    "navy": {
+      "id": "navy",
+      "prefixes": ["navy"]
+    },
+    "ainative": {
+      "id": "ainative",
+      "prefixes": ["ainative"]
+    },
+    "aion": {
+      "id": "aion",
+      "prefixes": ["aion"]
+    },
+    "routeway": {
+      "id": "routeway",
+      "prefixes": ["routeway"]
+    },
+    "nara": {
+      "id": "nara",
+      "prefixes": ["nara"]
+    },
+    "xkiro": {
+      "id": "xkiro",
+      "prefixes": ["xkiro"]
+    },
+    "regolo": {
+      "id": "regolo",
+      "prefixes": ["regolo"]
+    },
+    "naga-ac": {
+      "id": "naga-ac",
+      "prefixes": ["naga", "naga-ac"]
+    },
+    "naga": {
+      "id": "naga-ac",
+      "prefixes": ["naga", "naga-ac"]
+    },
+    "void-ai": {
+      "id": "void-ai",
+      "prefixes": ["void-ai"]
+    },
+    "helixmind": {
+      "id": "helixmind",
+      "prefixes": ["helixmind"]
+    },
+    "logfare": {
+      "id": "logfare",
+      "prefixes": ["logfare"]
+    },
+    "tabitoken": {
+      "id": "tabitoken",
+      "prefixes": ["tabitoken"]
+    },
+    "seekai": {
+      "id": "seekai",
+      "prefixes": ["seekai", "ska"]
+    },
+    "ska": {
+      "id": "seekai",
+      "prefixes": ["seekai", "ska"]
+    },
+    "demonroute": {
+      "id": "demonroute",
+      "prefixes": ["demonroute"]
+    },
+    "daoxe": {
+      "id": "daoxe",
+      "prefixes": ["daoxe"]
+    },
+    "gisoo": {
+      "id": "gisoo",
+      "prefixes": ["gisoo"]
+    },
+    "atlascloud": {
+      "id": "atlascloud",
+      "prefixes": ["ac", "atlascloud"]
+    },
+    "ac": {
+      "id": "atlascloud",
+      "prefixes": ["ac", "atlascloud"]
+    },
+    "llmtr": {
+      "id": "llmtr",
+      "prefixes": ["llmtr", "lt"]
+    },
+    "lt": {
+      "id": "llmtr",
+      "prefixes": ["llmtr", "lt"]
+    },
+    "beatapi": {
+      "id": "beatapi",
+      "prefixes": ["beatapi"]
+    },
+    "empiriolabs": {
+      "id": "empiriolabs",
+      "prefixes": ["empiriolabs"]
+    },
+    "openai": {
+      "id": "openai",
+      "prefixes": ["openai"]
+    },
+    "reka": {
+      "id": "reka",
+      "prefixes": ["reka"]
+    },
+    "pioneer": {
+      "id": "pioneer",
+      "prefixes": ["pioneer", "pn"]
+    },
+    "pn": {
+      "id": "pioneer",
+      "prefixes": ["pioneer", "pn"]
+    },
+    "uc-direct": {
+      "id": "uc-direct",
+      "prefixes": ["uc-direct", "ucd"]
+    },
+    "ucd": {
+      "id": "uc-direct",
+      "prefixes": ["uc-direct", "ucd"]
+    },
+    "anthropic": {
+      "id": "anthropic",
+      "prefixes": ["anthropic"]
+    },
+    "gemini": {
+      "id": "gemini",
+      "prefixes": ["gemini"]
+    },
+    "groq": {
+      "id": "groq",
+      "prefixes": ["groq"]
+    },
+    "blackbox": {
+      "id": "blackbox",
+      "prefixes": ["bb", "blackbox"]
+    },
+    "bb": {
+      "id": "blackbox",
+      "prefixes": ["bb", "blackbox"]
+    },
+    "xai": {
+      "id": "xai",
+      "prefixes": ["xai"]
+    },
+    "mistral": {
+      "id": "mistral",
+      "prefixes": ["mistral"]
+    },
+    "perplexity": {
+      "id": "perplexity",
+      "prefixes": ["perplexity", "pplx"]
+    },
+    "pplx": {
+      "id": "perplexity",
+      "prefixes": ["perplexity", "pplx"]
+    },
+    "perplexity-agent": {
+      "id": "perplexity-agent",
+      "prefixes": ["perplexity-agent", "pplx-agent"]
+    },
+    "pplx-agent": {
+      "id": "perplexity-agent",
+      "prefixes": ["perplexity-agent", "pplx-agent"]
+    },
+    "cohere": {
+      "id": "cohere",
+      "prefixes": ["cohere"]
+    },
+    "meta-llama": {
+      "id": "meta-llama",
+      "prefixes": ["meta", "meta-llama"]
+    },
+    "meta": {
+      "id": "meta-llama",
+      "prefixes": ["meta", "meta-llama"]
+    },
+    "morph": {
+      "id": "morph",
+      "prefixes": ["morph"]
+    },
+    "galadriel": {
+      "id": "galadriel",
+      "prefixes": ["galadriel"]
+    },
+    "ai21": {
+      "id": "ai21",
+      "prefixes": ["ai21"]
+    },
+    "venice": {
+      "id": "venice",
+      "prefixes": ["venice"]
+    },
+    "codestral": {
+      "id": "codestral",
+      "prefixes": ["codestral"]
+    },
+    "upstage": {
+      "id": "upstage",
+      "prefixes": ["upstage"]
+    },
+    "maritalk": {
+      "id": "maritalk",
+      "prefixes": ["maritalk"]
+    },
+    "nous-research": {
+      "id": "nous-research",
+      "prefixes": ["nous", "nous-research"]
+    },
+    "nous": {
+      "id": "nous-research",
+      "prefixes": ["nous", "nous-research"]
+    },
+    "arcee-ai": {
+      "id": "arcee-ai",
+      "prefixes": ["arcee", "arcee-ai"]
+    },
+    "arcee": {
+      "id": "arcee-ai",
+      "prefixes": ["arcee", "arcee-ai"]
+    },
+    "liquid": {
+      "id": "liquid",
+      "prefixes": ["liquid"]
+    },
+    "inception": {
+      "id": "inception",
+      "prefixes": ["inception"]
+    },
+    "writer": {
+      "id": "writer",
+      "prefixes": ["writer"]
+    },
+    "together": {
+      "id": "together",
+      "prefixes": ["together"]
+    },
+    "openvecta": {
+      "id": "openvecta",
+      "prefixes": ["openvecta"]
+    },
+    "openference-api": {
+      "id": "openference-api",
+      "prefixes": ["ofa", "openference-api"]
+    },
+    "ofa": {
+      "id": "openference-api",
+      "prefixes": ["ofa", "openference-api"]
+    },
+    "poolside": {
+      "id": "poolside",
+      "prefixes": ["poolside"]
+    },
+    "fireworks": {
+      "id": "fireworks",
+      "prefixes": ["fireworks"]
+    },
+    "cerebras": {
+      "id": "cerebras",
+      "prefixes": ["cerebras"]
+    },
+    "nvidia": {
+      "id": "nvidia",
+      "prefixes": ["nvidia"]
+    },
+    "nebius": {
+      "id": "nebius",
+      "prefixes": ["nebius"]
+    },
+    "nube": {
+      "id": "nube",
+      "prefixes": ["nube"]
+    },
+    "siliconflow": {
+      "id": "siliconflow",
+      "prefixes": ["siliconflow"]
+    },
+    "hyperbolic": {
+      "id": "hyperbolic",
+      "prefixes": ["hyp", "hyperbolic"]
+    },
+    "hyp": {
+      "id": "hyperbolic",
+      "prefixes": ["hyp", "hyperbolic"]
+    },
+    "paraloncloud": {
+      "id": "paraloncloud",
+      "prefixes": ["paralon", "paraloncloud"]
+    },
+    "paralon": {
+      "id": "paraloncloud",
+      "prefixes": ["paralon", "paraloncloud"]
+    },
+    "ollama-cloud": {
+      "id": "ollama-cloud",
+      "prefixes": ["ollama-cloud", "ollamacloud"]
+    },
+    "ollamacloud": {
+      "id": "ollama-cloud",
+      "prefixes": ["ollama-cloud", "ollamacloud"]
+    },
+    "huggingface": {
+      "id": "huggingface",
+      "prefixes": ["hf", "huggingface"]
+    },
+    "hf": {
+      "id": "huggingface",
+      "prefixes": ["hf", "huggingface"]
+    },
+    "deepinfra": {
+      "id": "deepinfra",
+      "prefixes": ["deepinfra"]
+    },
+    "lambda-ai": {
+      "id": "lambda-ai",
+      "prefixes": ["lambda", "lambda-ai"]
+    },
+    "lambda": {
+      "id": "lambda-ai",
+      "prefixes": ["lambda", "lambda-ai"]
+    },
+    "runcrate": {
+      "id": "runcrate",
+      "prefixes": ["runcrate"]
+    },
+    "sambanova": {
+      "id": "sambanova",
+      "prefixes": ["samba", "sambanova"]
+    },
+    "samba": {
+      "id": "sambanova",
+      "prefixes": ["samba", "sambanova"]
+    },
+    "nscale": {
+      "id": "nscale",
+      "prefixes": ["nscale"]
+    },
+    "baseten": {
+      "id": "baseten",
+      "prefixes": ["baseten"]
+    },
+    "publicai": {
+      "id": "publicai",
+      "prefixes": ["publicai"]
+    },
+    "featherless-ai": {
+      "id": "featherless-ai",
+      "prefixes": ["featherless", "featherless-ai"]
+    },
+    "featherless": {
+      "id": "featherless-ai",
+      "prefixes": ["featherless", "featherless-ai"]
+    },
+    "friendliai": {
+      "id": "friendliai",
+      "prefixes": ["friendli", "friendliai"]
+    },
+    "friendli": {
+      "id": "friendliai",
+      "prefixes": ["friendli", "friendliai"]
+    },
+    "wandb": {
+      "id": "wandb",
+      "prefixes": ["wandb"]
+    },
+    "inference-net": {
+      "id": "inference-net",
+      "prefixes": ["inet", "inference-net"]
+    },
+    "inet": {
+      "id": "inference-net",
+      "prefixes": ["inet", "inference-net"]
+    },
+    "replicate": {
+      "id": "replicate",
+      "prefixes": ["replicate"]
+    },
+    "cerebrium": {
+      "id": "cerebrium",
+      "prefixes": ["cerebrium"]
+    },
+    "hetzner": {
+      "id": "hetzner",
+      "prefixes": ["hetzner"]
+    },
+    "grokified": {
+      "id": "grokified",
+      "prefixes": ["grokified"]
+    },
+    "predibase": {
+      "id": "predibase",
+      "prefixes": ["predibase"]
+    },
+    "bytez": {
+      "id": "bytez",
+      "prefixes": ["bytez"]
+    },
+    "monsterapi": {
+      "id": "monsterapi",
+      "prefixes": ["monster", "monsterapi"]
+    },
+    "monster": {
+      "id": "monsterapi",
+      "prefixes": ["monster", "monsterapi"]
+    },
+    "modelscope": {
+      "id": "modelscope",
+      "prefixes": ["modelscope", "ms"]
+    },
+    "ms": {
+      "id": "modelscope",
+      "prefixes": ["modelscope", "ms"]
+    },
+    "byteplus": {
+      "id": "byteplus",
+      "prefixes": ["bpm", "byteplus"]
+    },
+    "bpm": {
+      "id": "byteplus",
+      "prefixes": ["bpm", "byteplus"]
+    },
+    "digitalocean": {
+      "id": "digitalocean",
+      "prefixes": ["digitalocean"]
+    },
+    "azure-openai": {
+      "id": "azure-openai",
+      "prefixes": ["azure", "azure-openai"]
+    },
+    "azure": {
+      "id": "azure-openai",
+      "prefixes": ["azure", "azure-openai"]
+    },
+    "azure-ai": {
+      "id": "azure-ai",
+      "prefixes": ["azure-ai"]
+    },
+    "bedrock": {
+      "id": "bedrock",
+      "prefixes": ["bedrock"]
+    },
+    "watsonx": {
+      "id": "watsonx",
+      "prefixes": ["watsonx"]
+    },
+    "oci": {
+      "id": "oci",
+      "prefixes": ["oci"]
+    },
+    "sap": {
+      "id": "sap",
+      "prefixes": ["sap"]
+    },
+    "modal": {
+      "id": "modal",
+      "prefixes": ["mdl", "modal"]
+    },
+    "mdl": {
+      "id": "modal",
+      "prefixes": ["mdl", "modal"]
+    },
+    "vertex": {
+      "id": "vertex",
+      "prefixes": ["vertex"]
+    },
+    "vertex-partner": {
+      "id": "vertex-partner",
+      "prefixes": ["vertex-partner", "vp"]
+    },
+    "vp": {
+      "id": "vertex-partner",
+      "prefixes": ["vertex-partner", "vp"]
+    },
+    "cloudflare-ai": {
+      "id": "cloudflare-ai",
+      "prefixes": ["cf", "cloudflare-ai"]
+    },
+    "cf": {
+      "id": "cloudflare-ai",
+      "prefixes": ["cf", "cloudflare-ai"]
+    },
+    "scaleway": {
+      "id": "scaleway",
+      "prefixes": ["scaleway", "scw"]
+    },
+    "scw": {
+      "id": "scaleway",
+      "prefixes": ["scaleway", "scw"]
+    },
+    "ovhcloud": {
+      "id": "ovhcloud",
+      "prefixes": ["ovh", "ovhcloud"]
+    },
+    "ovh": {
+      "id": "ovhcloud",
+      "prefixes": ["ovh", "ovhcloud"]
+    },
+    "heroku": {
+      "id": "heroku",
+      "prefixes": ["heroku"]
+    },
+    "databricks": {
+      "id": "databricks",
+      "prefixes": ["databricks"]
+    },
+    "datarobot": {
+      "id": "datarobot",
+      "prefixes": ["datarobot"]
+    },
+    "clarifai": {
+      "id": "clarifai",
+      "prefixes": ["clarifai"]
+    },
+    "snowflake": {
+      "id": "snowflake",
+      "prefixes": ["snowflake"]
+    },
+    "qianfan": {
+      "id": "qianfan",
+      "prefixes": ["qianfan"]
+    },
+    "glm": {
+      "id": "glm",
+      "prefixes": ["glm"]
+    },
+    "glm-cn": {
+      "id": "glm-cn",
+      "prefixes": ["glm-cn", "glmcn"]
+    },
+    "glmcn": {
+      "id": "glm-cn",
+      "prefixes": ["glm-cn", "glmcn"]
+    },
+    "bigmodel": {
+      "id": "bigmodel",
+      "prefixes": ["bigmodel"]
+    },
+    "glmt": {
+      "id": "glmt",
+      "prefixes": ["glmt"]
+    },
+    "bailian-coding-plan": {
+      "id": "bailian-coding-plan",
+      "prefixes": ["bailian-coding-plan", "bcp"]
+    },
+    "bcp": {
+      "id": "bailian-coding-plan",
+      "prefixes": ["bailian-coding-plan", "bcp"]
+    },
+    "qwen-cloud": {
+      "id": "qwen-cloud",
+      "prefixes": ["qwc", "qwen-cloud"]
+    },
+    "qwc": {
+      "id": "qwen-cloud",
+      "prefixes": ["qwc", "qwen-cloud"]
+    },
+    "qwen-cloud-token-plan": {
+      "id": "qwen-cloud-token-plan",
+      "prefixes": ["qct", "qwen-cloud-token-plan"]
+    },
+    "qct": {
+      "id": "qwen-cloud-token-plan",
+      "prefixes": ["qct", "qwen-cloud-token-plan"]
+    },
+    "kimi": {
+      "id": "kimi",
+      "prefixes": ["kimi"]
+    },
+    "kimi-coding-apikey": {
+      "id": "kimi-coding-apikey",
+      "prefixes": ["kimi-coding-apikey", "kmca"]
+    },
+    "kmca": {
+      "id": "kimi-coding-apikey",
+      "prefixes": ["kimi-coding-apikey", "kmca"]
+    },
+    "minimax": {
+      "id": "minimax",
+      "prefixes": ["minimax"]
+    },
+    "minimax-cn": {
+      "id": "minimax-cn",
+      "prefixes": ["minimax-cn"]
+    },
+    "deepseek": {
+      "id": "deepseek",
+      "prefixes": ["deepseek", "ds"]
+    },
+    "ds": {
+      "id": "deepseek",
+      "prefixes": ["deepseek", "ds"]
+    },
+    "zai": {
+      "id": "zai",
+      "prefixes": ["zai"]
+    },
+    "alibaba": {
+      "id": "alibaba",
+      "prefixes": ["ali", "alibaba"]
+    },
+    "ali": {
+      "id": "alibaba",
+      "prefixes": ["ali", "alibaba"]
+    },
+    "alibaba-cn": {
+      "id": "alibaba-cn",
+      "prefixes": ["ali-cn", "alibaba-cn"]
+    },
+    "ali-cn": {
+      "id": "alibaba-cn",
+      "prefixes": ["ali-cn", "alibaba-cn"]
+    },
+    "longcat": {
+      "id": "longcat",
+      "prefixes": ["lc", "longcat"]
+    },
+    "lc": {
+      "id": "longcat",
+      "prefixes": ["lc", "longcat"]
+    },
+    "moonshot": {
+      "id": "moonshot",
+      "prefixes": ["moonshot"]
+    },
+    "volcengine": {
+      "id": "volcengine",
+      "prefixes": ["volcengine"]
+    },
+    "volcengine-agent-plan": {
+      "id": "volcengine-agent-plan",
+      "prefixes": ["veap", "volcengine-agent-plan"]
+    },
+    "veap": {
+      "id": "volcengine-agent-plan",
+      "prefixes": ["veap", "volcengine-agent-plan"]
+    },
+    "volcengine-coding-plan": {
+      "id": "volcengine-coding-plan",
+      "prefixes": ["vecp", "volcengine-coding-plan"]
+    },
+    "vecp": {
+      "id": "volcengine-coding-plan",
+      "prefixes": ["vecp", "volcengine-coding-plan"]
+    },
+    "gigachat": {
+      "id": "gigachat",
+      "prefixes": ["gigachat"]
+    },
+    "xiaomi-mimo": {
+      "id": "xiaomi-mimo",
+      "prefixes": ["mimo", "xiaomi-mimo"]
+    },
+    "mimo": {
+      "id": "xiaomi-mimo",
+      "prefixes": ["mimo", "xiaomi-mimo"]
+    },
+    "xiaomi-mimo-token-plan": {
+      "id": "xiaomi-mimo-token-plan",
+      "prefixes": ["mimotp", "xiaomi-mimo-token-plan"]
+    },
+    "mimotp": {
+      "id": "xiaomi-mimo-token-plan",
+      "prefixes": ["mimotp", "xiaomi-mimo-token-plan"]
+    },
+    "baidu": {
+      "id": "baidu",
+      "prefixes": ["baidu"]
+    },
+    "tencent": {
+      "id": "tencent",
+      "prefixes": ["tencent"]
+    },
+    "iflytek": {
+      "id": "iflytek",
+      "prefixes": ["iflytek"]
+    },
+    "baichuan": {
+      "id": "baichuan",
+      "prefixes": ["baichuan"]
+    },
+    "yi": {
+      "id": "yi",
+      "prefixes": ["yi"]
+    },
+    "stepfun": {
+      "id": "stepfun",
+      "prefixes": ["stepfun"]
+    },
+    "coze": {
+      "id": "coze",
+      "prefixes": ["coze"]
+    },
+    "360ai": {
+      "id": "360ai",
+      "prefixes": ["360ai"]
+    },
+    "doubao": {
+      "id": "doubao",
+      "prefixes": ["doubao"]
+    },
+    "sensenova": {
+      "id": "sensenova",
+      "prefixes": ["sensenova"]
+    },
+    "sparkdesk": {
+      "id": "sparkdesk",
+      "prefixes": ["sparkdesk"]
+    },
+    "hcnsec": {
+      "id": "hcnsec",
+      "prefixes": ["hcnsec"]
+    },
+    "agnes": {
+      "id": "agnes",
+      "prefixes": ["agnes"]
+    },
+    "agnes-cn": {
+      "id": "agnes-cn",
+      "prefixes": ["agnes-cn", "agnescn"]
+    },
+    "agnescn": {
+      "id": "agnes-cn",
+      "prefixes": ["agnes-cn", "agnescn"]
+    },
+    "sealion": {
+      "id": "sealion",
+      "prefixes": ["sealion"]
+    },
+    "clova-studio": {
+      "id": "clova-studio",
+      "prefixes": ["clova", "clova-studio"]
+    },
+    "clova": {
+      "id": "clova-studio",
+      "prefixes": ["clova", "clova-studio"]
+    },
+    "internlm": {
+      "id": "internlm",
+      "prefixes": ["internlm"]
+    },
+    "ant-ling": {
+      "id": "ant-ling",
+      "prefixes": ["ant-ling", "ling"]
+    },
+    "ling": {
+      "id": "ant-ling",
+      "prefixes": ["ant-ling", "ling"]
+    },
+    "sarvam": {
+      "id": "sarvam",
+      "prefixes": ["sarvam"]
+    },
+    "plamo": {
+      "id": "plamo",
+      "prefixes": ["plamo"]
+    },
+    "typhoon": {
+      "id": "typhoon",
+      "prefixes": ["typhoon"]
+    },
+    "apmix": {
+      "id": "apmix",
+      "prefixes": ["apmix"]
+    },
+    "nlpcloud": {
+      "id": "nlpcloud",
+      "prefixes": ["nlpc", "nlpcloud"]
+    },
+    "nlpc": {
+      "id": "nlpcloud",
+      "prefixes": ["nlpc", "nlpcloud"]
+    },
+    "runwayml": {
+      "id": "runwayml",
+      "prefixes": ["runwayml"]
+    },
+    "runway": {
+      "id": "runwayml",
+      "prefixes": ["runwayml"]
+    },
+    "kie": {
+      "id": "kie",
+      "prefixes": ["kie"]
+    },
+    "pollinations": {
+      "id": "pollinations",
+      "prefixes": ["pol", "pollinations"]
+    },
+    "pol": {
+      "id": "pollinations",
+      "prefixes": ["pol", "pollinations"]
+    },
+    "haiper": {
+      "id": "haiper",
+      "prefixes": ["haiper", "hp"]
+    },
+    "hp": {
+      "id": "haiper",
+      "prefixes": ["haiper", "hp"]
+    },
+    "leonardo": {
+      "id": "leonardo",
+      "prefixes": ["leo", "leonardo"]
+    },
+    "leo": {
+      "id": "leonardo",
+      "prefixes": ["leo", "leonardo"]
+    },
+    "ideogram": {
+      "id": "ideogram",
+      "prefixes": ["ideo", "ideogram"]
+    },
+    "ideo": {
+      "id": "ideogram",
+      "prefixes": ["ideo", "ideogram"]
+    },
+    "magnific": {
+      "id": "magnific",
+      "prefixes": ["magnific"]
+    },
+    "freepik": {
+      "id": "magnific",
+      "prefixes": ["magnific"]
+    },
+    "udio": {
+      "id": "udio",
+      "prefixes": ["udio"]
+    },
+    "v0-vercel": {
+      "id": "v0-vercel",
+      "prefixes": ["v0", "v0-vercel"]
+    },
+    "v0": {
+      "id": "v0-vercel",
+      "prefixes": ["v0", "v0-vercel"]
+    },
+    "gitlab": {
+      "id": "gitlab",
+      "prefixes": ["gitlab"]
+    },
+    "voyage-ai": {
+      "id": "voyage-ai",
+      "prefixes": ["voyage-ai"]
+    },
+    "voyage": {
+      "id": "voyage-ai",
+      "prefixes": ["voyage-ai"]
+    },
+    "jina-ai": {
+      "id": "jina-ai",
+      "prefixes": ["jina-ai"]
+    },
+    "jina": {
+      "id": "jina-ai",
+      "prefixes": ["jina-ai"]
+    },
+    "typesafe": {
+      "id": "typesafe",
+      "prefixes": ["typesafe"]
+    },
+    "subq": {
+      "id": "subq",
+      "prefixes": ["subq"]
+    },
+    "nace": {
+      "id": "nace",
+      "prefixes": ["nace"]
+    },
+    "fal-ai": {
+      "id": "fal-ai",
+      "prefixes": ["fal-ai"]
+    },
+    "fal": {
+      "id": "fal-ai",
+      "prefixes": ["fal-ai"]
+    },
+    "stability-ai": {
+      "id": "stability-ai",
+      "prefixes": ["stability-ai"]
+    },
+    "stability": {
+      "id": "stability-ai",
+      "prefixes": ["stability-ai"]
+    },
+    "black-forest-labs": {
+      "id": "black-forest-labs",
+      "prefixes": ["black-forest-labs"]
+    },
+    "bfl": {
+      "id": "black-forest-labs",
+      "prefixes": ["black-forest-labs"]
+    },
+    "recraft": {
+      "id": "recraft",
+      "prefixes": ["recraft"]
+    },
+    "topaz": {
+      "id": "topaz",
+      "prefixes": ["topaz"]
+    },
+    "segmind": {
+      "id": "segmind",
+      "prefixes": ["segmind"]
+    },
+    "dify": {
+      "id": "dify",
+      "prefixes": ["dify"]
+    },
+    "nomic": {
+      "id": "nomic",
+      "prefixes": ["nomic"]
+    },
+    "mixedbread": {
+      "id": "mixedbread",
+      "prefixes": ["mixedbread"]
+    },
+    "mxbai": {
+      "id": "mixedbread",
+      "prefixes": ["mixedbread"]
+    },
+    "jina-reader": {
+      "id": "jina-reader",
+      "prefixes": ["jina-reader"]
+    },
+    "jr": {
+      "id": "jina-reader",
+      "prefixes": ["jina-reader"]
+    },
+    "tinyfish": {
+      "id": "tinyfish",
+      "prefixes": ["tinyfish"]
+    },
+    "tf": {
+      "id": "tinyfish",
+      "prefixes": ["tinyfish"]
+    },
+    "deepai": {
+      "id": "deepai",
+      "prefixes": ["deepai"]
+    },
+    "deapi": {
+      "id": "deapi",
+      "prefixes": ["deapi"]
+    },
+    "cursor-api": {
+      "id": "cursor-api",
+      "prefixes": ["cua", "cursor-api"]
+    },
+    "cua": {
+      "id": "cursor-api",
+      "prefixes": ["cua", "cursor-api"]
+    },
+    "cheapllm-shop": {
+      "id": "cheapllm-shop",
+      "prefixes": ["cheapllm-shop"]
+    },
+    "gizmo": {
+      "id": "gizmo",
+      "prefixes": ["gizmo"]
+    },
+    "kiosapi": {
+      "id": "kiosapi",
+      "prefixes": ["kiosapi"]
+    },
+    "plugsky": {
+      "id": "plugsky",
+      "prefixes": ["plugsky"]
+    },
+    "septor": {
+      "id": "septor",
+      "prefixes": ["septor"]
+    },
+    "meldport": {
+      "id": "meldport",
+      "prefixes": ["meldport"]
+    },
+    "lucidity": {
+      "id": "lucidity",
+      "prefixes": ["lucidity"]
+    },
+    "cherryin": {
+      "id": "cherryin",
+      "prefixes": ["cherryin"]
+    },
+    "neosantara": {
+      "id": "neosantara",
+      "prefixes": ["neosantara"]
+    },
+    "amazon-nova": {
+      "id": "amazon-nova",
+      "prefixes": ["amazon-nova"]
+    },
+    "shengsuanyun": {
+      "id": "shengsuanyun",
+      "prefixes": ["shengsuanyun"]
+    },
+    "nabh-cloud": {
+      "id": "nabh-cloud",
+      "prefixes": ["nabh-cloud"]
+    },
+    "libertai": {
+      "id": "libertai",
+      "prefixes": ["libertai"]
+    },
+    "apertis": {
+      "id": "apertis",
+      "prefixes": ["apertis"]
+    },
+    "modelverse": {
+      "id": "modelverse",
+      "prefixes": ["modelverse"]
+    },
+    "kymaapi": {
+      "id": "kymaapi",
+      "prefixes": ["kymaapi"]
+    },
+    "atria-asi": {
+      "id": "atria-asi",
+      "prefixes": ["atria-asi"]
+    },
+    "synap": {
+      "id": "synap",
+      "prefixes": ["synap"]
+    },
+    "bee-heossi": {
+      "id": "bee-heossi",
+      "prefixes": ["bee-heossi"]
+    },
+    "miapi": {
+      "id": "miapi",
+      "prefixes": ["miapi"]
+    },
+    "simplellm": {
+      "id": "simplellm",
+      "prefixes": ["simplellm"]
+    },
+    "aihubmix": {
+      "id": "aihubmix",
+      "prefixes": ["aihubmix"]
+    },
+    "infron": {
+      "id": "infron",
+      "prefixes": ["infron"]
+    },
+    "zro": {
+      "id": "zro",
+      "prefixes": ["zro"]
+    },
+    "wallaby": {
+      "id": "wallaby",
+      "prefixes": ["wallaby"]
+    },
+    "impossibl": {
+      "id": "impossibl",
+      "prefixes": ["impossibl"]
+    },
+    "gonkarouter": {
+      "id": "gonkarouter",
+      "prefixes": ["gonkarouter"]
+    },
+    "vectoree": {
+      "id": "vectoree",
+      "prefixes": ["vectoree"]
+    },
+    "routerplex": {
+      "id": "routerplex",
+      "prefixes": ["routerplex"]
+    },
+    "standardcompute": {
+      "id": "standardcompute",
+      "prefixes": ["standardcompute"]
+    },
+    "hpc-ai": {
+      "id": "hpc-ai",
+      "prefixes": ["hpc-ai"]
+    },
+    "the-grid": {
+      "id": "the-grid",
+      "prefixes": ["the-grid"]
+    },
+    "reflection-ai": {
+      "id": "reflection-ai",
+      "prefixes": ["reflection-ai"]
+    },
+    "cometapi": {
+      "id": "cometapi",
+      "prefixes": ["cometapi"]
+    },
+    "edenai-run": {
+      "id": "edenai-run",
+      "prefixes": ["edenai-run"]
+    },
+    "crusoecloud": {
+      "id": "crusoecloud",
+      "prefixes": ["crusoecloud"]
+    },
+    "gmi-serving": {
+      "id": "gmi-serving",
+      "prefixes": ["gmi-serving"]
+    },
+    "aiand": {
+      "id": "aiand",
+      "prefixes": ["aiand"]
+    },
+    "coralbricks": {
+      "id": "coralbricks",
+      "prefixes": ["coralbricks"]
+    },
+    "cortecs": {
+      "id": "cortecs",
+      "prefixes": ["cortecs"]
+    },
+    "tensormesh": {
+      "id": "tensormesh",
+      "prefixes": ["tensormesh"]
+    },
+    "runanywhere": {
+      "id": "runanywhere",
+      "prefixes": ["runanywhere"]
+    },
+    "hanzo": {
+      "id": "hanzo",
+      "prefixes": ["hanzo"]
+    },
+    "unisound": {
+      "id": "unisound",
+      "prefixes": ["unisound"]
+    },
+    "infini-ai": {
+      "id": "infini-ai",
+      "prefixes": ["infini-ai"]
+    },
+    "router9": {
+      "id": "router9",
+      "prefixes": ["router9"]
+    },
+    "inferbase": {
+      "id": "inferbase",
+      "prefixes": ["inferbase"]
+    },
+    "jamaibase": {
+      "id": "jamaibase",
+      "prefixes": ["jamaibase"]
+    },
+    "compactif": {
+      "id": "compactif",
+      "prefixes": ["compactif"]
+    },
+    "helicone": {
+      "id": "helicone",
+      "prefixes": ["helicone"]
+    },
+    "therouter": {
+      "id": "therouter",
+      "prefixes": ["therouter"]
+    },
+    "hostinger": {
+      "id": "hostinger",
+      "prefixes": ["hostinger"]
+    },
+    "inferenceapis": {
+      "id": "inferenceapis",
+      "prefixes": ["inferenceapis"]
+    },
+    "parasail": {
+      "id": "parasail",
+      "prefixes": ["parasail"]
+    },
+    "prisminference": {
+      "id": "prisminference",
+      "prefixes": ["prisminference"]
+    },
+    "openinfer": {
+      "id": "openinfer",
+      "prefixes": ["openinfer"]
+    },
+    "scx": {
+      "id": "scx",
+      "prefixes": ["scx"]
+    },
+    "crazyrouter": {
+      "id": "crazyrouter",
+      "prefixes": ["crazyrouter"]
+    },
+    "dreamprompting": {
+      "id": "dreamprompting",
+      "prefixes": ["dreamprompting"]
+    },
+    "rewind": {
+      "id": "rewind",
+      "prefixes": ["rewind"]
+    },
+    "siliconflow-cn": {
+      "id": "siliconflow-cn",
+      "prefixes": ["siliconflow-cn"]
+    },
+    "netwrck": {
+      "id": "netwrck",
+      "prefixes": ["netwrck"]
+    },
+    "amux": {
+      "id": "amux",
+      "prefixes": ["amux"]
+    },
+    "apimart": {
+      "id": "apimart",
+      "prefixes": ["apimart"]
+    },
+    "ifm": {
+      "id": "ifm",
+      "prefixes": ["ifm"]
+    },
+    "ospreyai": {
+      "id": "ospreyai",
+      "prefixes": ["ospreyai"]
+    },
+    "refuseless": {
+      "id": "refuseless",
+      "prefixes": ["refuseless"]
+    },
+    "cubence": {
+      "id": "cubence",
+      "prefixes": ["cubence"]
+    },
+    "fenno": {
+      "id": "fenno",
+      "prefixes": ["fenno"]
+    },
+    "packycode": {
+      "id": "packycode",
+      "prefixes": ["packycode"]
+    },
+    "closeai-proxy": {
+      "id": "closeai-proxy",
+      "prefixes": ["closeai-proxy"]
+    },
+    "dmxapi": {
+      "id": "dmxapi",
+      "prefixes": ["dmxapi"]
+    },
+    "scaledown": {
+      "id": "scaledown",
+      "prefixes": ["scaledown"]
+    },
+    "88api": {
+      "id": "88api",
+      "prefixes": ["88api"]
+    },
+    "aicodewith": {
+      "id": "aicodewith",
+      "prefixes": ["aicodewith"]
+    },
+    "aigocode": {
+      "id": "aigocode",
+      "prefixes": ["aigocode"]
+    },
+    "aigc2d": {
+      "id": "aigc2d",
+      "prefixes": ["aigc2d"]
+    },
+    "aicoming-top": {
+      "id": "aicoming-top",
+      "prefixes": ["aicoming-top"]
+    },
+    "alltokens": {
+      "id": "alltokens",
+      "prefixes": ["alltokens"]
+    },
+    "chatgpt-web": {
+      "id": "chatgpt-web",
+      "prefixes": ["chatgpt-web"]
+    },
+    "chatgpt-web-codex": {
+      "id": "chatgpt-web-codex",
+      "prefixes": ["cgpt-codex", "chatgpt-web-codex"]
+    },
+    "cgpt-codex": {
+      "id": "chatgpt-web-codex",
+      "prefixes": ["cgpt-codex", "chatgpt-web-codex"]
+    },
+    "grok-web": {
+      "id": "grok-web",
+      "prefixes": ["grok-web", "gw"]
+    },
+    "gw": {
+      "id": "grok-web",
+      "prefixes": ["grok-web", "gw"]
+    },
+    "gemini-web": {
+      "id": "gemini-web",
+      "prefixes": ["gemini-web", "gweb"]
+    },
+    "gweb": {
+      "id": "gemini-web",
+      "prefixes": ["gemini-web", "gweb"]
+    },
+    "perplexity-web": {
+      "id": "perplexity-web",
+      "prefixes": ["perplexity-web", "pplx-web"]
+    },
+    "pplx-web": {
+      "id": "perplexity-web",
+      "prefixes": ["perplexity-web", "pplx-web"]
+    },
+    "blackbox-web": {
+      "id": "blackbox-web",
+      "prefixes": ["bb-web", "blackbox-web"]
+    },
+    "bb-web": {
+      "id": "blackbox-web",
+      "prefixes": ["bb-web", "blackbox-web"]
+    },
+    "muse-spark-web": {
+      "id": "muse-spark-web",
+      "prefixes": ["ms-web", "muse-spark-web"]
+    },
+    "ms-web": {
+      "id": "muse-spark-web",
+      "prefixes": ["ms-web", "muse-spark-web"]
+    },
+    "claude-web": {
+      "id": "claude-web",
+      "prefixes": ["claude-web", "cw"]
+    },
+    "cw": {
+      "id": "claude-web",
+      "prefixes": ["claude-web", "cw"]
+    },
+    "deepseek-web": {
+      "id": "deepseek-web",
+      "prefixes": ["deepseek-web", "ds-web"]
+    },
+    "ds-web": {
+      "id": "deepseek-web",
+      "prefixes": ["deepseek-web", "ds-web"]
+    },
+    "copilot-web": {
+      "id": "copilot-web",
+      "prefixes": ["copilot", "copilot-web"]
+    },
+    "copilot": {
+      "id": "copilot-web",
+      "prefixes": ["copilot", "copilot-web"]
+    },
+    "copilot-m365-web": {
+      "id": "copilot-m365-web",
+      "prefixes": ["copilot-m365-web", "m365copilot"]
+    },
+    "m365copilot": {
+      "id": "copilot-m365-web",
+      "prefixes": ["copilot-m365-web", "m365copilot"]
+    },
+    "t3-web": {
+      "id": "t3-web",
+      "prefixes": ["t3-web", "t3chat"]
+    },
+    "t3chat": {
+      "id": "t3-web",
+      "prefixes": ["t3-web", "t3chat"]
+    },
+    "inner-ai": {
+      "id": "inner-ai",
+      "prefixes": ["in-ai", "inner-ai"]
+    },
+    "in-ai": {
+      "id": "inner-ai",
+      "prefixes": ["in-ai", "inner-ai"]
+    },
+    "adapta-web": {
+      "id": "adapta-web",
+      "prefixes": ["adapta-web", "adp-web"]
+    },
+    "adp-web": {
+      "id": "adapta-web",
+      "prefixes": ["adapta-web", "adp-web"]
+    },
+    "lmarena": {
+      "id": "lmarena",
+      "prefixes": ["lma", "lmarena"]
+    },
+    "lma": {
+      "id": "lmarena",
+      "prefixes": ["lma", "lmarena"]
+    },
+    "yuanbao-web": {
+      "id": "yuanbao-web",
+      "prefixes": ["ybw", "yuanbao-web"]
+    },
+    "ybw": {
+      "id": "yuanbao-web",
+      "prefixes": ["ybw", "yuanbao-web"]
+    },
+    "tencent-aistudio-web": {
+      "id": "tencent-aistudio-web",
+      "prefixes": ["tasw", "tencent-aistudio-web"]
+    },
+    "tasw": {
+      "id": "tencent-aistudio-web",
+      "prefixes": ["tasw", "tencent-aistudio-web"]
+    },
+    "huggingchat": {
+      "id": "huggingchat",
+      "prefixes": ["huggingchat"]
+    },
+    "poe-web": {
+      "id": "poe-web",
+      "prefixes": ["poe-web"]
+    },
+    "venice-web": {
+      "id": "venice-web",
+      "prefixes": ["ven", "venice-web"]
+    },
+    "ven": {
+      "id": "venice-web",
+      "prefixes": ["ven", "venice-web"]
+    },
+    "v0-vercel-web": {
+      "id": "v0-vercel-web",
+      "prefixes": ["v0-vercel-web"]
+    },
+    "kimi-web": {
+      "id": "kimi-web",
+      "prefixes": ["kimi-web"]
+    },
+    "doubao-web": {
+      "id": "doubao-web",
+      "prefixes": ["db", "doubao-web"]
+    },
+    "db": {
+      "id": "doubao-web",
+      "prefixes": ["db", "doubao-web"]
+    },
+    "zenmux-free": {
+      "id": "zenmux-free",
+      "prefixes": ["zenmux-free", "zmf"]
+    },
+    "zmf": {
+      "id": "zenmux-free",
+      "prefixes": ["zenmux-free", "zmf"]
+    },
+    "tinycms-web": {
+      "id": "tinycms-web",
+      "prefixes": ["tcw", "tinycms-web"]
+    },
+    "tcw": {
+      "id": "tinycms-web",
+      "prefixes": ["tcw", "tinycms-web"]
+    },
+    "zai-web": {
+      "id": "zai-web",
+      "prefixes": ["zai-web", "zw"]
+    },
+    "zw": {
+      "id": "zai-web",
+      "prefixes": ["zai-web", "zw"]
+    },
+    "promptql": {
+      "id": "promptql",
+      "prefixes": ["pql", "promptql"]
+    },
+    "pql": {
+      "id": "promptql",
+      "prefixes": ["pql", "promptql"]
+    },
+    "notion-web": {
+      "id": "notion-web",
+      "prefixes": ["notion-web", "nw"]
+    },
+    "nw": {
+      "id": "notion-web",
+      "prefixes": ["notion-web", "nw"]
+    },
+    "adobe-firefly": {
+      "id": "adobe-firefly",
+      "prefixes": ["adobe-firefly"]
+    },
+    "firefly": {
+      "id": "adobe-firefly",
+      "prefixes": ["adobe-firefly"]
+    },
+    "hyperagent": {
+      "id": "hyperagent",
+      "prefixes": ["ha", "hyperagent"]
+    },
+    "ha": {
+      "id": "hyperagent",
+      "prefixes": ["ha", "hyperagent"]
+    },
+    "notrack-web": {
+      "id": "notrack-web",
+      "prefixes": ["notrack-web", "ntw"]
+    },
+    "ntw": {
+      "id": "notrack-web",
+      "prefixes": ["notrack-web", "ntw"]
+    },
+    "conol-web": {
+      "id": "conol-web",
+      "prefixes": ["cnl", "conol-web"]
+    },
+    "cnl": {
+      "id": "conol-web",
+      "prefixes": ["cnl", "conol-web"]
+    },
+    "twinmind": {
+      "id": "twinmind",
+      "prefixes": ["tm", "twinmind"]
+    },
+    "tm": {
+      "id": "twinmind",
+      "prefixes": ["tm", "twinmind"]
+    },
+    "syntx": {
+      "id": "syntx",
+      "prefixes": ["stx", "syntx"]
+    },
+    "stx": {
+      "id": "syntx",
+      "prefixes": ["stx", "syntx"]
+    },
+    "maxai": {
+      "id": "maxai",
+      "prefixes": ["maxai", "mx"]
+    },
+    "mx": {
+      "id": "maxai",
+      "prefixes": ["maxai", "mx"]
+    },
+    "uc": {
+      "id": "uc",
+      "prefixes": ["uc", "ucn"]
+    },
+    "ucn": {
+      "id": "uc",
+      "prefixes": ["uc", "ucn"]
+    },
+    "chatplayground": {
+      "id": "chatplayground",
+      "prefixes": ["chatplayground", "cpl"]
+    },
+    "cpl": {
+      "id": "chatplayground",
+      "prefixes": ["chatplayground", "cpl"]
+    },
+    "mlx-gemma": {
+      "id": "mlx-gemma",
+      "prefixes": ["mlx-gemma"]
+    },
+    "mlx-qwen": {
+      "id": "mlx-qwen",
+      "prefixes": ["mlx-qwen"]
+    },
+    "ollama-local": {
+      "id": "ollama-local",
+      "prefixes": ["ollama", "ollama-local"]
+    },
+    "ollama": {
+      "id": "ollama-local",
+      "prefixes": ["ollama", "ollama-local"]
+    },
+    "lm-studio": {
+      "id": "lm-studio",
+      "prefixes": ["lm-studio", "lmstudio"]
+    },
+    "lmstudio": {
+      "id": "lm-studio",
+      "prefixes": ["lm-studio", "lmstudio"]
+    },
+    "opencode-server": {
+      "id": "opencode-server",
+      "prefixes": ["ocs", "opencode-server"]
+    },
+    "ocs": {
+      "id": "opencode-server",
+      "prefixes": ["ocs", "opencode-server"]
+    },
+    "vllm": {
+      "id": "vllm",
+      "prefixes": ["vllm"]
+    },
+    "lemonade": {
+      "id": "lemonade",
+      "prefixes": ["lemonade"]
+    },
+    "llamafile": {
+      "id": "llamafile",
+      "prefixes": ["llamafile"]
+    },
+    "llama-cpp": {
+      "id": "llama-cpp",
+      "prefixes": ["llama-cpp", "llamacpp"]
+    },
+    "llamacpp": {
+      "id": "llama-cpp",
+      "prefixes": ["llama-cpp", "llamacpp"]
+    },
+    "triton": {
+      "id": "triton",
+      "prefixes": ["triton"]
+    },
+    "docker-model-runner": {
+      "id": "docker-model-runner",
+      "prefixes": ["dmr", "docker-model-runner"]
+    },
+    "dmr": {
+      "id": "docker-model-runner",
+      "prefixes": ["dmr", "docker-model-runner"]
+    },
+    "xinference": {
+      "id": "xinference",
+      "prefixes": ["xinference"]
+    },
+    "oobabooga": {
+      "id": "oobabooga",
+      "prefixes": ["ooba", "oobabooga"]
+    },
+    "ooba": {
+      "id": "oobabooga",
+      "prefixes": ["ooba", "oobabooga"]
+    },
+    "jan": {
+      "id": "jan",
+      "prefixes": ["jan"]
+    },
+    "koboldcpp": {
+      "id": "koboldcpp",
+      "prefixes": ["koboldcpp"]
+    },
+    "gpt4all": {
+      "id": "gpt4all",
+      "prefixes": ["gpt4all"]
+    },
+    "sglang": {
+      "id": "sglang",
+      "prefixes": ["sglang"]
+    },
+    "tabbyapi": {
+      "id": "tabbyapi",
+      "prefixes": ["tabbyapi"]
+    },
+    "infinity": {
+      "id": "infinity",
+      "prefixes": ["infinity"]
+    },
+    "sdwebui": {
+      "id": "sdwebui",
+      "prefixes": ["sdwebui"]
+    },
+    "comfyui": {
+      "id": "comfyui",
+      "prefixes": ["comfyui"]
+    },
+    "codex-search": {
+      "id": "codex-search",
+      "prefixes": ["codex-search"]
+    },
+    "codex_search": {
+      "id": "codex-search",
+      "prefixes": ["codex-search"]
+    },
+    "perplexity-search": {
+      "id": "perplexity-search",
+      "prefixes": ["perplexity-search"]
+    },
+    "pplx-search": {
+      "id": "perplexity-search",
+      "prefixes": ["perplexity-search"]
+    },
+    "serper-search": {
+      "id": "serper-search",
+      "prefixes": ["serper-search"]
+    },
+    "brave-search": {
+      "id": "brave-search",
+      "prefixes": ["brave-search"]
+    },
+    "exa-search": {
+      "id": "exa-search",
+      "prefixes": ["exa-search"]
+    },
+    "tavily-search": {
+      "id": "tavily-search",
+      "prefixes": ["tavily-search"]
+    },
+    "anysearch-search": {
+      "id": "anysearch-search",
+      "prefixes": ["anysearch-search"]
+    },
+    "anysearch": {
+      "id": "anysearch-search",
+      "prefixes": ["anysearch-search"]
+    },
+    "firecrawl": {
+      "id": "firecrawl",
+      "prefixes": ["firecrawl"]
+    },
+    "fc": {
+      "id": "firecrawl",
+      "prefixes": ["firecrawl"]
+    },
+    "google-pse-search": {
+      "id": "google-pse-search",
+      "prefixes": ["google-pse-search"]
+    },
+    "google-pse": {
+      "id": "google-pse-search",
+      "prefixes": ["google-pse-search"]
+    },
+    "nimble-search": {
+      "id": "nimble-search",
+      "prefixes": ["nimble-search"]
+    },
+    "nimble": {
+      "id": "nimble-search",
+      "prefixes": ["nimble-search"]
+    },
+    "parallel-search": {
+      "id": "parallel-search",
+      "prefixes": ["parallel-search"]
+    },
+    "parallel": {
+      "id": "parallel-search",
+      "prefixes": ["parallel-search"]
+    },
+    "keenable-search": {
+      "id": "keenable-search",
+      "prefixes": ["keenable-search"]
+    },
+    "keenable": {
+      "id": "keenable-search",
+      "prefixes": ["keenable-search"]
+    },
+    "linkup-search": {
+      "id": "linkup-search",
+      "prefixes": ["linkup-search"]
+    },
+    "linkup": {
+      "id": "linkup-search",
+      "prefixes": ["linkup-search"]
+    },
+    "searchapi-search": {
+      "id": "searchapi-search",
+      "prefixes": ["searchapi-search"]
+    },
+    "searchapi": {
+      "id": "searchapi-search",
+      "prefixes": ["searchapi-search"]
+    },
+    "youcom-search": {
+      "id": "youcom-search",
+      "prefixes": ["youcom-search"]
+    },
+    "searxng-search": {
+      "id": "searxng-search",
+      "prefixes": ["searxng-search"]
+    },
+    "searxng": {
+      "id": "searxng-search",
+      "prefixes": ["searxng-search"]
+    },
+    "x-search": {
+      "id": "x-search",
+      "prefixes": ["x-search"]
+    },
+    "x_search": {
+      "id": "x-search",
+      "prefixes": ["x-search"]
+    },
+    "xquik-search": {
+      "id": "xquik-search",
+      "prefixes": ["xquik-search"]
+    },
+    "xquik": {
+      "id": "xquik-search",
+      "prefixes": ["xquik-search"]
+    },
+    "ollama-search": {
+      "id": "ollama-search",
+      "prefixes": ["ollama-search"]
+    },
+    "kimi-search": {
+      "id": "kimi-search",
+      "prefixes": ["kimi-search"]
+    },
+    "context7": {
+      "id": "context7",
+      "prefixes": ["context7"]
+    },
+    "deepgram": {
+      "id": "deepgram",
+      "prefixes": ["deepgram"]
+    },
+    "dg": {
+      "id": "deepgram",
+      "prefixes": ["deepgram"]
+    },
+    "assemblyai": {
+      "id": "assemblyai",
+      "prefixes": ["assemblyai"]
+    },
+    "aai": {
+      "id": "assemblyai",
+      "prefixes": ["assemblyai"]
+    },
+    "soniox": {
+      "id": "soniox",
+      "prefixes": ["soniox"]
+    },
+    "sx": {
+      "id": "soniox",
+      "prefixes": ["soniox"]
+    },
+    "elevenlabs": {
+      "id": "elevenlabs",
+      "prefixes": ["elevenlabs"]
+    },
+    "el": {
+      "id": "elevenlabs",
+      "prefixes": ["elevenlabs"]
+    },
+    "cartesia": {
+      "id": "cartesia",
+      "prefixes": ["cartesia"]
+    },
+    "fishaudio": {
+      "id": "fishaudio",
+      "prefixes": ["fishaudio"]
+    },
+    "playht": {
+      "id": "playht",
+      "prefixes": ["playht"]
+    },
+    "inworld": {
+      "id": "inworld",
+      "prefixes": ["inworld"]
+    },
+    "aws-polly": {
+      "id": "aws-polly",
+      "prefixes": ["aws-polly"]
+    },
+    "polly": {
+      "id": "aws-polly",
+      "prefixes": ["aws-polly"]
+    },
+    "gladia": {
+      "id": "gladia",
+      "prefixes": ["gladia"]
+    },
+    "rev-ai": {
+      "id": "rev-ai",
+      "prefixes": ["rev-ai"]
+    },
+    "revai": {
+      "id": "rev-ai",
+      "prefixes": ["rev-ai"]
+    },
+    "speechmatics": {
+      "id": "speechmatics",
+      "prefixes": ["speechmatics"]
+    },
+    "sm": {
+      "id": "speechmatics",
+      "prefixes": ["speechmatics"]
+    },
+    "cliproxyapi": {
+      "id": "cliproxyapi",
+      "prefixes": ["cliproxyapi", "cpa"]
+    },
+    "cpa": {
+      "id": "cliproxyapi",
+      "prefixes": ["cliproxyapi", "cpa"]
+    },
+    "9router": {
+      "id": "9router",
+      "prefixes": ["9router", "nr"]
+    },
+    "nr": {
+      "id": "9router",
+      "prefixes": ["9router", "nr"]
+    },
+    "jules": {
+      "id": "jules",
+      "prefixes": ["jules"]
+    },
+    "devin": {
+      "id": "devin",
+      "prefixes": ["devin"]
+    },
+    "codex-cloud": {
+      "id": "codex-cloud",
+      "prefixes": ["codex-cloud"]
+    },
+    "auto": {
+      "id": "auto",
+      "prefixes": ["auto"]
+    },
+    "fb": {
+      "id": "freebuff",
+      "prefixes": ["fb", "freebuff"]
+    },
+    "gld": {
+      "id": "gitlab-duo",
+      "prefixes": ["gitlab-duo", "gld"]
+    },
+    "ag": {
+      "id": "antigravity",
+      "prefixes": ["antigravity"]
+    }
+  },
+  "searchCatalog": [
+    {
+      "id": "serper-search",
+      "name": "Serper Search",
+      "kind": "search",
+      "costPerQuery": 0.001,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "brave-search",
+      "name": "Brave Search",
+      "kind": "search",
+      "costPerQuery": 0.005,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "perplexity-search",
+      "name": "Perplexity Search",
+      "kind": "search",
+      "costPerQuery": 0.005,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": ["perplexity"]
+    },
+    {
+      "id": "exa-search",
+      "name": "Exa Search",
+      "kind": "search",
+      "costPerQuery": 0.007,
+      "freeMonthlyQuota": 1000,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "tavily-search",
+      "name": "Tavily Search",
+      "kind": "search",
+      "costPerQuery": 0.008,
+      "freeMonthlyQuota": 1000,
+      "searchTypes": ["web", "news", "finance"],
+      "fallbacks": []
+    },
+    {
+      "id": "nimble-search",
+      "name": "Nimble Search",
+      "kind": "search",
+      "costPerQuery": 0.0011,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "kimi-search",
+      "name": "Kimi Search",
+      "kind": "search",
+      "costPerQuery": 0.005,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "kind": "search",
+      "costPerQuery": 0.002,
+      "freeMonthlyQuota": 500,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "google-pse-search",
+      "name": "Google Programmable Search",
+      "kind": "search",
+      "costPerQuery": 0.005,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "linkup-search",
+      "name": "Linkup Search",
+      "kind": "search",
+      "costPerQuery": 0.005,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "searchapi-search",
+      "name": "SearchAPI",
+      "kind": "search",
+      "costPerQuery": 0.004,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "youcom-search",
+      "name": "You.com Search",
+      "kind": "search",
+      "costPerQuery": 0.005,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "searxng-search",
+      "name": "SearXNG Search",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 999999,
+      "searchTypes": ["web", "news"],
+      "fallbacks": []
+    },
+    {
+      "id": "ollama-search",
+      "name": "Ollama Search",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 1000,
+      "searchTypes": ["web"],
+      "fallbacks": ["ollama-cloud"]
+    },
+    {
+      "id": "zai-search",
+      "name": "Z.AI Coding Plan Search",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": ["zai"]
+    },
+    {
+      "id": "jina-search",
+      "name": "Jina Search (s.jina.ai)",
+      "kind": "search",
+      "costPerQuery": 0.002,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": ["jina-ai"]
+    },
+    {
+      "id": "context7",
+      "name": "Context7 (library docs)",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 999999,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "duckduckgo-free",
+      "name": "DuckDuckGo (free)",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 999999,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "x-search",
+      "name": "X Search (Grok)",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["x"],
+      "fallbacks": ["xai-oauth", "xao", "xai"]
+    },
+    {
+      "id": "xquik-search",
+      "name": "Xquik X Search",
+      "kind": "search",
+      "costPerQuery": 0.00075,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["x"],
+      "fallbacks": []
+    },
+    {
+      "id": "anysearch-search",
+      "name": "AnySearch",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "parallel-search",
+      "name": "Parallel Search",
+      "kind": "search",
+      "costPerQuery": 0.001,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "keenable-search",
+      "name": "Keenable Search",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 100000,
+      "searchTypes": ["web"],
+      "fallbacks": []
+    },
+    {
+      "id": "aimlapi-search",
+      "name": "AI/ML API Toolbox",
+      "kind": "search",
+      "costPerQuery": 0.05,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web"],
+      "fallbacks": ["aimlapi"]
+    },
+    {
+      "id": "codex-search",
+      "name": "Codex Web Search (ChatGPT)",
+      "kind": "search",
+      "costPerQuery": 0,
+      "freeMonthlyQuota": 0,
+      "searchTypes": ["web", "news"],
+      "fallbacks": ["codex"]
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "costPerQuery": 0.002,
+      "fetchFormats": ["markdown", "html", "links", "screenshot"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 1000
+    },
+    {
+      "id": "jina-reader",
+      "name": "Jina Reader (r.jina.ai)",
+      "costPerQuery": 0.0005,
+      "fetchFormats": ["markdown", "text"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 0
+    },
+    {
+      "id": "tavily-search",
+      "name": "Tavily Extract",
+      "costPerQuery": 0.001,
+      "fetchFormats": ["markdown", "text"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 1000
+    },
+    {
+      "id": "tinyfish",
+      "name": "TinyFish Fetch",
+      "costPerQuery": 0,
+      "fetchFormats": ["markdown", "html"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 30000
+    },
+    {
+      "id": "nimble-search",
+      "name": "Nimble Extract",
+      "costPerQuery": 0.005,
+      "fetchFormats": ["markdown", "html", "links", "screenshot"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 0
+    },
+    {
+      "id": "anysearch-search",
+      "name": "AnySearch",
+      "costPerQuery": 0,
+      "fetchFormats": ["markdown"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 0
+    },
+    {
+      "id": "parallel-search",
+      "name": "Parallel Extract",
+      "costPerQuery": 0.001,
+      "fetchFormats": ["markdown"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 0
+    },
+    {
+      "id": "keenable-search",
+      "name": "Keenable Fetch",
+      "costPerQuery": 0,
+      "fetchFormats": ["markdown"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 100000
+    },
+    {
+      "id": "aimlapi",
+      "name": "AI/ML API Toolbox",
+      "costPerQuery": 0.05,
+      "fetchFormats": ["markdown"],
+      "kind": "fetch",
+      "freeMonthlyQuota": 0
+    }
+  ],
+  "ollamaModels": {
+    "models": [
+      {
+        "name": "llama3.2",
+        "modified_at": "2025-12-26T00:00:00Z",
+        "size": 2000000000,
+        "digest": "abc123def456",
+        "details": {
+          "format": "gguf",
+          "family": "llama",
+          "parameter_size": "3B",
+          "quantization_level": "Q4_K_M"
+        }
+      },
+      {
+        "name": "qwen2.5",
+        "modified_at": "2025-12-26T00:00:00Z",
+        "size": 4000000000,
+        "digest": "def456abc123",
+        "details": {
+          "format": "gguf",
+          "family": "qwen",
+          "parameter_size": "7B",
+          "quantization_level": "Q4_K_M"
+        }
+      }
+    ]
+  },
   "adapters": {
     "aimlapi": {
       "chat": "available",

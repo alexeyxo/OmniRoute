@@ -48,6 +48,7 @@ pub struct Server {
     pub a2a_streams: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     pub sessions: crate::agents::Sessions,
     pub jwt: String,
+    pub quota_reference_secret: String,
     pub storage: String,
     pub machine: String,
     pub port: u16,
@@ -56,7 +57,7 @@ pub struct Server {
 }
 fn secret(dir: &Path, var: &str, file: &str) -> Result<String> {
     if let Ok(s) = env::var(var)
-        && !s.is_empty()
+        && !s.trim().is_empty()
     {
         return Ok(s);
     }
@@ -472,6 +473,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         a2a_streams: Default::default(),
         sessions: Default::default(),
         jwt: secret(dir, "JWT_SECRET", "session.key")?,
+        quota_reference_secret: secret(dir, "API_KEY_SECRET", "quota-reference.key")?,
         storage: secret(dir, "STORAGE_ENCRYPTION_KEY", "storage.key")?,
         machine,
         port,

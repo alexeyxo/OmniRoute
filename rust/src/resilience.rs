@@ -381,9 +381,10 @@ fn audit(db: &Connection, query: &BTreeMap<String, String>) -> Result<Response> 
     // Keep the HTTP code in details. The dashboard filters on semantic status strings.
     let source =
         "FROM (SELECT id, created timestamp, method action, 'dashboard' actor, path target,
-        'api' resource_type, NULL request_id, NULL ip_address, status code, elapsed, NULL metadata,
+        'api' resource_type, NULL request_id, NULL ip_address, status code, elapsed, NULL metadata,NULL details,
         CASE WHEN status >= 400 THEN 'error' ELSE 'success' END AS status FROM native_audit
-        UNION ALL SELECT -id,created,action,'dashboard',target,'quota',request_id,NULL,200,0,metadata,'success' FROM native_quota_audit)
+        UNION ALL SELECT -id,created,action,'dashboard',target,'quota',request_id,NULL,200,0,metadata,NULL,'success' FROM native_quota_audit
+        UNION ALL SELECT id,timestamp,action,actor,target,resource_type,request_id,ip_address,NULL,NULL,metadata,details,status FROM audit_log)
         WHERE (?1 IS NULL OR action LIKE '%'||?1||'%')
         AND (?2 IS NULL OR actor LIKE '%'||?2||'%')
         AND (?3 IS NULL OR target LIKE '%'||?3||'%')
@@ -411,21 +412,39 @@ fn audit(db: &Connection, query: &BTreeMap<String, String>) -> Result<Response> 
         args,
     )?;
     for row in &mut entries {
-        let details = row
-            .get("metadata")
-            .cloned()
-            .unwrap_or_else(|| json!({"statusCode":row["code"],"durationMs":row["elapsed"]}));
+        let details = if row.get("code").is_some() {
+            row.get("metadata")
+                .cloned()
+                .unwrap_or_else(|| json!({"statusCode":row["code"],"durationMs":row["elapsed"]}))
+        } else {
+            row["details"]
+                .as_str()
+                .and_then(|s| serde_json::from_str(s).ok())
+                .unwrap_or_else(|| row["details"].clone())
+        };
         row["createdAt"] = row["timestamp"].clone();
-        row["details"] = details.clone();
-        row["metadata"] = details;
-        row["resource_type"] = row["resourceType"].clone();
-        row.as_object_mut().unwrap().remove("elapsed");
-        row.as_object_mut().unwrap().remove("code");
-        for field in ["requestId", "request_id", "ip", "ip_address"] {
-            if row.get(field).is_none() {
-                row[field] = Value::Null;
-            }
+        if row["metadata"].is_null() {
+            row["metadata"] = if details.is_object() || details.is_array() {
+                details.clone()
+            } else {
+                Value::Null
+            };
         }
+        row["details"] = details;
+        let fields = row.as_object_mut().unwrap();
+        fields.remove("elapsed");
+        fields.remove("code");
+        for field in ["target", "requestId", "resourceType", "status"] {
+            fields.entry(field).or_insert(Value::Null);
+        }
+        row["ip_address"] = row
+            .as_object_mut()
+            .unwrap()
+            .remove("ipAddress")
+            .unwrap_or_default();
+        row["ip"] = row["ip_address"].clone();
+        row["request_id"] = row["requestId"].clone();
+        row["resource_type"] = row["resourceType"].clone();
     }
     Ok((
         [

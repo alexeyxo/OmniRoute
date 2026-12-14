@@ -230,7 +230,10 @@ async fn run(app: App, path: &str, p: Params, v: Value) -> Result<Response> {
     } else if free {
         return fail(400, "Invalid request");
     }
-    if free && ids.is_empty() {
+    if free
+        && !single
+        && (ids.is_empty() || ids.len() > 100 || ids.iter().any(|id| !validation::valid_uuid(id)))
+    {
         return fail(400, "Invalid request");
     }
     let all = !free && !v.as_object().is_some_and(|o| o.contains_key("ids"));

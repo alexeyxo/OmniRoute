@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { registry } from "./rust-evidence.mjs";
 
 const suites = {
+  actions: "tests/integration/rust-server-actions.mjs",
   remaining: "tests/integration/rust-continuation.mjs remaining",
   stage: "tests/integration/rust-continuation.mjs stage",
   batch: "tests/integration/rust-continuation.mjs batch",

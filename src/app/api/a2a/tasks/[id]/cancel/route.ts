@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isDashboardSessionAuthenticated } from "@/shared/utils/apiAuth";
 import { getTaskManager } from "@/lib/a2a/taskManager";
 import { authorizeA2ATaskRoute } from "@/app/api/a2a/_auth";
 import { sanitizeErrorMessage } from "@omniroute/open-sse/utils/error";
@@ -12,7 +13,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   try {
     const { id } = await params;
     const tm = getTaskManager();
-    const task = tm.cancelTask(id, auth.owner);
+    // JSON-RPC assigns the dashboard principal to session-created tasks.
+    // Keep the management read view separate from mutation ownership.
+    const owner =
+      auth.owner ?? ((await isDashboardSessionAuthenticated(request)) ? "dashboard" : undefined);
+    const task = tm.cancelTask(id, owner);
     return NextResponse.json({ task: { id: task.id, state: task.state } });
   } catch (error) {
     const message = sanitizeErrorMessage(

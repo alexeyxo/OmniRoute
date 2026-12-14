@@ -356,11 +356,19 @@ export default async function batch({ home, bin, data, call, pair, start }) {
       "INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES ('feature_flags','PROXY_POOL_EGRESS_OBSERVATION','true'),('feature_flags','QUOTA_SELF_PANEL','true')"
     );
     db.exec(
-      "INSERT INTO proxy_registry(id,type,host,port,name) VALUES ('fixture','http','127.0.0.1',8080,'test');INSERT INTO proxy_assignments(id,scope,scope_id,proxy_id) VALUES(1,'global',NULL,'fixture');INSERT INTO free_proxies(id,source,host,port,in_pool,pool_proxy_id) VALUES ('leaf','proxifly','127.0.0.1',8080,1,'fixture')"
+      "INSERT INTO proxy_registry(id,type,host,port,name) VALUES ('fixture','http','127.0.0.1',8080,'test');INSERT INTO proxy_assignments(id,scope,scope_id,proxy_id) VALUES(1,'global',NULL,'fixture');INSERT INTO free_proxies(id,source,host,port,in_pool,pool_proxy_id) VALUES ('f4f7fe5e-5c18-4019-870b-705083481820','proxifly','127.0.0.1',8080,1,'fixture')"
     );
-    assert.equal((await post("settings/free-proxies/leaf/add-to-pool")).alreadyInPool, true);
     assert.equal(
-      (await post("settings/free-proxies/bulk-add-to-pool", { ids: ["leaf", "missing"] })).failed,
+      (await post("settings/free-proxies/f4f7fe5e-5c18-4019-870b-705083481820/add-to-pool"))
+        .alreadyInPool,
+      true
+    );
+    assert.equal(
+      (
+        await post("settings/free-proxies/bulk-add-to-pool", {
+          ids: ["f4f7fe5e-5c18-4019-870b-705083481820", crypto.randomUUID()],
+        })
+      ).failed,
       1
     );
     db.exec(
@@ -458,7 +466,7 @@ export default async function batch({ home, bin, data, call, pair, start }) {
       apiKey: "batch-key",
       selections: [{ role: "default", model: "demo" }],
     });
-    assert.equal((await read(hermes)).roles.default, "demo");
+    assert.deepEqual((await read(hermes)).roles.default, { model: "demo", provider: "omniroute" });
     assert.match(
       await readFile(join(home, "native-config/.hermes/.env"), "utf8"),
       /OMNIROUTE_API_KEY=batch-key/

@@ -75,6 +75,14 @@ export async function protocols({ group, api, post, get, test, checks, base, coo
     checks.push({ action: "DELETE " + url, status: closed.status, fields: [] });
     test(closed.ok, "mcp session delete " + closed.status);
     await closed.body?.cancel();
+    const expired = await fetch(base + url, {
+      method: "GET",
+      headers: { cookie, ...h, accept: "text/event-stream" },
+      signal: AbortSignal.timeout(3500),
+    });
+    await expired.body?.cancel();
+    test(expired.status === 404, "closed MCP session accepted or wrong response " + expired.status);
+    checks.at(-1).fields = ["subsequent GET returns 404"];
     await patch({ mcpEnabled: false, mcpTransport: "stdio" });
   });
   await group("agents", async () => {
@@ -93,6 +101,8 @@ export async function protocols({ group, api, post, get, test, checks, base, coo
       t = "/api/a2a/tasks/[id]";
     await get(path, { "task.state": "completed", "task.id": id }, t);
     await api("POST", path + "/cancel", {}, {}, 400, t + "/cancel");
+    const cancellation = checks.at(-1);
     await get(path, { "task.state": "completed" }, t);
+    cancellation.fields = ["state remains completed"];
   });
 }

@@ -199,6 +199,12 @@ fn import(db: &Connection, i: &Input) -> Result<Response> {
 fn free(db: &Connection, i: &Input) -> Result<Response> {
     if i.m == Method::DELETE {
         if !i.query("source").is_empty() {
+            if !matches!(
+                i.query("source"),
+                "1proxy" | "proxifly" | "iplocate" | "webshare"
+            ) {
+                return invalid("Invalid source");
+            }
             let n = db.execute(
                 "DELETE FROM free_proxies WHERE source=?",
                 [i.query("source")],
@@ -208,7 +214,12 @@ fn free(db: &Connection, i: &Input) -> Result<Response> {
         if i.query("id").is_empty() {
             return invalid("id or source required");
         }
-        db.execute("DELETE FROM free_proxies WHERE id=?", [i.query("id")])?;
+        if db.execute("DELETE FROM free_proxies WHERE id=?", [i.query("id")])? == 0 {
+            return status(
+                404,
+                json!({"error":{"message":"Proxy not found","type":"not_found"},"requestId":uuid::Uuid::new_v4().to_string()}),
+            );
+        }
         return ok(json!({"success":true}));
     }
     let (count,pool,avg,last)=db.query_row("SELECT count(*),coalesce(sum(in_pool),0),avg(quality_score),max(updated_at) FROM free_proxies",[],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,Option<f64>>(2)?,r.get::<_,Option<String>>(3)?)))?;

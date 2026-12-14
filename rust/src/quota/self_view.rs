@@ -23,6 +23,11 @@ pub(super) async fn handle(
     body: Bytes,
 ) -> Response {
     let p = catalog::provider_id(&p.trim().to_ascii_lowercase()).to_lowercase();
+    let secret = app
+        .server
+        .as_ref()
+        .map(|server| server.quota_reference_secret.clone())
+        .unwrap_or_default();
     let mut response = app.store.run(move |db| {
             if !flags::disabled_by_default(db, "QUOTA_SELF_PANEL")? {
                 return Ok(failure(404, "Not found"));
@@ -30,7 +35,6 @@ pub(super) async fn handle(
             let Some(axum::Extension(k)) = policy else {
                 return Ok(failure(401, "Unauthorized"));
             };
-            let secret = std::env::var("API_KEY_SECRET").unwrap_or_default();
             if secret.trim().is_empty() {
                 return Ok(failure(503, "Quota pool reference secret unavailable"));
             }

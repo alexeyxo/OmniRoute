@@ -9,7 +9,10 @@ use futures_util::StreamExt;
 pub fn routes() -> Router<App> {
     let mut r = Router::new()
         .route("/api/v1/antigravity", post(chat))
-        .route("/api/tags", get(tags))
+        .route(
+            "/api/tags",
+            get(|| async { Json(billing::PUBLIC["ollamaModels"].clone()) }),
+        )
         .route("/api/chat", post(chat));
     for path in ["/v1beta/models", "/api/v1beta/models"] {
         r = r.route(path, get(tags));
@@ -27,11 +30,7 @@ pub fn routes() -> Router<App> {
     }
     r
 }
-async fn tags(
-    State(app): State<App>,
-    uri: axum::http::Uri,
-    policy: Option<axum::Extension<keys::Policy>>,
-) -> Response {
+async fn tags(State(app): State<App>, policy: Option<axum::Extension<keys::Policy>>) -> Response {
     let r = models(State(app), policy).await;
     if !r.status().is_success() {
         return r;
@@ -45,8 +44,7 @@ async fn tags(
         let Some(name) = m["id"].as_str() else {
             continue;
         };
-        out.push(if uri.path()=="/api/tags"{json!({"name":name,"model":name,"details":{"family":m["owned_by"]}})}
-        else{json!({"name":format!("models/{name}"),"displayName":name,"inputTokenLimit":m["context_length"],"supportedGenerationMethods":["generateContent","streamGenerateContent"]})});
+        out.push(json!({"name":format!("models/{name}"),"displayName":name,"inputTokenLimit":m["context_length"],"supportedGenerationMethods":["generateContent","streamGenerateContent"]}));
     }
     Json(json!({"models":out})).into_response()
 }
