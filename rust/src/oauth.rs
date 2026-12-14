@@ -80,6 +80,7 @@ pub fn provider(
     mut models: Vec<String>,
 ) -> Result<Option<config::Provider>> {
     let (alias, base, kind) = match name {
+        "chatgpt" => ("chatgpt", "https://api.openai.com/v1", "openai-compatible"),
         "qwen" => ("qw", "https://portal.qwen.ai/v1", "openai-compatible"),
         "kimi-coding" => (
             "kmc",

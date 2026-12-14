@@ -74,7 +74,7 @@ pub(super) fn handle(db: &Connection, r: &RequestData) -> Result<Response> {
 
 pub(super) enum Window {
     Closed(Option<i64>),
-    Blackout,
+    Blackout(Value),
     Open(Value),
     None,
 }
@@ -111,7 +111,7 @@ pub(super) fn active(db: &Connection, pool: &str, ts: i64) -> Result<Window> {
         };
         if s["mode"] == "block" {
             if matching {
-                return Ok(Window::Blackout);
+                return Ok(Window::Blackout(s["label"].clone()));
             }
             continue;
         }

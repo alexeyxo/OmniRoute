@@ -1,3 +1,4 @@
+mod chatgpt;
 mod transcription;
 use super::*;
 use crate::{
@@ -163,6 +164,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .unwrap_or_default()
         .trim()
         .to_ascii_lowercase();
+    let fixture_port = req.extensions().get::<AudioFixturePort>().copied();
     let test_connection = req.extensions().get::<TestConnection>().cloned();
     // Internal diagnostics price provider usage before applying the client context allowance.
     let diagnostic = test_connection.is_some();
@@ -893,10 +895,29 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
                 Err(e) => return bad(e),
             }
         }
+        let mut base = provider.base.clone();
+        let chatgpt_plan = app.server.is_some()
+            && provider.responses_only
+            && provider.id == "chatgpt"
+            && provider.base == "https://api.openai.com/v1";
+        if chatgpt_plan {
+            if suffix.is_some() || path != "responses" || !chatgpt::prepare(&mut payload, &t.model)
+            {
+                return bad("Invalid ChatGPT request or unsupported tools");
+            }
+            headers.insert(
+                header::ACCEPT,
+                HeaderValue::from_static("text/event-stream"),
+            );
+            headers.insert(header::USER_AGENT, HeaderValue::from_static("OmniRoute"));
+            if let Some(port) = fixture_port {
+                base = format!("http://127.0.0.1:{}/api.openai.com/v1", port.0);
+            }
+        }
         let req = client
             .post(format!(
                 "{}/{url_path}{}",
-                provider.base,
+                base,
                 suffix
                     .filter(|_| path == "responses")
                     .map(|s| format!("/{s}"))
@@ -964,6 +985,21 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         if let Some(tr) = trace.as_mut() {
             tr.record(pos, None);
         }
+        let live = app
+            .server
+            .as_ref()
+            .filter(|_| !no_log && !diagnostic)
+            .and_then(|s| {
+                s.live.begin(
+                    &provider.id,
+                    &t.model,
+                    pos,
+                    trace
+                        .as_ref()
+                        .and_then(|tr| tr.call_target(pos))
+                        .map(|c| c.name),
+                )
+            });
         let upstream = req.send().await;
         drop(permit);
         let status = match &upstream {
@@ -971,6 +1007,9 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             Err(e) if e.is_timeout() => StatusCode::GATEWAY_TIMEOUT,
             Err(_) => StatusCode::BAD_GATEWAY,
         };
+        if let Some(request) = live {
+            request.finish(status);
+        }
         let retry_after = upstream
             .as_ref()
             .ok()
@@ -982,6 +1021,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             Ok(_) if status.is_redirection() => {
                 error(StatusCode::BAD_GATEWAY, "Upstream redirected request")
             }
+            Ok(r) if status.is_success() && chatgpt_plan && !stream => chatgpt::collect(r).await,
             Ok(r) if status.is_success() && kiro.is_some() => {
                 kiro::response(r, &t.model, stream, endpoint == "messages").await
             }

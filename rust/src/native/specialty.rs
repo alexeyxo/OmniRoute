@@ -6,14 +6,19 @@ use axum::{
     http::{HeaderMap, Uri},
 };
 use std::time::{Duration, Instant};
+mod chatgpt;
 mod checks;
 mod collect;
 mod credits;
 mod cursor_cli;
 mod diagnostics;
 mod fal;
+pub(crate) use chatgpt::SignIns;
+pub(crate) use fal::FalSockets;
 mod media_ops;
+mod metadata;
 mod playground;
+mod telegram;
 mod tokens;
 pub(crate) mod wakeups;
 type Policy = Option<axum::Extension<keys::Policy>>;
@@ -22,6 +27,9 @@ type QueryMap = BTreeMap<String, String>;
 pub(super) fn routes() -> Router<App> {
     let mut r = Router::new()
         .merge(fal::routes())
+        .merge(chatgpt::routes())
+        .merge(telegram::routes())
+        .merge(metadata::routes())
         .merge(cursor_cli::routes())
         .merge(checks::routes())
         .merge(collect::routes())

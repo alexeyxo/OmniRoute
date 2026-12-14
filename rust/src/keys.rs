@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Policy {
+    pub(crate) exclusive: bool,
     pub(crate) restrictions: restrictions::Restrictions,
     pub(crate) token_limits: bool,
     pub(crate) groups: Option<Arc<groups::Access>>,
@@ -355,6 +356,9 @@ fn authorize_identity(
     let token_limits = quota::tokens::enabled(&tx, &id)?;
     tx.commit()?;
     Ok(Ok(Policy {
+        exclusive: v["scopes"]
+            .as_array()
+            .is_some_and(|s| s.iter().any(|x| x == "lease:exclusive")),
         restrictions: restrictions::Restrictions::load(&v)?,
         token_limits,
         groups,
@@ -664,4 +668,34 @@ pub(crate) fn combo_name(name: &str) -> &str {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .unwrap_or(trimmed)
+}
+
+/// Bind an authenticated Telegram chat to its own stored policy. A disabled
+/// binding must remain disabled, even after a restart or concurrent delivery.
+pub(crate) fn telegram(
+    db: &Connection,
+    secrets: &Secrets,
+    machine: &str,
+    user: i64,
+) -> Result<Result<Policy, Response>> {
+    let tx = rusqlite::Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
+    let name = format!("telegram:{user}");
+    let key = match tx
+        .query_row(
+            "SELECT key FROM api_keys WHERE name=? ORDER BY created_at,id LIMIT 1",
+            [&name],
+            |r| r.get(0),
+        )
+        .optional()?
+    {
+        Some(value) => secrets.decode(value)?,
+        None => {
+            let issued = secret::Issued::new(machine, secrets)?;
+            tx.execute("INSERT INTO api_keys(id,name,key,machine_id,created_at,key_hash,key_prefix,scopes) VALUES(?,?,?,?,?,?,?,?)",
+ params![uuid::Uuid::new_v4().to_string(),name,issued.encrypted,machine,chrono::Utc::now().to_rfc3339(),issued.hash,issued.prefix,"[\"self:usage\"]"])?;
+            issued.token
+        }
+    };
+    tx.commit()?;
+    authorize_client(db, key, None, true, false, (None, "/v1/chat/completions"))
 }

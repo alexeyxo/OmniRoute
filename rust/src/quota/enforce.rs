@@ -26,7 +26,7 @@ fn check_schedule(
 ) -> Result<Option<Value>> {
     use schedules::Window;
     let s = match schedules::active(db, pool, ts)? {
-        Window::Blackout => {
+        Window::Blackout(_) => {
             return Ok(Some(block(
                 format!("Provider {provider} is in a scheduled blackout window [schedule]"),
                 None,
@@ -85,7 +85,13 @@ fn check_schedule(
 fn model_cap(db: &Connection, id: &str, key: &str, model: &str) -> Result<Option<(String, f64)>> {
     Ok(db.query_row("SELECT cap_unit,cap_value FROM quota_allocation_model_caps WHERE pool_id=? AND api_key_id=? AND model=?",[id,key,model],|r|Ok((r.get(0)?,r.get(1)?))).optional()?)
 }
-fn borrow(pool: &Value, key: &str, used: &BTreeMap<String, f64>, limit: f64, ts: i64) -> f64 {
+pub(super) fn borrow(
+    pool: &Value,
+    key: &str,
+    used: &BTreeMap<String, f64>,
+    limit: f64,
+    ts: i64,
+) -> f64 {
     let mut balance = 0.;
     for (a, weight) in pool["allocations"]
         .as_array()

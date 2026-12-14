@@ -10,6 +10,10 @@ pub(super) fn routes() -> Router<App> {
             "/api/services/dario/admin/accounts",
             get(dario).delete(dario),
         )
+        .route(
+            "/api/services/dario/admin/import-from-omniroute",
+            get(dario_candidates),
+        )
         .route("/api/services/dario/admin/login-start", post(dario))
         .route("/api/services/dario/admin/login-complete", post(dario));
     for p in [
@@ -345,4 +349,39 @@ async fn models(
         Ok(v) => Json(v).into_response(),
         Err(e) => internal(e),
     }
+}
+
+async fn dario_candidates(State(app): State<App>, h: HeaderMap) -> Response {
+    if !auth::valid(&app, &h) {
+        return denied();
+    }
+    app.store
+        .run(|db| {
+            // Only eligibility metadata belongs in the dashboard picker.
+            let sql = "SELECT id,coalesce(nullif(name,''),nullif(email,''),id),
+                   nullif(email,''),provider_specific_data FROM provider_connections
+                   WHERE provider='claude' AND auth_type='oauth' AND is_active=1
+                   AND length(access_token)>0 AND length(refresh_token)>0
+                   ORDER BY priority,updated_at DESC";
+            let mut stmt = db.prepare(sql)?;
+            let eligible = stmt
+                .query_map([], |r| {
+                    let psd = r
+                        .get::<_, Option<String>>(3)?
+                        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                        .unwrap_or_default();
+                    let field = |k: &str| psd[k].as_str().filter(|s| !s.is_empty());
+                    Ok(json!({
+                        "id": r.get::<_,String>(0)?,
+                        "name": r.get::<_,String>(1)?,
+                        "email": r.get::<_,Option<String>>(2)?,
+                        "organizationType": field("organizationType"),
+                        "organizationRateLimitTier": field("organizationRateLimitTier")
+                    }))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(Json(json!({"connections":eligible})).into_response())
+        })
+        .await
+        .unwrap_or_else(internal)
 }

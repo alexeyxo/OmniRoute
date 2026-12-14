@@ -34,16 +34,21 @@ function template(label) {
     },
   };
 }
-export function coverage(base) {
-  assert.match(base, /^[a-f0-9]{7,40}$/i, "RUST_WAVE_BASE must be a commit hash");
-  const old = new Set(
-    routes(execFileSync("git", ["show", base + ":rust/methods.csv"], { encoding: "utf8" }))
+function inventory(revision) {
+  assert.match(revision, /^[a-f0-9]{7,40}$/i, "Coverage revision must be a commit hash");
+  return routes(
+    execFileSync("git", ["show", revision + ":rust/methods.csv"], { encoding: "utf8" })
   );
+}
+export function coverage(base, end) {
+  const old = new Set(inventory(base));
   const current = routes(readFileSync("rust/methods.csv", "utf8"));
   const patterns = current.map(template).sort((a, b) => b.score - a.score);
-  const statuses = new Map(current.filter((k) => !old.has(k)).map((k) => [k, new Set()]));
+  // Select the historical batch, but always match actual requests against today's router.
+  const batch = end ? inventory(end) : current;
+  const statuses = new Map(batch.filter((k) => !old.has(k)).map((k) => [k, new Set()]));
   const paired = new Map();
-  const removed = [...old].filter((k) => !current.includes(k));
+  const removed = [...new Set([...old, ...batch])].filter((k) => !current.includes(k));
   return {
     record(method, path, status) {
       const found = patterns.find((p) => p.match(method + " " + path));
@@ -81,6 +86,7 @@ export function coverage(base) {
         "Method coverage",
         JSON.stringify({
           base,
+          end,
           added: statuses.size,
           removed,
           ...groups,

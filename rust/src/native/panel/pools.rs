@@ -25,7 +25,7 @@ fn pool(db: &Connection, i: &Input) -> Result<Response> {
         _ => return invalid("Invalid scope"),
     };
     let id = if scope == "global" {
-        ""
+        "__global__"
     } else {
         field("scopeId")
     };
@@ -53,7 +53,7 @@ fn pool(db: &Connection, i: &Input) -> Result<Response> {
         if proxy.is_empty() {
             return invalid("proxyId is required");
         }
-        let n=db.execute("DELETE FROM proxy_assignments WHERE scope=? AND coalesce(scope_id,'')=? AND proxy_id=?",params![scope,id,proxy])?;
+        let n=db.execute("DELETE FROM proxy_assignments WHERE scope=? AND (scope='global' OR scope_id=?) AND proxy_id=?",params![scope,id,proxy])?;
         return ok(json!({"success":true,"removed":n>0}));
     }
     if i.m == Method::PUT {
@@ -65,16 +65,16 @@ fn pool(db: &Connection, i: &Input) -> Result<Response> {
             return fail(404, "Proxy not found");
         }
         db.execute("INSERT INTO proxy_assignments(proxy_id,scope,scope_id,position,created_at,updated_at)
- SELECT ?1,?2,nullif(?3,''),coalesce(max(position)+1,0),?4,?4 FROM proxy_assignments WHERE scope=?2 AND coalesce(scope_id,'')=?3
+ SELECT ?1,?2,?3,coalesce(max(position)+1,0),?4,?4 FROM proxy_assignments WHERE scope=?2 AND (scope='global' OR scope_id=?3)
  HAVING count(*) FILTER(WHERE proxy_id=?1)=0",params![proxy,scope,id,t])?;
     }
     let mut members = rows(
         db,
-        "SELECT id,proxy_id,scope,scope_id,position,created_at,updated_at FROM proxy_assignments WHERE scope=? AND coalesce(scope_id,'')=? ORDER BY position,id",
+        "SELECT id,proxy_id,scope,scope_id,position,created_at,updated_at FROM proxy_assignments WHERE scope=? AND (scope='global' OR scope_id=?) ORDER BY position,id",
         params![scope, id],
     )?;
     for m in &mut members {
-        if id.is_empty() {
+        if scope == "global" {
             m["scopeId"] = Value::Null
         }
     }
@@ -83,7 +83,7 @@ fn pool(db: &Connection, i: &Input) -> Result<Response> {
     }
     let strategy = db
         .query_row(
-            "SELECT strategy FROM proxy_scope_rotation WHERE scope=? AND scope_id=?",
+            "SELECT strategy FROM proxy_scope_rotation WHERE scope=? AND (scope_id=? OR (scope='global' AND scope_id='')) ORDER BY scope_id DESC LIMIT 1",
             params![scope, id],
             |r| r.get::<_, String>(0),
         )

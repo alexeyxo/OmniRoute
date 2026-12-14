@@ -8,7 +8,7 @@ use aes_gcm::{
     aes::Aes256,
 };
 use anyhow::{Context, Result, ensure};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -162,7 +162,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         "NULL,NULL"
     };
     let mut stmt=tx.prepare(&format!("SELECT c.provider, CASE WHEN c.auth_type IN ('oauth','access_token') THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
-        LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND (c.auth_type='oauth' OR (c.provider='codex' AND c.auth_type='access_token')) AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
+        LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND (c.auth_type='oauth' OR (c.provider='codex' AND c.auth_type='access_token')) AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding','chatgpt') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
         AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>unixepoch()*1000-CASE WHEN c.auth_type IN ('oauth','access_token') THEN ?2 ELSE ?3 END)
         AND (c.rate_limited_until IS NULL OR c.rate_limited_until='' OR
           COALESCE(unixepoch(c.rate_limited_until)*1000,CAST(c.rate_limited_until AS INTEGER)) <= unixepoch()*1000)
@@ -185,7 +185,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         }
         let chat_path = row.get::<_, Option<String>>(5)?.filter(|s| !s.is_empty());
         let models_path = row.get::<_, Option<String>>(8)?.filter(|s| !s.is_empty());
-        let responses_only = oauth && id == "codex"
+        let responses_only = oauth && matches!(id.as_str(), "codex" | "chatgpt")
             || row.get::<_, Option<String>>(7)?.as_deref() == Some("responses");
         if !native && (chat_path.is_some() || responses_only) {
             continue;
@@ -202,13 +202,43 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         } else {
             None
         };
-        let models = custom
+        let mut models: Vec<String> = custom
             .get(&id)
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
             .filter_map(|m| m["id"].as_str().map(String::from))
             .collect();
+        if oauth && id == "chatgpt" {
+            let meta = row
+                .get::<_, Option<String>>(11)?
+                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                .unwrap_or_default();
+            if meta["issuer"] != "https://auth.openai.com"
+                || !meta["scopes"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|s| s == "chatgpt.tokens.use.direct"))
+            {
+                continue;
+            }
+            let key = format!("chatgpt:{}", row.get::<_, String>(6)?);
+            let catalog = tx
+                .query_row(
+                    "SELECT value FROM key_value WHERE namespace='syncedAvailableModels' AND key=?",
+                    [key],
+                    |r| r.get::<_, String>(0),
+                )
+                .optional()?
+                .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+                .unwrap_or_default();
+            models.extend(
+                catalog
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|m| m["id"].as_str().map(str::to_owned)),
+            );
+        }
         let custom_node = native && node.is_some();
         let built = if oauth {
             crate::oauth::provider(&id, &key, models)

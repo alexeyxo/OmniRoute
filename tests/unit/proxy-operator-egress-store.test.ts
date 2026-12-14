@@ -227,3 +227,12 @@ function chunkBy<T>(items: T[], size: number): T[][] {
   for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
   return chunks;
 }
+
+test("a normalized IPv6 prefix survives storage and deduplicates the same /64", async () => {
+  await knownMember("203.0.113.12", 8091);
+  const now = Date.now();
+  push("203.0.113.12", 8091, ["2001:db8:42::abcd", "2001:db8:42::1"], iso(now));
+  const read = store.readOperatorEgressForMember("203.0.113.12", 8091, now);
+  assert.deepEqual([...read.addresses], ["v6:2001:db8:42:0"]);
+  assert.equal(read.freshest?.address, "v6:2001:db8:42:0");
+});

@@ -3,15 +3,25 @@
 use super::*;
 use axum::extract::Path;
 use chrono::Utc;
+mod artifacts;
+mod events;
+mod socket;
+pub(crate) use socket::FalSockets;
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route(
             "/api/providers/{id}/fal",
             get(handle).put(handle).delete(handle),
         )
+        .route("/v1/fal/models", get(handle))
+        .route("/v1/fal/run", post(handle))
+        .route("/v1/fal/jobs/{id}", get(handle).delete(handle).post(handle))
         .route("/api/v1/fal/models", get(handle))
         .route("/api/v1/fal/run", post(handle))
-        .route("/api/v1/fal/jobs/{id}", get(handle).delete(handle))
+        .route(
+            "/api/v1/fal/jobs/{id}",
+            get(handle).delete(handle).post(handle),
+        )
 }
 fn endpoint(value: &str) -> Option<String> {
     let id = match value {
@@ -77,7 +87,11 @@ fn compile(d: &Value) -> Option<(Value, jsonschema::Validator)> {
     if schema.as_object()?.is_empty() {
         return None;
     }
-    let caps = json!({"category":d["metadata"]["category"],"kind":d["metadata"]["kind"].as_str().unwrap_or("inference"),"inputs":schema.get("properties").cloned().unwrap_or(json!({})),"required":arr(&schema["required"]),"transports":{"direct":true,"queue":paths.keys().any(|k|k.contains("{request_id}/status")),"stream":false,"realtime":false,"http-websocket":false},"transport_inputs":{}});
+    let mut caps = json!({"category":d["metadata"]["category"],"kind":d["metadata"]["kind"].as_str().unwrap_or("inference"),"inputs":schema.get("properties").cloned().unwrap_or(json!({})),"required":arr(&schema["required"]),"transports":{"direct":true,"queue":paths.keys().any(|k|k.contains("{request_id}/status")),"stream":false,"realtime":false,"http-websocket":true},"transport_inputs":{}});
+    if let Some((_, schema, _)) = socket::realtime(d) {
+        caps["transports"]["realtime"] = json!(true);
+        caps["transport_inputs"]["realtime"] = json!({"inputs":schema.get("properties").cloned().unwrap_or(json!({})),"required":arr(&schema["required"])});
+    }
     schema["components"] = spec["components"].clone();
     Some((caps, jsonschema::validator_for(&schema).ok()?))
 }
@@ -255,6 +269,13 @@ async fn run(app: App, p: QueryMap, q: QueryMap, req: Request) -> Result<Respons
         .get::<AudioFixturePort>()
         .copied()
         .map(axum::Extension);
+    if !admin
+        && policy.is_none()
+        && !auth::valid(&app, &head.headers)
+        && head.extensions.get::<mcp::Caller>().is_none()
+    {
+        return Ok(plain(401, "Authentication required"));
+    }
     let owner = policy
         .as_ref()
         .map(|x| x.id.clone())
@@ -268,6 +289,13 @@ async fn run(app: App, p: QueryMap, q: QueryMap, req: Request) -> Result<Respons
     } else {
         Value::Null
     };
+    let socket_job = matches!(
+        job["transport"].as_str(),
+        Some("realtime" | "http-websocket")
+    );
+    if tracking_job && execute && !socket_job {
+        return Ok(plain(404, "Fal WebSocket job not found"));
+    }
     if tracking_job && (job["owner"] != owner || job["id"] != id) {
         return Ok(plain(404, "Fal job not found"));
     }
@@ -313,11 +341,41 @@ async fn run(app: App, p: QueryMap, q: QueryMap, req: Request) -> Result<Respons
         Err(_) if admin => return Ok(plain(404, "Fal connection not found")),
         Err(r) => return Ok(r),
     };
+    if tracking_job
+        && method == Method::GET
+        && let Some(artifact) = q.get("artifact").filter(|s| !s.is_empty())
+    {
+        return Ok(app
+            .server
+            .as_ref()
+            .unwrap()
+            .fal
+            .files
+            .lock()
+            .await
+            .get(string(&job["id"]), artifact));
+    }
     let session = Session {
         client: client()?,
         fixture,
         account,
     };
+    if socket_job {
+        let res = socket::action(&app, job, method, &input).await?;
+        if execute && res.status().is_success() {
+            record(
+                &app,
+                policy,
+                session.account,
+                model,
+                "fal-ai",
+                StatusCode::OK,
+                start,
+            )
+            .await?;
+        }
+        return Ok(res);
+    }
     if tracking_job {
         return track(
             &app,
@@ -391,9 +449,19 @@ async fn run(app: App, p: QueryMap, q: QueryMap, req: Request) -> Result<Respons
         return Ok(Json(definition).into_response());
     }
     let mode = input["transport"].as_str().unwrap_or("queue");
-    if !matches!(mode, "queue" | "direct") || caps["transports"][mode] != true {
+    if !matches!(mode, "queue" | "direct" | "realtime" | "http-websocket")
+        || caps["transports"][mode] != true
+    {
         return Ok(plain(400, "Unsupported fal transport"));
     }
+    let (path, validator) = if mode == "realtime" {
+        let Some((path, _, validator)) = socket::realtime(&definition) else {
+            return Ok(plain(400, "Invalid fal realtime schema"));
+        };
+        (path, validator)
+    } else {
+        (ep.clone(), validator)
+    };
     if !input["input"].is_object()
         || !validator.is_valid(&input["input"])
         || relay::guard::detections(&json!({"prompt":input["input"].to_string()})).is_some()
@@ -402,6 +470,23 @@ async fn run(app: App, p: QueryMap, q: QueryMap, req: Request) -> Result<Respons
     }
     if head.headers.contains_key("idempotency-key") {
         return Ok(plain(400, "Idempotency-Key unavailable for this transport"));
+    }
+    if matches!(mode, "realtime" | "http-websocket") {
+        let job = json!({"id":uuid::Uuid::new_v4().to_string(),"owner":owner,"endpoint":ep,"connectionId":session.account.id,"createdAt":now,"kind":caps["kind"],"transport":mode,"status":if mode=="realtime"{"REALTIME"}else{"HTTP_WEBSOCKET"}});
+        let response = socket::open(&app, &session, job, &path, validator, &input["input"]).await?;
+        if response.status().is_success() {
+            record(
+                &app,
+                policy,
+                session.account,
+                model,
+                "fal-ai",
+                StatusCode::OK,
+                start,
+            )
+            .await?;
+        }
+        return Ok(response);
     }
     let origin = if mode == "queue" {
         "queue.fal.run"

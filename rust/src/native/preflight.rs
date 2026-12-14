@@ -21,7 +21,13 @@ static ROUTES: LazyLock<BTreeMap<String, Kind>> = LazyLock::new(|| {
         serde_json::from_str(include_str!("../../preflights.json")).expect("CORS contracts");
     entries
         .into_iter()
-        .map(|(p, k)| (p.replace('[', "{").replace(']', "}"), k))
+        .flat_map(|(p, k)| {
+            let path = p.replace('[', "{").replace(']', "}");
+            let alias = (path.starts_with("/api/v1/fal/")
+                || matches!(path.as_str(), "/api/v1/ws" | "/api/v1/session-leases"))
+            .then(|| (path[4..].to_owned(), k));
+            std::iter::once((path, k)).chain(alias)
+        })
         .collect()
 });
 pub(super) fn routes() -> Router<App> {

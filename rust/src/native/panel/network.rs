@@ -2,6 +2,10 @@ use super::*;
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/api/settings/proxies/egress", post(probe))
+        .route(
+            "/api/settings/proxies/operator-egress",
+            post(observations::push),
+        )
         .route("/api/settings/proxies/auto-test", post(probe))
         .route("/api/settings/free-proxies/{id}/add-to-pool", post(probe))
         .route("/api/settings/free-proxies/bulk-add-to-pool", post(probe))
@@ -181,14 +185,15 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
         return ok(Value::Null);
     }
     if i.path().ends_with("member-egress") {
-        let members = rows(
+        let mut members = rows(
             db,
-            "SELECT r.host,r.port,l.egress_ip,l.timestamp AS 'at',CASE WHEN l.timestamp IS NOT NULL THEN 'journal' END AS source FROM proxy_assignments a JOIN proxy_registry r ON r.id=a.proxy_id LEFT JOIN proxy_logs l ON l.id=(SELECT id FROM proxy_logs WHERE proxy_host=r.host AND proxy_port=r.port AND egress_ip IS NOT NULL AND unixepoch(timestamp)>=unixepoch()-86400 ORDER BY timestamp DESC LIMIT 1) WHERE a.scope=? AND coalesce(a.scope_id,'')=?",
+            "SELECT r.host,r.port,l.egress_ip,l.timestamp AS 'at',CASE WHEN l.timestamp IS NOT NULL THEN 'observed' END AS source FROM proxy_assignments a JOIN proxy_registry r ON r.id=a.proxy_id LEFT JOIN proxy_logs l ON l.id=(SELECT id FROM proxy_logs WHERE proxy_host=r.host AND proxy_port=r.port AND egress_ip IS NOT NULL AND unixepoch(timestamp)>=unixepoch()-86400 ORDER BY timestamp DESC LIMIT 1) WHERE a.scope=? AND (a.scope='global' OR a.scope_id=?) ORDER BY a.position,a.created_at,a.id",
             params![scope, id],
         )?;
+        observations::merge(db, &mut members)?;
         return ok(json!({"members":members,"windowHours":24}));
     }
-    let mut out=rows(db,"WITH x AS (SELECT l.connection_id,l.egress_ip,l.status FROM proxy_logs l JOIN proxy_registry r ON r.host=l.proxy_host AND r.port=l.proxy_port JOIN proxy_assignments a ON a.proxy_id=r.id WHERE a.scope=? AND coalesce(a.scope_id,'')=? AND unixepoch(l.timestamp)>=unixepoch()-86400 AND l.connection_id IS NOT NULL AND l.egress_ip IS NOT NULL) SELECT count(distinct connection_id) connections,count(distinct egress_ip) distinct_exits,coalesce((SELECT count(distinct connection_id) FROM x GROUP BY egress_ip ORDER BY 1 DESC LIMIT 1),0) max_connections_on_one_exit,count(*) FILTER(WHERE status='error') total FROM x",params![scope,id])?.pop().unwrap();
+    let mut out=rows(db,"WITH x AS (SELECT l.connection_id,l.egress_ip,l.status FROM proxy_logs l JOIN proxy_registry r ON r.host=l.proxy_host AND r.port=l.proxy_port JOIN proxy_assignments a ON a.proxy_id=r.id WHERE a.scope=? AND (a.scope='global' OR a.scope_id=?) AND unixepoch(l.timestamp)>=unixepoch()-86400 AND l.connection_id IS NOT NULL AND l.egress_ip IS NOT NULL) SELECT count(distinct connection_id) connections,count(distinct egress_ip) distinct_exits,coalesce((SELECT count(distinct connection_id) FROM x GROUP BY egress_ip ORDER BY 1 DESC LIMIT 1),0) max_connections_on_one_exit,count(*) FILTER(WHERE status='error') total FROM x",params![scope,id])?.pop().unwrap();
     out["failures"] = json!({"total":out.as_object_mut().unwrap().remove("total")});
     out["windowHours"] = 24.into();
     ok(out)

@@ -81,7 +81,18 @@ pub(super) async fn handle(
                 return Ok(r);
             }
             let mut pools = vec![];
+            let mut schedules=vec![];
+            let mut caps=vec![];
             for (r, pool) in selected {
+                let id=pool["id"].as_str().unwrap();
+                if let Some(schedule)=schedule_block(&tx,id,&r,ts)?{schedules.push(schedule)}
+                let mut stmt=tx.prepare("SELECT model,cap_unit,cap_value FROM quota_allocation_model_caps WHERE pool_id=? AND api_key_id=? ORDER BY model")?;
+                for row in stmt.query_map(params![id,k.id],|row|Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?,row.get::<_,f64>(2)?)))?{
+                    let (model,unit,cap)=row?;
+                    if !cap.is_finite()||cap<=f64::EPSILON{continue}
+                    let used=usage::consumed(&tx,&format!("{id}:model:{model}"),&unit,"hourly",ts)?.get(&k.id).copied().unwrap_or_default();
+                    caps.push(json!({"pool":r,"model":model,"unit":unit,"window":"hourly","cap":cap,"consumed":used,"reached":used>=cap}));
+                }
                 pools.push(view(
                     &tx,
                     &pool,
@@ -101,7 +112,7 @@ pub(super) async fn handle(
                 .filter(|m| !m.contains('*') && (!m.contains('/') || m.starts_with(&format!("{p}/"))))
                 .collect::<Vec<_>>();
             Ok(ok(
-                json!({"provider":p,"generatedAt":now(),"pools":pools,"expiresAt":key["expiresAt"],"availableModels":models,"apiBaseUrl":null,"blocks":{"schedules":[],"modelCaps":[]}}),
+                json!({"provider":p,"generatedAt":now(),"pools":pools,"expiresAt":key["expiresAt"],"availableModels":models,"apiBaseUrl":null,"blocks":{"schedules":schedules,"modelCaps":caps}}),
             ))
     }).await.unwrap_or_else(internal);
     response
@@ -187,8 +198,14 @@ fn change(
         return Ok(Some(failure(403, "Lending is not enabled for this pool")));
     }
     let id = pool["id"].as_str().unwrap();
-    db.execute("UPDATE quota_allocations SET lending_percent=?,lending_until=? WHERE pool_id=? AND api_key_id=?",params![percent,until,id,key])?;
-    db.execute("INSERT INTO audit_log(action,target,resource_type,details) VALUES('quota.lending.changed',?,'quota_pool',?)",params![id,json!({"apiKeyId":key,"lendingPercent":percent,"lendingUntil":until}).to_string()])?;
+    db.execute("UPDATE quota_allocations SET lending_percent=?,lending_until=? WHERE pool_id=? AND api_key_id=?", params![percent, until, id, key])?;
+    db.execute(
+        "INSERT INTO audit_log(action,target,resource_type,details) VALUES('quota.lending.changed',?,'quota_pool',?)",
+        params![
+            id,
+            json!({"apiKeyId":key,"lendingPercent":percent,"lendingUntil":until}).to_string()
+        ],
+    )?;
     *pool = pools::find(db, id)?.unwrap();
     Ok(None)
 }
@@ -258,14 +275,58 @@ fn view(
             }
         } else {
             let values = usage::consumed(db, id, unit, window, ts)?;
-            dims.push(dimension(
-                limit * members.len() as f64,
+            let limit = limit * members.len() as f64;
+            let mut dim = dimension(
+                limit,
                 Some(*values.get(key).unwrap_or(&0.)),
                 values.values().sum(),
-            ))
+            );
+            if pool["borrowMode"] == "consent" {
+                dim["yourShare"]["borrowAvailable"] =
+                    if matches!(a["policy"].as_str(), Some("soft" | "burst")) {
+                        Value::Null
+                    } else {
+                        json!(enforce::borrow(pool, key, &values, limit, ts))
+                    };
+            }
+            dims.push(dim);
         }
     }
     Ok(
         json!({"ref":r,"name":pool["name"],"provider":provider,"borrowMode":pool["borrowMode"],"lendingPercent":lend,"lendingUntil":a["lendingUntil"],"lendingActive":active,"policy":a["policy"],"weight":weight,"cap":cap,"accountVisible":visible,"dimensions":dims,"accounts":accounts}),
     )
+}
+
+fn schedule_block(db: &Connection, id: &str, reference: &str, ts: i64) -> Result<Option<Value>> {
+    use schedules::Window;
+    let closed = |reason: &str, label: Value, retry: Option<i64>| json!({"pool":reference,"state":"closed","reason":reason,"label":label,"retryAfterSeconds":retry,"reserves":[],"budget":null});
+    Ok(match schedules::active(db, id, ts)? {
+        Window::None => None,
+        Window::Blackout(label) => Some(closed("blackout", label, None)),
+        Window::Closed(retry) => Some(closed("outside-window", Value::Null, retry)),
+        Window::Open(s) => {
+            let budget = if let (Some(unit), Some(limit), Some(window)) = (
+                s["budgetUnit"].as_str(),
+                s["budgetValue"].as_f64(),
+                s["budgetWindow"].as_str(),
+            ) {
+                let bucket = format!("{id}:sched:{}", s["id"].as_str().unwrap());
+                let consumed = usage::consumed(db, &bucket, unit, window, ts)?
+                    .values()
+                    .sum::<f64>();
+                json!({"unit":unit,"window":window,"exhausted":consumed>=limit})
+            } else {
+                Value::Null
+            };
+            let reserves = s["reserves"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|r| json!({"window":r["window"],"percent":r["percent"]}))
+                .collect::<Vec<_>>();
+            Some(
+                json!({"pool":reference,"state":"open","reason":null,"label":s["label"],"retryAfterSeconds":null,"reserves":reserves,"budget":budget}),
+            )
+        }
+    })
 }

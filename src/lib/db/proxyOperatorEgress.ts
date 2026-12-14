@@ -263,7 +263,12 @@ export function readOperatorEgressForMember(
       )
       .all(normalizedHost, port, cutoff) as Array<{ address: string; observed_at: string }>;
     for (const row of rows) {
-      const normalized = normalizeEgressAddress(row.address);
+      // A stored IPv6 /64 is already a ranking key, not an IP literal.
+      // Reconstruct the network address only here, keeping input validation strict.
+      const address = /^v6:(?:[0-9a-f]{1,4}:){3}[0-9a-f]{1,4}$/.test(row.address)
+        ? row.address.slice(3) + "::"
+        : row.address;
+      const normalized = normalizeEgressAddress(address);
       if (normalized === null) continue;
       if (Date.parse(row.observed_at) - nowMs > OPERATOR_EGRESS_FUTURE_TOLERANCE_MS) continue;
       empty.addresses.add(normalized);

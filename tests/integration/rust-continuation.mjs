@@ -86,11 +86,14 @@ const call = async (path, method = "GET", body, headers = { cookie }) =>
     headers: { "content-type": "application/json", ...headers },
     body: typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body),
   });
-async function pair(route, method, status, body, params = {}, extra = {}) {
+async function pair(route, method, status, body, params = {}, extra = {}, query = "") {
   const mod = await import("../../src/app/api/" + route + "/route.ts");
-  const path = route
-    .replace("/[[...slug]]", params.slug?.length ? "/" + params.slug.join("/") : "")
-    .replace(/\[(?:\.\.\.)?(\w+)\]/g, (_, k) => params[k]);
+  const path =
+    route
+      .replace("/[[...slug]]", params.slug?.length ? "/" + params.slug.join("/") : "")
+      .replace(/\[(?:\.\.\.)?(\w+)\]/g, (_, k) =>
+        Array.isArray(params[k]) ? params[k].join("/") : params[k]
+      ) + query;
   const headers = { cookie, ...extra };
   const reference = await mod[method](
     new (await import("next/server.js")).NextRequest(origin + "/api/" + path, {
@@ -114,10 +117,32 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
   const normalize = async (res) => {
     const raw = await res.text();
     if (!raw || method === "HEAD") return null;
+    if (route === "oauth/chatgpt/session" && body.action === "start" && status === 200) {
+      const data = JSON.parse(raw);
+      assert.deepEqual(Object.keys(data).sort(), ["authUrl", "expiresAt", "state"]);
+      const url = new URL(data.authUrl);
+      const query = url.searchParams;
+      assert.equal(query.get("state"), data.state);
+      assert.match(data.state, /^siwc\.[\w-]+\.[\w-]{43}$/);
+      assert.equal(Buffer.from(data.state.split(".")[1], "base64url").toString(), origin);
+      assert.match(query.get("ext_agent_host_id"), /^urn:uuid:[a-f0-9-]{36}$/);
+      for (const name of ["nonce", "code_challenge"]) assert.match(query.get(name), /^[\w-]{43}$/);
+      assert.ok(
+        Number.isSafeInteger(data.expiresAt) &&
+          Math.abs(data.expiresAt - Date.now() - 600000) < 10000
+      );
+      for (const name of ["state", "nonce", "code_challenge", "ext_agent_host_id"]) {
+        assert.equal(query.getAll(name).length, 1);
+        query.set(name, "generated");
+      }
+      query.sort();
+      return url.toString();
+    }
     return JSON.parse(raw, (k, v) => {
       if (
         [
           "timestamp",
+          ...(route === "v1/session-leases" ? ["acquiredAt", "expiresAt", "renewedAt"] : []),
           "createdAt",
           "updatedAt",
           "since",
@@ -174,11 +199,16 @@ try {
   core.getDbInstance();
   closeDb = core.closeDbInstance;
   await (await import("../../src/lib/db/settings.ts")).updateSettings({ requireLogin: false });
-  if (process.argv[2] === "stage") {
-    if (process.env.RUST_STAGE_BASE)
-      trace = (await import("./rust-wave-coverage.mjs")).coverage(process.env.RUST_STAGE_BASE);
+  if (["stage", "remaining"].includes(process.argv[2])) {
+    const suite = process.argv[2];
+    const base = process.env[`RUST_${suite.toUpperCase()}_BASE`];
+    if (base)
+      trace = (await import("./rust-wave-coverage.mjs")).coverage(
+        base,
+        process.env[`RUST_${suite.toUpperCase()}_END`]
+      );
     await (
-      await import("./rust-stage.mjs")
+      await import(`./rust-${suite}.mjs`)
     ).default({
       home,
       bin,
@@ -195,16 +225,16 @@ try {
     });
     trace?.report();
     if (process.argv.includes("--report")) {
-      assert.ok(trace, "--report requires RUST_STAGE_BASE");
+      assert.ok(trace, `--report requires RUST_${suite.toUpperCase()}_BASE`);
       const { writeFile } = await import("node:fs/promises");
-      await writeFile("target/stage-coverage.csv", trace.csv());
+      await writeFile(`target/${suite}-coverage.csv`, trace.csv());
     }
     trace = undefined;
   }
   if (process.argv[2] === "batch") {
     if (process.env.RUST_BATCH_BASE) {
       const { coverage } = await import("./rust-wave-coverage.mjs");
-      trace = coverage(process.env.RUST_BATCH_BASE);
+      trace = coverage(process.env.RUST_BATCH_BASE, process.env.RUST_BATCH_END);
     }
     await (
       await import("./rust-batch.mjs")
@@ -320,7 +350,7 @@ try {
     await auth();
     if (process.env.RUST_WAVE_BASE) {
       const { coverage } = await import("./rust-wave-coverage.mjs");
-      trace = coverage(process.env.RUST_WAVE_BASE);
+      trace = coverage(process.env.RUST_WAVE_BASE, process.env.RUST_WAVE_END);
     }
     await (
       await import("./rust-wave.mjs")

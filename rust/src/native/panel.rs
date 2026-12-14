@@ -18,6 +18,7 @@ mod integrations;
 mod launch;
 mod metrics;
 mod network;
+mod observations;
 mod operations;
 mod operator;
 mod pages;

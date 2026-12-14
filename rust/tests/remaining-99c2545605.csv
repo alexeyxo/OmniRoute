@@ -1,0 +1,12 @@
+route,method,rust_status,paired_status
+/api/oauth/chatgpt/session,POST,200 400 403,200 400
+/api/providers/[id]/interception-rules,DELETE,200,200
+/api/providers/[id]/interception-rules,GET,200,200
+/api/providers/[id]/interception-rules,PUT,200 400,200 400
+/api/services/dario/admin/import-from-omniroute,GET,200,200
+/api/settings/proxies/operator-egress,POST,200 400 404,200 400 404
+/api/telegram/update,POST,200 400 401 403 503,200 400 401 403 503
+/api/v1/fal/jobs/[id],POST,200 400 404 409 410,200 404
+/api/v1/session-leases,POST,200 400 401 409 410 415 429,200 400 401 409 410 415
+/api/v1/ws,GET,200 426,200 426
+/api/vnc-session,GET,200,200

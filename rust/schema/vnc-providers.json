@@ -1,0 +1,212 @@
+[
+  {
+    "id": "chatgpt-web",
+    "name": "ChatGPT Web (Clean Room)",
+    "url": "https://chatgpt.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "chatgpt-web-codex",
+    "name": "ChatGPT Web (Codex)",
+    "url": "https://chatgpt.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "grok-web",
+    "name": "Grok Web (Subscription)",
+    "url": "https://grok.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "gemini-web",
+    "name": "Gemini Web (Free)",
+    "url": "https://gemini.google.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "perplexity-web",
+    "name": "Perplexity Web (Pro/Max)",
+    "url": "https://www.perplexity.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "blackbox-web",
+    "name": "Blackbox Web (Subscription)",
+    "url": "https://app.blackbox.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "muse-spark-web",
+    "name": "Muse Spark Web (Meta AI)",
+    "url": "https://www.meta.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "claude-web",
+    "name": "Claude Web",
+    "url": "https://claude.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "deepseek-web",
+    "name": "DeepSeek Web",
+    "url": "https://chat.deepseek.com",
+    "kind": "token"
+  },
+  {
+    "id": "copilot-web",
+    "name": "Microsoft Copilot Web",
+    "url": "https://copilot.microsoft.com",
+    "kind": "token"
+  },
+  {
+    "id": "t3-web",
+    "name": "t3.chat (Pro/Free)",
+    "url": "https://t3.chat",
+    "kind": "cookie"
+  },
+  {
+    "id": "adapta-web",
+    "name": "Adapta.org (Adapta One Web)",
+    "url": "https://agent.adapta.one",
+    "kind": "cookie"
+  },
+  {
+    "id": "lmarena",
+    "name": "Arena (Free)",
+    "url": "https://arena.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "yuanbao-web",
+    "name": "Tencent Yuanbao (Free)",
+    "url": "https://yuanbao.tencent.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "tencent-aistudio-web",
+    "name": "Tencent AI Studio (Free)",
+    "url": "https://aistudio.tencent.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "huggingchat",
+    "name": "HuggingChat (Free)",
+    "url": "https://huggingface.co/chat",
+    "kind": "cookie"
+  },
+  {
+    "id": "poe-web",
+    "name": "Poe Web (Subscription)",
+    "url": "https://poe.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "venice-web",
+    "name": "Venice Web (Privacy)",
+    "url": "https://venice.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "v0-vercel-web",
+    "name": "v0 Vercel Web (Code Gen)",
+    "url": "https://v0.dev",
+    "kind": "cookie"
+  },
+  {
+    "id": "kimi-web",
+    "name": "Kimi Web",
+    "url": "https://www.kimi.ai",
+    "kind": "token"
+  },
+  {
+    "id": "doubao-web",
+    "name": "Dola Web (ByteDance)",
+    "url": "https://www.dola.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "zenmux-free",
+    "name": "ZenMux Free (Web)",
+    "url": "https://zenmux.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "tinycms-web",
+    "name": "TinyCMS Web (Free/Sub)",
+    "url": "https://site.tinycms.xyz",
+    "kind": "token"
+  },
+  {
+    "id": "zai-web",
+    "name": "Z.ai Web",
+    "url": "https://chat.z.ai",
+    "kind": "token"
+  },
+  {
+    "id": "promptql",
+    "name": "PromptQL (Unofficial/Experimental)",
+    "url": "https://prompt.ql.app",
+    "kind": "token"
+  },
+  {
+    "id": "notion-web",
+    "name": "Notion AI Web (Unofficial/Experimental)",
+    "url": "https://www.notion.so",
+    "kind": "cookie"
+  },
+  {
+    "id": "adobe-firefly",
+    "name": "Adobe Firefly (Image/Video)",
+    "url": "https://firefly.adobe.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "hyperagent",
+    "name": "HyperAgent (Unofficial/Experimental)",
+    "url": "https://hyperagent.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "notrack-web",
+    "name": "NoTrack Web (Free)",
+    "url": "https://notrack.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "conol-web",
+    "name": "Conol (Unofficial/Experimental)",
+    "url": "https://conol.ai",
+    "kind": "cookie"
+  },
+  {
+    "id": "twinmind",
+    "name": "Twinmind (Unofficial/Experimental)",
+    "url": "https://app.twinmind.com",
+    "kind": "token"
+  },
+  {
+    "id": "syntx",
+    "name": "SYNTX.ai (Unofficial/Experimental)",
+    "url": "https://syntx.ai",
+    "kind": "token"
+  },
+  {
+    "id": "maxai",
+    "name": "MaxAI",
+    "url": "https://www.maxai.co",
+    "kind": "token"
+  },
+  {
+    "id": "uc",
+    "name": "UC (uncensored.com)",
+    "url": "https://uncensored.com",
+    "kind": "cookie"
+  },
+  {
+    "id": "chatplayground",
+    "name": "ChatPlayground",
+    "url": "https://web.chatplayground.ai",
+    "kind": "cookie"
+  }
+]

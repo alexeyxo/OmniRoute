@@ -936,6 +936,37 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
       "INSERT INTO quota_allocations(pool_id,api_key_id,weight) VALUES ('pool-hidden',?,25)"
     ).run(secondary.id);
     await patchQuota({}, 404, { authorization: "Bearer " + secondary.key });
+    db.prepare("UPDATE quota_allocations SET lending_percent=40 WHERE api_key_id=?").run(
+      secondary.id
+    );
+    db.prepare(
+      "INSERT INTO quota_allocation_model_caps VALUES ('pool-hidden',?,'private-model',20,'requests')"
+    ).run(imported.id);
+    db.exec(
+      "INSERT INTO quota_schedules(id,pool_id,label,days,start_minute,end_minute,mode,budget_unit,budget_value) VALUES('weekday','pool-hidden','Daily','0,1,2,3,4,5,6',0,1440,'allow','requests',50)"
+    );
+    const limited = await get(quotaPath, "GET", 200, undefined, apiHeaders);
+    assert.equal(limited.pools[0].dimensions[0].yourShare.borrowAvailable, 10);
+    assert.deepEqual(limited.blocks.modelCaps, [
+      {
+        pool: poolRef,
+        model: "private-model",
+        unit: "requests",
+        window: "hourly",
+        cap: 20,
+        consumed: 0,
+        reached: false,
+      },
+    ]);
+    assert.equal(limited.blocks.schedules[0].state, "open");
+    assert.equal(limited.blocks.schedules[0].budget.exhausted, false);
+    assert.ok(!JSON.stringify(limited).includes(secondary.id));
+    db.exec("UPDATE quota_schedules SET mode='block' WHERE id='weekday'");
+    assert.equal(
+      (await get(quotaPath, "GET", 200, undefined, apiHeaders)).blocks.schedules[0].reason,
+      "blackout"
+    );
+    db.exec("DELETE FROM quota_schedules WHERE id='weekday'");
     assert.equal((await patchQuota({ lendingPercent: 0 })).pools[0].lendingUntil, null);
     await get("usage/om-usage?format=json", "GET", 403, undefined, apiHeaders);
     db.prepare("UPDATE api_keys SET allow_usage_command=1 WHERE id=?").run(imported.id);

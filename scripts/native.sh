@@ -57,6 +57,7 @@ case "${1:-dev}" in
     node rust/inventory.mjs --check
     node rust/tests/methods.mjs --check
     node --import tsx/esm rust/relay.mjs --check
+    node tests/integration/rust-continuation.mjs remaining
     node tests/integration/rust-continuation.mjs stage
     node tests/integration/rust-continuation.mjs batch
     node tests/integration/rust-continuation.mjs

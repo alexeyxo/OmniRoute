@@ -7,7 +7,10 @@ pub(crate) mod services;
 mod specialty;
 pub(crate) use controls::{settings::count_discovery, suites};
 pub(crate) use specialty::wakeups::tick as wakeup_tick;
+pub(crate) use specialty::{FalSockets, SignIns};
 mod discovery_results;
+mod leases;
+pub(crate) mod live;
 pub(crate) mod management;
 pub(crate) mod relay;
 pub(crate) mod video;
@@ -30,6 +33,9 @@ type Map = BTreeMap<String, Value>;
 pub fn routes() -> Router<App> {
     let mut app = Router::new()
         .merge(relay::routes())
+        .route("/api/v1/session-leases", post(leases::handle))
+        .route("/v1/session-leases", post(leases::handle))
+        .route("/live-ws", get(live::upgrade))
         .merge(controls::routes())
         .merge(services::routes())
         .merge(preflight::routes())
@@ -299,6 +305,38 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
                 .append(header::VARY, HeaderValue::from_static("Origin"));
         }
         return response;
+    }
+    if template == "/api/oauth/chatgpt/session" && method == Method::POST {
+        if !auth::valid(&app, headers) {
+            match management::authorize(app, headers, path, client, false).await {
+                Ok(None) => (),
+                Ok(Some(r)) => return r,
+                Err(e) => return internal(e),
+            }
+        }
+        return next.run(req).await;
+    }
+    if matches!(
+        template,
+        "/api/vnc-session"
+            | "/api/providers/{id}/interception-rules"
+            | "/api/settings/proxies/operator-egress"
+    ) {
+        match management::authorize(app, headers, path, client, true).await {
+            Ok(None) => return next.run(req).await,
+            Ok(Some(denial)) => return denial,
+            Err(e) => return internal(e),
+        }
+    }
+    if matches!(template, "/api/v1/session-leases" | "/v1/session-leases") && method == Method::POST
+    {
+        return leases::authorize(app, req, client, next).await;
+    }
+    if matches!(
+        template,
+        "/api/v1/ws" | "/v1/ws" | "/live-ws" | "/api/telegram/update"
+    ) {
+        return next.run(req).await;
     }
     if path == "/api/cli/connect" {
         return next.run(req).await;
@@ -623,6 +661,19 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             "Sign in to use privileged MCP tools",
         );
     }
+    if let Some(policy) = req
+        .extensions()
+        .get::<keys::Policy>()
+        .filter(|p| p.exclusive)
+        && method == Method::POST
+    {
+        match leases::pin(&app, req.headers(), policy).await {
+            Ok(bound) => {
+                req.extensions_mut().insert(bound);
+            }
+            Err(r) => return r,
+        }
+    }
     if api && master {
         req.extensions_mut().insert(mcp::Caller::master());
     }
@@ -706,7 +757,12 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     {
         return response;
     }
-    let cache = if admin_concurrency {
+    let cache = if admin_concurrency
+        || response
+            .headers()
+            .get(header::CACHE_CONTROL)
+            .is_some_and(|v| v == "private, no-store")
+    {
         "private, no-store"
     } else if response
         .headers()
