@@ -1,4 +1,4 @@
-// Sample only the isolated Rust server. CPU is cumulative process time divided
+// Sample only the isolated server. CPU is cumulative process time divided
 // by elapsed wall time, so 100% corresponds to one logical CPU.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -31,20 +31,30 @@ export async function snapshot(pid, home) {
   };
 }
 
-export async function monitor(pid, home, runner, start) {
+export async function monitor(pid, home, runner, start, intervalMs = 5000) {
   let peak = start.rssMiB;
+  let previous = start;
+  let integral = 0;
   const done = once(runner, "exit");
   try {
     while (true) {
-      const event = await Promise.race([done, delay(5000, null, { ref: false })]);
+      const event = await Promise.race([done, delay(intervalMs, null, { ref: false })]);
       const end = await snapshot(pid, home);
       peak = Math.max(peak, end.rssMiB);
+      integral += ((end.time - previous.time) * (end.rssMiB + previous.rssMiB)) / 2;
+      previous = end;
       if (event) {
         assert.equal(event[0], 0, "k6 window failed");
         const seconds = (end.time - start.time) / 1000;
+        const cpuSeconds = end.cpu - start.cpu;
         return {
           seconds: Number(seconds.toFixed(2)),
-          cpuPct: Number((((end.cpu - start.cpu) * 100) / seconds).toFixed(2)),
+          cpuPct: Number(((cpuSeconds * 100) / seconds).toFixed(2)),
+          ...(intervalMs < 5000 && {
+            cpuSeconds: Number(cpuSeconds.toFixed(3)),
+            startMiB: start.rssMiB,
+            meanMiB: Number((integral / (end.time - start.time)).toFixed(2)),
+          }),
           rssMiB: end.rssMiB,
           peakMiB: peak,
           sqliteMiB: end.sqliteMiB,

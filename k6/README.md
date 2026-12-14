@@ -1,5 +1,13 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
+## Matched CPU and memory comparison
+
+Run `node k6/run.mjs clients` after building both servers. Open `target/perf-clients.html` locally to switch between client counts, or read the underlying `target/perf-clients.json`. The short `clients-pilot` profile runs three bursts at eight clients. Regenerate an offline report from a recorded file with `node k6/client-report.mjs path/to/results.json`.
+
+Each server starts a fresh process and database at 1, 8, 32, 64 and 128 virtual users. The order of servers alternates at each step. After warm-up the clients send 30 synchronized bursts at 1.5-second intervals, each user making ten requests per operation. The runner records late responses and p95 launch lag. The work per server is fixed, so this measures resource cost at the same requested pace. The capacity tests below run without pacing.
+
+Only the server PID is measured, excluding the client, the mock provider and separate child processes. CPU is cumulative process time over elapsed time, including idle gaps. CPU seconds per 1,000 requests use the same interval. RSS is sampled approximately every 500 ms and averaged using time-weighted trapezoids. The peak is the largest observed sample. An extra reading follows five seconds of idle time. A single short window per level is sensitive to startup effects, garbage collection and other activity. The CPU clock resolution especially affects small values at one client.
+
 ## Rust endurance, capacity and provider recovery
 
 Use a release build, k6 and a local `ps` supporting RSS in KiB and cumulative CPU time. Run the commands separately on an idle host. They use disposable databases and loopback providers, require no external accounts and write summaries under `target/perf-<mode>.json`.
