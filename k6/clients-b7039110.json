@@ -1,0 +1,462 @@
+[
+  {
+    "name": "ts",
+    "trial": 1,
+    "scenario": "mixed",
+    "clients": 1,
+    "requests": 30,
+    "failed": 0,
+    "upstream": 20,
+    "rps": 0.667,
+    "medianMs": 28.947,
+    "p95Ms": 39.672,
+    "p99Ms": 41.168,
+    "dropped": 0,
+    "meanBytes": 1719.633,
+    "operations": {
+      "chat": {
+        "requests": 10,
+        "p95Ms": 36.455,
+        "p99Ms": 37.85
+      },
+      "sse": {
+        "requests": 10,
+        "p95Ms": 41.103,
+        "p99Ms": 41.25
+      },
+      "settings": {
+        "requests": 10,
+        "p95Ms": 15.485,
+        "p99Ms": 16.979
+      }
+    },
+    "resources": {
+      "seconds": 45.03,
+      "cpuPct": 3.93,
+      "cpuSeconds": 1.77,
+      "startMiB": 483.48,
+      "meanMiB": 436.28,
+      "rssMiB": 425.09,
+      "peakMiB": 485.42,
+      "sqliteMiB": 6.57
+    },
+    "cpuSecondsPer1k": 59,
+    "overruns": 0,
+    "startLagP95Ms": 2,
+    "idleMiB": 425.11
+  },
+  {
+    "name": "rust",
+    "trial": 1,
+    "scenario": "mixed",
+    "clients": 1,
+    "requests": 30,
+    "failed": 0,
+    "upstream": 20,
+    "rps": 0.667,
+    "medianMs": 4.86,
+    "p95Ms": 6.828,
+    "p99Ms": 7.37,
+    "dropped": 0,
+    "meanBytes": 1724.2,
+    "operations": {
+      "chat": {
+        "requests": 10,
+        "p95Ms": 6.828,
+        "p99Ms": 6.955
+      },
+      "sse": {
+        "requests": 10,
+        "p95Ms": 7.11,
+        "p99Ms": 7.444
+      },
+      "settings": {
+        "requests": 10,
+        "p95Ms": 1.64,
+        "p99Ms": 1.731
+      }
+    },
+    "resources": {
+      "seconds": 45.04,
+      "cpuPct": 0.22,
+      "cpuSeconds": 0.1,
+      "startMiB": 52.39,
+      "meanMiB": 52.4,
+      "rssMiB": 52.39,
+      "peakMiB": 52.42,
+      "sqliteMiB": 6.1
+    },
+    "cpuSecondsPer1k": 3.333,
+    "overruns": 0,
+    "startLagP95Ms": 2,
+    "idleMiB": 52.39
+  },
+  {
+    "name": "rust",
+    "trial": 2,
+    "scenario": "mixed",
+    "clients": 8,
+    "requests": 240,
+    "failed": 0,
+    "upstream": 160,
+    "rps": 5.333,
+    "medianMs": 7.435,
+    "p95Ms": 11.251,
+    "p99Ms": 12.269,
+    "dropped": 0,
+    "meanBytes": 1724.213,
+    "operations": {
+      "chat": {
+        "requests": 80,
+        "p95Ms": 12.037,
+        "p99Ms": 12.507
+      },
+      "sse": {
+        "requests": 80,
+        "p95Ms": 10.158,
+        "p99Ms": 11.341
+      },
+      "settings": {
+        "requests": 80,
+        "p95Ms": 2.397,
+        "p99Ms": 3.802
+      }
+    },
+    "resources": {
+      "seconds": 45.04,
+      "cpuPct": 0.78,
+      "cpuSeconds": 0.35,
+      "startMiB": 52.28,
+      "meanMiB": 45.66,
+      "rssMiB": 36.53,
+      "peakMiB": 52.55,
+      "sqliteMiB": 6.61
+    },
+    "cpuSecondsPer1k": 1.458,
+    "overruns": 0,
+    "startLagP95Ms": 1,
+    "idleMiB": 36.53
+  },
+  {
+    "name": "ts",
+    "trial": 2,
+    "scenario": "mixed",
+    "clients": 8,
+    "requests": 240,
+    "failed": 0,
+    "upstream": 160,
+    "rps": 5.333,
+    "medianMs": 77.832,
+    "p95Ms": 108.298,
+    "p99Ms": 119.695,
+    "dropped": 0,
+    "meanBytes": 1720.179,
+    "operations": {
+      "chat": {
+        "requests": 80,
+        "p95Ms": 109.994,
+        "p99Ms": 115.79
+      },
+      "sse": {
+        "requests": 80,
+        "p95Ms": 110.125,
+        "p99Ms": 128.764
+      },
+      "settings": {
+        "requests": 80,
+        "p95Ms": 74.06,
+        "p99Ms": 76.769
+      }
+    },
+    "resources": {
+      "seconds": 45.03,
+      "cpuPct": 9.7,
+      "cpuSeconds": 4.37,
+      "startMiB": 496.84,
+      "meanMiB": 500.05,
+      "rssMiB": 503.31,
+      "peakMiB": 505.92,
+      "sqliteMiB": 7.37
+    },
+    "cpuSecondsPer1k": 18.208,
+    "overruns": 0,
+    "startLagP95Ms": 1,
+    "idleMiB": 503.31
+  },
+  {
+    "name": "ts",
+    "trial": 3,
+    "scenario": "mixed",
+    "clients": 32,
+    "requests": 960,
+    "failed": 0,
+    "upstream": 640,
+    "rps": 21.333,
+    "medianMs": 185.69,
+    "p95Ms": 266.431,
+    "p99Ms": 294.949,
+    "dropped": 0,
+    "meanBytes": 1720.791,
+    "operations": {
+      "chat": {
+        "requests": 320,
+        "p95Ms": 273.928,
+        "p99Ms": 296.297
+      },
+      "sse": {
+        "requests": 320,
+        "p95Ms": 275.1,
+        "p99Ms": 302.311
+      },
+      "settings": {
+        "requests": 320,
+        "p95Ms": 175.33,
+        "p99Ms": 181.059
+      }
+    },
+    "resources": {
+      "seconds": 45.03,
+      "cpuPct": 21.25,
+      "cpuSeconds": 9.57,
+      "startMiB": 496.13,
+      "meanMiB": 577.51,
+      "rssMiB": 688.28,
+      "peakMiB": 688.28,
+      "sqliteMiB": 9.73
+    },
+    "cpuSecondsPer1k": 9.969,
+    "overruns": 0,
+    "startLagP95Ms": 2,
+    "idleMiB": 688.28
+  },
+  {
+    "name": "rust",
+    "trial": 3,
+    "scenario": "mixed",
+    "clients": 32,
+    "requests": 960,
+    "failed": 0,
+    "upstream": 640,
+    "rps": 21.333,
+    "medianMs": 19.33,
+    "p95Ms": 28.198,
+    "p99Ms": 37.48,
+    "dropped": 0,
+    "meanBytes": 1724.691,
+    "operations": {
+      "chat": {
+        "requests": 320,
+        "p95Ms": 30.798,
+        "p99Ms": 42.147
+      },
+      "sse": {
+        "requests": 320,
+        "p95Ms": 25.511,
+        "p99Ms": 35.329
+      },
+      "settings": {
+        "requests": 320,
+        "p95Ms": 8.63,
+        "p99Ms": 17.367
+      }
+    },
+    "resources": {
+      "seconds": 45.04,
+      "cpuPct": 2.35,
+      "cpuSeconds": 1.06,
+      "startMiB": 52.2,
+      "meanMiB": 45.55,
+      "rssMiB": 38.94,
+      "peakMiB": 53.78,
+      "sqliteMiB": 7.87
+    },
+    "cpuSecondsPer1k": 1.104,
+    "overruns": 0,
+    "startLagP95Ms": 2,
+    "idleMiB": 38.95
+  },
+  {
+    "name": "rust",
+    "trial": 4,
+    "scenario": "mixed",
+    "clients": 64,
+    "requests": 1920,
+    "failed": 0,
+    "upstream": 1280,
+    "rps": 42.666,
+    "medianMs": 28.92,
+    "p95Ms": 44.712,
+    "p99Ms": 46.738,
+    "dropped": 0,
+    "meanBytes": 1724.784,
+    "operations": {
+      "chat": {
+        "requests": 640,
+        "p95Ms": 46.169,
+        "p99Ms": 48.388
+      },
+      "sse": {
+        "requests": 640,
+        "p95Ms": 36.371,
+        "p99Ms": 40.178
+      },
+      "settings": {
+        "requests": 640,
+        "p95Ms": 13.701,
+        "p99Ms": 19.258
+      }
+    },
+    "resources": {
+      "seconds": 45.04,
+      "cpuPct": 3.66,
+      "cpuSeconds": 1.65,
+      "startMiB": 52.39,
+      "meanMiB": 48.45,
+      "rssMiB": 43.69,
+      "peakMiB": 57.08,
+      "sqliteMiB": 9.42
+    },
+    "cpuSecondsPer1k": 0.859,
+    "overruns": 0,
+    "startLagP95Ms": 4,
+    "idleMiB": 43.69
+  },
+  {
+    "name": "ts",
+    "trial": 4,
+    "scenario": "mixed",
+    "clients": 64,
+    "requests": 1920,
+    "failed": 0,
+    "upstream": 1280,
+    "rps": 42.666,
+    "medianMs": 335.802,
+    "p95Ms": 453.259,
+    "p99Ms": 481.218,
+    "dropped": 0,
+    "meanBytes": 1720.917,
+    "operations": {
+      "chat": {
+        "requests": 640,
+        "p95Ms": 467.016,
+        "p99Ms": 482.012
+      },
+      "sse": {
+        "requests": 640,
+        "p95Ms": 454.829,
+        "p99Ms": 484.146
+      },
+      "settings": {
+        "requests": 640,
+        "p95Ms": 313.652,
+        "p99Ms": 381.281
+      }
+    },
+    "resources": {
+      "seconds": 45.04,
+      "cpuPct": 36.43,
+      "cpuSeconds": 16.41,
+      "startMiB": 495.73,
+      "meanMiB": 737.29,
+      "rssMiB": 1003.91,
+      "peakMiB": 1003.91,
+      "sqliteMiB": 12.87
+    },
+    "cpuSecondsPer1k": 8.547,
+    "overruns": 0,
+    "startLagP95Ms": 4,
+    "idleMiB": 1003.91
+  },
+  {
+    "name": "ts",
+    "trial": 5,
+    "scenario": "mixed",
+    "clients": 128,
+    "requests": 3840,
+    "failed": 0,
+    "upstream": 2560,
+    "rps": 85.331,
+    "medianMs": 570.053,
+    "p95Ms": 758.293,
+    "p99Ms": 849.622,
+    "dropped": 0,
+    "meanBytes": 1721.115,
+    "operations": {
+      "chat": {
+        "requests": 1280,
+        "p95Ms": 775.785,
+        "p99Ms": 861.164
+      },
+      "sse": {
+        "requests": 1280,
+        "p95Ms": 768.282,
+        "p99Ms": 852.754
+      },
+      "settings": {
+        "requests": 1280,
+        "p95Ms": 529.018,
+        "p99Ms": 737.166
+      }
+    },
+    "resources": {
+      "seconds": 45.04,
+      "cpuPct": 62.18,
+      "cpuSeconds": 28.01,
+      "startMiB": 489.77,
+      "meanMiB": 970,
+      "rssMiB": 1245.33,
+      "peakMiB": 1245.33,
+      "sqliteMiB": 19.14
+    },
+    "cpuSecondsPer1k": 7.294,
+    "overruns": 0,
+    "startLagP95Ms": 6,
+    "idleMiB": 1245.34
+  },
+  {
+    "name": "rust",
+    "trial": 5,
+    "scenario": "mixed",
+    "clients": 128,
+    "requests": 3840,
+    "failed": 0,
+    "upstream": 2560,
+    "rps": 85.329,
+    "medianMs": 47.832,
+    "p95Ms": 73.197,
+    "p99Ms": 76.893,
+    "dropped": 0,
+    "meanBytes": 1724.982,
+    "operations": {
+      "chat": {
+        "requests": 1280,
+        "p95Ms": 76.212,
+        "p99Ms": 78.482
+      },
+      "sse": {
+        "requests": 1280,
+        "p95Ms": 59.616,
+        "p99Ms": 63.886
+      },
+      "settings": {
+        "requests": 1280,
+        "p95Ms": 27.589,
+        "p99Ms": 34.37
+      }
+    },
+    "resources": {
+      "seconds": 45.05,
+      "cpuPct": 5.99,
+      "cpuSeconds": 2.7,
+      "startMiB": 52.28,
+      "meanMiB": 53.65,
+      "rssMiB": 51.22,
+      "peakMiB": 62.11,
+      "sqliteMiB": 12.57
+    },
+    "cpuSecondsPer1k": 0.703,
+    "overruns": 0,
+    "startLagP95Ms": 6,
+    "idleMiB": 51.22
+  }
+]

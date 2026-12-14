@@ -2,6 +2,20 @@
 
 ## Matched CPU and memory comparison
 
+Open the [interactive HTML report](clients-b7039110.html) from your checkout or download it and open it offline. The [measurements](clients-b7039110.json) were recorded with [b70391105d](https://github.com/alexeyxo/OmniRoute/commit/b70391105d5d76ba4cb767e51ba57c2f777a9a0d) on 15 December 2026 (Moscow time). The TypeScript production build used the unchanged application sources from `76cf02e5a4`. Rust used the release build with the cooldown fix in `256cd670a7`. The hardware and runtime versions are listed below.
+
+Each pair shows **TypeScript / Rust**. CPU is the average percentage of one logical core. RSS is resident memory in MiB. Each 45-second window includes the gaps between bursts. The p95 column covers all three operations combined. The HTML report also shows each operation separately.
+
+| Clients | Requests per server |        CPU % |       Mean RSS |        Peak RSS | CPU seconds per 1,000 requests |         p95 ms | Overruns |
+| ------- | ------------------: | -----------: | -------------: | --------------: | -----------------------------: | -------------: | -------: |
+| 1       |                  30 |  3.93 / 0.22 | 436.28 / 52.40 |  485.42 / 52.42 |                 59.000 / 3.333 |   39.67 / 6.83 |    0 / 0 |
+| 8       |                 240 |  9.70 / 0.78 | 500.05 / 45.66 |  505.92 / 52.55 |                 18.208 / 1.458 | 108.30 / 11.25 |    0 / 0 |
+| 32      |                 960 | 21.25 / 2.35 | 577.51 / 45.55 |  688.28 / 53.78 |                  9.969 / 1.104 | 266.43 / 28.20 |    0 / 0 |
+| 64      |               1,920 | 36.43 / 3.66 | 737.29 / 48.45 | 1003.91 / 57.08 |                  8.547 / 0.859 | 453.26 / 44.71 |    0 / 0 |
+| 128     |               3,840 | 62.18 / 5.99 | 970.00 / 53.65 | 1245.33 / 62.11 |                  7.294 / 0.703 | 758.29 / 73.20 |    0 / 0 |
+
+All 13,980 responses passed their checks. No iterations were dropped, no replies overran the 1.5-second interval and p95 launch lag was at most 6 ms. At 128 clients each server handled 3,840 requests at about 85.3 requests/s. Rust used 5.99% of a core and 53.65 MiB on average, compared with 62.18% and 970.00 MiB for TypeScript. These figures include the server runtime and exclude the separate load generator and echo provider.
+
 Run `node k6/run.mjs clients` after building both servers. Open `target/perf-clients.html` locally to switch between client counts, or read the underlying `target/perf-clients.json`. The short `clients-pilot` profile runs three bursts at eight clients. Regenerate an offline report from a recorded file with `node k6/client-report.mjs path/to/results.json`.
 
 Each server starts a fresh process and database at 1, 8, 32, 64 and 128 virtual users. The order of servers alternates at each step. After warm-up the clients send 30 synchronized bursts at 1.5-second intervals, each user making ten requests per operation. The runner records late responses and p95 launch lag. The work per server is fixed, so this measures resource cost at the same requested pace. The capacity tests below run without pacing.
@@ -9,6 +23,35 @@ Each server starts a fresh process and database at 1, 8, 32, 64 and 128 virtual 
 Only the server PID is measured, excluding the client, the mock provider and separate child processes. CPU is cumulative process time over elapsed time, including idle gaps. CPU seconds per 1,000 requests use the same interval. RSS is sampled approximately every 500 ms and averaged using time-weighted trapezoids. The peak is the largest observed sample. An extra reading follows five seconds of idle time. A single short window per level is sensitive to startup effects, garbage collection and other activity. The CPU clock resolution especially affects small values at one client.
 
 ## Rust endurance, capacity and provider recovery
+
+The release binary built from [256cd670a7](https://github.com/alexeyxo/OmniRoute/commit/256cd670a7b5d00c466267bbad4344a5a18f68bc) completed **939,928 mixed requests** in 36 one-minute windows. All replies passed, with no dropped iterations and exactly 626,664 upstream calls. The separate 162-request smoke check passed. See the [minute-level metrics](readiness-256cd670.csv) and [idle memory, database sizes and recovery probes](readiness-256cd670.json). These are local runs with a synthetic provider on an Apple M3 Pro with 18 GiB RAM, macOS 27.0.1, Node 22.22.2, rustc 1.100.1 and k6 2.4.0.
+
+### Capacity without think time
+
+| Order      | Clients | Requests/s |  CPU % | Peak RSS MiB | Chat p95 ms | SSE p95 ms | Settings p95 ms |
+| ---------- | ------: | ---------: | -----: | -----------: | ----------: | ---------: | --------------: |
+| Ascending  |      32 |    1,905.6 | 101.08 |        72.64 |       29.40 |      25.69 |           11.30 |
+| Ascending  |      64 |    1,786.0 |  99.38 |        74.34 |       60.62 |      47.39 |           18.99 |
+| Ascending  |     128 |    1,722.0 |  98.12 |        61.58 |      119.03 |      96.37 |           43.36 |
+| Descending |     128 |    1,986.6 | 103.42 |        77.02 |      110.40 |      82.81 |           36.99 |
+| Descending |      64 |    1,814.1 |  98.55 |        61.73 |       59.76 |      46.23 |           18.46 |
+| Descending |      32 |    1,814.2 |  98.17 |        61.89 |       30.73 |      26.98 |           12.00 |
+
+The first step in each order had the highest throughput. Both runs used roughly one core and p95 latency grew with client count. The difference between the two 128-client results shows why a single ascending run cannot isolate the effects of concurrency, database growth or background activity. These values do not establish a maximum sustainable request rate.
+
+### Thirty minutes at 32 clients
+
+The paced run completed 277,789 requests at 151.9–155.0 requests/s per window. Mean CPU was 22.25% of one core. RSS peaked at 75.08 MiB and fell to 59.50 MiB after the idle period. The median end-of-window RSS was 74.28 MiB over the first five minutes and 59.47 MiB over the last five. The corresponding medians of chat p95 were 24.99 and 24.66 ms. Settings p95 rose from 6.50 to 9.20 ms. The machine also ran short harness checks during this endurance trial. The two capacity runs and the matched server comparison ran separately.
+
+All three macOS scans reported zero leaked blocks. Disk use grew throughout the test. The database and WAL measured 21.57 MiB after minute one and 469.21 MiB after minute 30. Conversation tables accounted for 222.62 MiB, call logs for 150.87 MiB and usage history for 69.92 MiB. Each prompt was unique. Check retention and disk capacity before sustained deployment. A short run cannot establish steady-state disk usage.
+
+### Provider recovery
+
+A closed primary port returned 502 on the direct route. Both chat and SSE succeeded on the reserve and returned to the primary after restart. A stream interrupted after partial text terminated without a success marker or replay, and the next stream succeeded.
+
+The original router truncated timestamps to whole seconds. The pre-fix test observed a primary request 1.65 seconds into a two-second Retry-After. After the millisecond fix, the reserve served the probe at 1.654 seconds and the primary served the probe at 2.161 seconds. After 12 consecutive 503 responses, the breaker still bypassed the primary at 29.505 seconds and the primary was back at 30.164 seconds.
+
+### Reproduction
 
 Use a release build, k6 and a local `ps` supporting RSS in KiB and cumulative CPU time. Run the commands separately on an idle host. They use disposable databases and loopback providers, require no external accounts and write summaries under `target/perf-<mode>.json`.
 

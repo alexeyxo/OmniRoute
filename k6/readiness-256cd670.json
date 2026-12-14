@@ -1,0 +1,75 @@
+{
+  "revision": "256cd670a7b5d00c466267bbad4344a5a18f68bc",
+  "smokeRequests": 162,
+  "recovery": {
+    "offline": {
+      "direct": 502,
+      "fallback": ["chat", "sse"],
+      "resumed": true
+    },
+    "interruptedStream": {
+      "aborted": true,
+      "resumed": true
+    },
+    "rateLimit": {
+      "retryAfterSeconds": 2,
+      "stillLimitedMs": 1654,
+      "confirmedAfterMs": 2161
+    },
+    "breaker": {
+      "failures": 12,
+      "stillOpenMs": 29505,
+      "confirmedAfterMs": 30164
+    }
+  },
+  "idle": {
+    "capacity": {
+      "rssMiB": 61.58,
+      "sqliteMiB": 548.13,
+      "leaks": {
+        "available": true,
+        "blocks": 0,
+        "bytes": 0
+      },
+      "tablesMiB": {
+        "call_logs": 176.52,
+        "conversation_turn_nodes": 144.12,
+        "agentic_conversations": 116.52,
+        "usage_history": 81.84,
+        "native_route_events": 20.02
+      }
+    },
+    "endurance": {
+      "rssMiB": 59.5,
+      "sqliteMiB": 469.21,
+      "leaks": {
+        "available": true,
+        "blocks": 0,
+        "bytes": 0
+      },
+      "tablesMiB": {
+        "call_logs": 150.87,
+        "conversation_turn_nodes": 123.03,
+        "agentic_conversations": 99.59,
+        "usage_history": 69.92,
+        "native_route_events": 17.11
+      }
+    },
+    "capacity-reverse": {
+      "rssMiB": 61.89,
+      "sqliteMiB": 567.88,
+      "leaks": {
+        "available": true,
+        "blocks": 0,
+        "bytes": 0
+      },
+      "tablesMiB": {
+        "call_logs": 183.13,
+        "conversation_turn_nodes": 149.16,
+        "agentic_conversations": 120.84,
+        "usage_history": 84.89,
+        "native_route_events": 20.71
+      }
+    }
+  }
+}

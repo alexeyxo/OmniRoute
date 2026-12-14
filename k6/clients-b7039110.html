@@ -1,0 +1,63 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OmniRoute · CPU и память</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#162739;font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto;padding:36px 24px 56px}header{display:flex;gap:12px;align-items:center;font-weight:700}
+.logo{width:24px;height:24px;background:linear-gradient(135deg,#344dc1 45%,transparent 45% 55%,#007860 55%);border-radius:6px}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.04em;line-height:1.1;margin:24px 0 14px}h2{font-size:18px;margin:0 0 16px}
+p{color:#4b5f70;margin:10px 0 22px}fieldset{border:0;padding:0;min-width:0;margin:0}legend{padding:0;margin:0 0 10px;font-weight:650}
+input{position:absolute;opacity:0}label{display:inline-block;padding:8px 18px;margin:0 6px 5px 0;background:white;border:1px solid #c4ced7;border-radius:9px;font-weight:650;cursor:pointer}
+input:checked+label{color:white;background:#182e45;border-color:#182e45}input:focus-visible+label{outline:3px solid #d98506;outline-offset:2px}section{display:none}#n1:checked ~ #panel1{display:block}#n8:checked ~ #panel8{display:block}#n32:checked ~ #panel32{display:block}#n64:checked ~ #panel64{display:block}#n128:checked ~ #panel128{display:block}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:18px}article,table{background:white;border:1px solid #dbe2e8;border-radius:15px}article{padding:20px 22px 8px}
+.line{display:flex;justify-content:space-between;align-items:baseline}strong{font-size:21px}.track{height:11px;margin:5px 0 15px;background:#eef1f4;border-radius:6px;overflow:hidden}
+.series0,.series1{height:100%;border-radius:6px;background:#344dc1}.series1{background:#007860}
+table{border-spacing:0;width:100%;font-size:15px;margin-bottom:24px}th,td{text-align:right;padding:9px 16px}th:first-child{text-align:left}tbody th{font-weight:450}td,tbody th{border-top:1px solid #e7edf1}thead th{color:#465b70}
+.caption,footer{font-size:14px;color:#45586b}footer{line-height:1.6}
+@media(max-width:620px){main{padding:22px 12px}.charts{grid-template-columns:1fr;gap:10px}article{padding:14px 16px 0}table{font-size:13px}td,th{padding:8px 5px}label{padding:7px 12px}}
+@media print{label,legend{display:none}article{break-inside:avoid}}
+</style><main><header><div class="logo"></div>OmniRoute · Server Edition</header>
+<h1>CPU и память под нагрузкой</h1>
+<p>TypeScript и Rust на одном компьютере. Каждый клиент отправляет запрос раз в 1,5 секунды. Чат, SSE и настройки чередуются поровну.</p>
+<fieldset><legend>Одновременные клиенты</legend><input type="radio" id="n1" name="clients" aria-controls="panel1" ><label for="n1">1</label><input type="radio" id="n8" name="clients" aria-controls="panel8" ><label for="n8">8</label><input type="radio" id="n32" name="clients" aria-controls="panel32" checked><label for="n32">32</label><input type="radio" id="n64" name="clients" aria-controls="panel64" ><label for="n64">64</label><input type="radio" id="n128" name="clients" aria-controls="panel128" ><label for="n128">128</label><section id="panel1" aria-label="Клиенты 1">
+      <p class="caption">По 30 запросов на сервер · По 10 на каждый тип операции</p>
+      <div class="charts"><article><h2>Средняя загрузка CPU</h2><div class="line"><span>TypeScript</span><strong>3,93 %</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>0,22 %</strong></div>
+    <div class="track"><div class="series1" style="width:5.597964376590331%"></div></div></article><article><h2>Средняя память RSS</h2><div class="line"><span>TypeScript</span><strong>436,3 МиБ</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>52,4 МиБ</strong></div>
+    <div class="track"><div class="series1" style="width:12.010635371779593%"></div></div></article></div>
+      <table><thead><tr><th>Метрика</th><th>TypeScript</th><th>Rust</th></tr></thead><tbody><tr><th scope="row">CPU на 1 000 запросов, с</th><td>59,00</td><td>3,33</td></tr><tr><th scope="row">Пик RSS, МиБ</th><td>485,4</td><td>52,4</td></tr><tr><th scope="row">RSS после 5 с простоя, МиБ</th><td>425,1</td><td>52,4</td></tr><tr><th scope="row">Чат p95, мс</th><td>36,46</td><td>6,83</td></tr><tr><th scope="row">SSE p95, мс</th><td>41,10</td><td>7,11</td></tr><tr><th scope="row">Настройки p95, мс</th><td>15,49</td><td>1,64</td></tr><tr><th scope="row">Выходы за интервал</th><td>0</td><td>0</td></tr></tbody></table>
+    </section><section id="panel8" aria-label="Клиенты 8">
+      <p class="caption">По 240 запросов на сервер · По 80 на каждый тип операции</p>
+      <div class="charts"><article><h2>Средняя загрузка CPU</h2><div class="line"><span>TypeScript</span><strong>9,70 %</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>0,78 %</strong></div>
+    <div class="track"><div class="series1" style="width:8.041237113402062%"></div></div></article><article><h2>Средняя память RSS</h2><div class="line"><span>TypeScript</span><strong>500,1 МиБ</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>45,7 МиБ</strong></div>
+    <div class="track"><div class="series1" style="width:9.131086891310868%"></div></div></article></div>
+      <table><thead><tr><th>Метрика</th><th>TypeScript</th><th>Rust</th></tr></thead><tbody><tr><th scope="row">CPU на 1 000 запросов, с</th><td>18,21</td><td>1,46</td></tr><tr><th scope="row">Пик RSS, МиБ</th><td>505,9</td><td>52,6</td></tr><tr><th scope="row">RSS после 5 с простоя, МиБ</th><td>503,3</td><td>36,5</td></tr><tr><th scope="row">Чат p95, мс</th><td>109,99</td><td>12,04</td></tr><tr><th scope="row">SSE p95, мс</th><td>110,13</td><td>10,16</td></tr><tr><th scope="row">Настройки p95, мс</th><td>74,06</td><td>2,40</td></tr><tr><th scope="row">Выходы за интервал</th><td>0</td><td>0</td></tr></tbody></table>
+    </section><section id="panel32" aria-label="Клиенты 32">
+      <p class="caption">По 960 запросов на сервер · По 320 на каждый тип операции</p>
+      <div class="charts"><article><h2>Средняя загрузка CPU</h2><div class="line"><span>TypeScript</span><strong>21,25 %</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>2,35 %</strong></div>
+    <div class="track"><div class="series1" style="width:11.058823529411764%"></div></div></article><article><h2>Средняя память RSS</h2><div class="line"><span>TypeScript</span><strong>577,5 МиБ</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>45,6 МиБ</strong></div>
+    <div class="track"><div class="series1" style="width:7.887309310661287%"></div></div></article></div>
+      <table><thead><tr><th>Метрика</th><th>TypeScript</th><th>Rust</th></tr></thead><tbody><tr><th scope="row">CPU на 1 000 запросов, с</th><td>9,97</td><td>1,10</td></tr><tr><th scope="row">Пик RSS, МиБ</th><td>688,3</td><td>53,8</td></tr><tr><th scope="row">RSS после 5 с простоя, МиБ</th><td>688,3</td><td>39,0</td></tr><tr><th scope="row">Чат p95, мс</th><td>273,93</td><td>30,80</td></tr><tr><th scope="row">SSE p95, мс</th><td>275,10</td><td>25,51</td></tr><tr><th scope="row">Настройки p95, мс</th><td>175,33</td><td>8,63</td></tr><tr><th scope="row">Выходы за интервал</th><td>0</td><td>0</td></tr></tbody></table>
+    </section><section id="panel64" aria-label="Клиенты 64">
+      <p class="caption">По 1 920 запросов на сервер · По 640 на каждый тип операции</p>
+      <div class="charts"><article><h2>Средняя загрузка CPU</h2><div class="line"><span>TypeScript</span><strong>36,43 %</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>3,66 %</strong></div>
+    <div class="track"><div class="series1" style="width:10.046664836673072%"></div></div></article><article><h2>Средняя память RSS</h2><div class="line"><span>TypeScript</span><strong>737,3 МиБ</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>48,5 МиБ</strong></div>
+    <div class="track"><div class="series1" style="width:6.571362693105834%"></div></div></article></div>
+      <table><thead><tr><th>Метрика</th><th>TypeScript</th><th>Rust</th></tr></thead><tbody><tr><th scope="row">CPU на 1 000 запросов, с</th><td>8,55</td><td>0,86</td></tr><tr><th scope="row">Пик RSS, МиБ</th><td>1 003,9</td><td>57,1</td></tr><tr><th scope="row">RSS после 5 с простоя, МиБ</th><td>1 003,9</td><td>43,7</td></tr><tr><th scope="row">Чат p95, мс</th><td>467,02</td><td>46,17</td></tr><tr><th scope="row">SSE p95, мс</th><td>454,83</td><td>36,37</td></tr><tr><th scope="row">Настройки p95, мс</th><td>313,65</td><td>13,70</td></tr><tr><th scope="row">Выходы за интервал</th><td>0</td><td>0</td></tr></tbody></table>
+    </section><section id="panel128" aria-label="Клиенты 128">
+      <p class="caption">По 3 840 запросов на сервер · По 1 280 на каждый тип операции</p>
+      <div class="charts"><article><h2>Средняя загрузка CPU</h2><div class="line"><span>TypeScript</span><strong>62,18 %</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>5,99 %</strong></div>
+    <div class="track"><div class="series1" style="width:9.633322611772273%"></div></div></article><article><h2>Средняя память RSS</h2><div class="line"><span>TypeScript</span><strong>970,0 МиБ</strong></div>
+    <div class="track"><div class="series0" style="width:100%"></div></div><div class="line"><span>Rust</span><strong>53,7 МиБ</strong></div>
+    <div class="track"><div class="series1" style="width:5.530927835051546%"></div></div></article></div>
+      <table><thead><tr><th>Метрика</th><th>TypeScript</th><th>Rust</th></tr></thead><tbody><tr><th scope="row">CPU на 1 000 запросов, с</th><td>7,29</td><td>0,70</td></tr><tr><th scope="row">Пик RSS, МиБ</th><td>1 245,3</td><td>62,1</td></tr><tr><th scope="row">RSS после 5 с простоя, МиБ</th><td>1 245,3</td><td>51,2</td></tr><tr><th scope="row">Чат p95, мс</th><td>775,79</td><td>76,21</td></tr><tr><th scope="row">SSE p95, мс</th><td>768,28</td><td>59,62</td></tr><tr><th scope="row">Настройки p95, мс</th><td>529,02</td><td>27,59</td></tr><tr><th scope="row">Выходы за интервал</th><td>0</td><td>0</td></tr></tbody></table>
+    </section></fieldset>
+<h2>Все уровни нагрузки</h2>
+<table><thead><tr><th>Клиенты</th><th>TS<br>CPU %</th><th>Rust<br>CPU %</th><th>TS<br>МиБ</th><th>Rust<br>МиБ</th></tr></thead><tbody><tr><th scope="row">1</th><td>3,93</td><td>0,22</td><td>436,3</td><td>52,4</td></tr><tr><th scope="row">8</th><td>9,70</td><td>0,78</td><td>500,1</td><td>45,7</td></tr><tr><th scope="row">32</th><td>21,25</td><td>2,35</td><td>577,5</td><td>45,6</td></tr><tr><th scope="row">64</th><td>36,43</td><td>3,66</td><td>737,3</td><td>48,5</td></tr><tr><th scope="row">128</th><td>62,18</td><td>5,99</td><td>970,0</td><td>53,7</td></tr></tbody></table>
+<footer>100% CPU соответствует одному логическому ядру. RSS показывает физическую память процесса. В сводке приведены средние значения. Шкала каждой диаграммы соответствует большему значению в паре. Замеры памяти проводились каждые 0,5 с. Время p95 включает получение полного ответа. Выход за интервал означает, что запрос не завершился к началу следующего периода. Провайдер отвечает локально без генерации модели.</footer></main></html>
