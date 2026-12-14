@@ -22,6 +22,8 @@ pub const PATHS: &[&str] = &[
     "messages/count_tokens",
     "images/generations",
     "audio/transcriptions",
+    "audio/translations",
+    "images/edits",
     "audio/speech",
     "moderations",
     "rerank",
@@ -36,7 +38,7 @@ struct Field {
     mime: Option<String>,
     data: Bytes,
 }
-async fn multipart(req: Request) -> Result<(Value, Vec<Field>)> {
+async fn multipart(req: Request, image: bool) -> Result<(Value, Vec<Field>)> {
     let mut form = Multipart::from_request(req, &()).await?;
     let mut fields = vec![];
     let mut model = None;
@@ -53,10 +55,27 @@ async fn multipart(req: Request) -> Result<(Value, Vec<Field>)> {
             data: field.bytes().await?,
         });
     }
-    ensure!(
-        fields.iter().any(|f| f.name == "file"),
-        "Missing audio file"
-    );
+    if image {
+        ensure!(
+            fields
+                .iter()
+                .any(|f| matches!(f.name.as_str(), "image" | "image[]") && !f.data.is_empty()),
+            "Missing image"
+        );
+        ensure!(
+            fields
+                .iter()
+                .any(|f| f.name == "prompt" && !f.data.is_empty()),
+            "Missing prompt"
+        );
+    } else {
+        ensure!(
+            fields
+                .iter()
+                .any(|f| f.name == "file" && !f.data.is_empty()),
+            "Missing audio file"
+        );
+    }
     Ok((json!({"model":model}), fields))
 }
 fn form(model: &str, fields: &[Field]) -> Result<Form> {
@@ -145,6 +164,8 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .trim()
         .to_ascii_lowercase();
     let test_connection = req.extensions().get::<TestConnection>().cloned();
+    // Internal diagnostics price provider usage before applying the client context allowance.
+    let diagnostic = test_connection.is_some();
     let summary = req.extensions().get::<handoff::SummaryRequest>().cloned();
     let path = req.uri().path().to_owned();
     let suffix = path.split_once("/responses/").map(|(_, v)| v);
@@ -238,8 +259,11 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|s| s.contains("text/event-stream"));
-    let (mut body, fields) = if *endpoint == "audio/transcriptions" {
-        match multipart(req).await {
+    let (mut body, fields) = if matches!(
+        *endpoint,
+        "audio/transcriptions" | "audio/translations" | "images/edits"
+    ) {
+        match multipart(req, *endpoint == "images/edits").await {
             Ok(v) => v,
             Err(e) => return bad(e),
         }
@@ -582,6 +606,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         endpoint
     };
     let allowance = if !preview
+        && !diagnostic
         && app.server.is_some()
         && matches!(endpoint, "chat/completions" | "messages")
     {

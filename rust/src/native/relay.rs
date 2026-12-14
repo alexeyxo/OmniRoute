@@ -76,7 +76,7 @@ async fn options() -> Response {
     cors(StatusCode::NO_CONTENT.into_response())
 }
 
-pub(super) fn error_body(status: u16, message: &str) -> Value {
+pub(crate) fn error_body(status: u16, message: &str) -> Value {
     let (kind, code) = match status {
         400 => ("invalid_request_error", "bad_request"),
         401 => ("authentication_error", "invalid_api_key"),

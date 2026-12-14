@@ -84,7 +84,7 @@ const call = async (path, method = "GET", body, headers = { cookie }) =>
   nativeFetch(origin + "/api/" + path, {
     method,
     headers: { "content-type": "application/json", ...headers },
-    body: typeof body === "string" ? body : JSON.stringify(body),
+    body: typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body),
   });
 async function pair(route, method, status, body, params = {}, extra = {}) {
   const mod = await import("../../src/app/api/" + route + "/route.ts");
@@ -96,7 +96,7 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
     new (await import("next/server.js")).NextRequest(origin + "/api/" + path, {
       method,
       headers: { "content-type": "application/json", ...headers },
-      body: typeof body === "string" ? body : JSON.stringify(body),
+      body: typeof body === "string" || body instanceof Uint8Array ? body : JSON.stringify(body),
     }),
     { params: Promise.resolve(params) }
   );
@@ -152,6 +152,7 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
   const a = await normalize(rust),
     b = await normalize(reference);
   assert.deepEqual(a, b, label);
+  trace?.paired(method, route, status);
   pairs++;
   methods.add(label);
   return a;
@@ -173,6 +174,33 @@ try {
   core.getDbInstance();
   closeDb = core.closeDbInstance;
   await (await import("../../src/lib/db/settings.ts")).updateSettings({ requireLogin: false });
+  if (process.argv[2] === "stage") {
+    if (process.env.RUST_STAGE_BASE)
+      trace = (await import("./rust-wave-coverage.mjs")).coverage(process.env.RUST_STAGE_BASE);
+    await (
+      await import("./rust-stage.mjs")
+    ).default({
+      home,
+      bin,
+      data,
+      call,
+      pair,
+      nativeFetch,
+      ref: core.getDbInstance(),
+      start: async (vars) => {
+        await start(vars);
+        await auth();
+        return { db, cookie, origin };
+      },
+    });
+    trace?.report();
+    if (process.argv.includes("--report")) {
+      assert.ok(trace, "--report requires RUST_STAGE_BASE");
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile("target/stage-coverage.csv", trace.csv());
+    }
+    trace = undefined;
+  }
   if (process.argv[2] === "batch") {
     if (process.env.RUST_BATCH_BASE) {
       const { coverage } = await import("./rust-wave-coverage.mjs");

@@ -14,11 +14,12 @@ use std::{
 };
 use uuid::Uuid;
 
-mod availability;
+pub(crate) mod availability;
 mod combos;
 mod enforce;
 mod history;
 pub(crate) mod key;
+mod self_view;
 pub(crate) mod tokens;
 mod usage;
 pub(crate) use enforce::record;
@@ -32,6 +33,10 @@ static SPEC: LazyLock<Value> = LazyLock::new(|| {
 
 pub(super) fn routes() -> Router<App> {
     Router::new()
+        .route(
+            "/api/v1/me/quota/{provider}",
+            get(self_view::handle).patch(self_view::handle),
+        )
         .route("/api/providers/quota-windows", get(availability::handle))
         .route(
             "/api/usage/key-quota",

@@ -169,6 +169,34 @@ pub(super) fn batch_policy(
 ) -> Result<std::result::Result<Policy, StatusCode>> {
     authorize_identity(db, Identity::StoredOwner(id), None, true, &mut None, None)
 }
+// Call only with the subject from a verified, audience-bound Cursor CLI session.
+pub(crate) fn cursor_policy(
+    db: &Connection,
+    subject: String,
+    client: (Option<std::net::IpAddr>, &str),
+) -> Result<Option<Policy>> {
+    let policy = authorize_identity(
+        db,
+        Identity::StoredOwner(subject),
+        None,
+        true,
+        &mut None,
+        Some(client),
+    )?;
+    // Opaque RPCs cannot be inspected for model-level policy enforcement.
+    Ok(policy.ok().filter(|p| {
+        !p.restrictions.restricted
+            && p.models.is_empty()
+            && p.restrictions.blocked.is_empty()
+            && p.restrictions.forced.is_none()
+            && p.restrictions.proxy.is_none()
+            && p.provider.as_ref().is_none_or(|p| p == "cursor-api")
+            && p.budget_denial.is_none()
+            && !p.token_limits
+            && p.groups.is_none()
+            && p.quotas.models.is_none()
+    }))
+}
 pub(crate) fn authorize_client(
     db: &Connection,
     key: String,
@@ -341,6 +369,58 @@ fn authorize_identity(
         models: serde_json::from_value(v["allowedModels"].clone())?,
     }))
 }
+fn validate_import(v: &Value) -> std::result::Result<(), &'static str> {
+    let key = v["key"].as_str().unwrap_or_default();
+    if !(32..=256).contains(&key.len())
+        || !key.starts_with("sk-")
+        || !key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
+    {
+        return Err("Invalid key format");
+    }
+    let uuid = |s: &Value| s.as_str().is_some_and(|s| uuid::Uuid::parse_str(s).is_ok());
+    if v.get("id").is_some_and(|id| !uuid(id)) {
+        return Err("Invalid key id");
+    }
+    for (field, n, limit) in [
+        ("allowedConnections", 1, 100),
+        ("preferredConnections", 0, 100),
+        ("scopes", 0, 32),
+        ("allowedModels", 0, 1000),
+        ("allowedCombos", 0, 500),
+    ] {
+        if let Some(x) = v.get(field) {
+            let Some(list) = x
+                .as_array()
+                .filter(|items| (n..=limit).contains(&items.len()))
+            else {
+                return Err("Invalid key permissions");
+            };
+            if list.iter().any(|x| {
+                x.as_str()
+                    .is_none_or(|s| s.trim().is_empty() || s.trim() != s)
+                    || (field.ends_with("Connections") && !uuid(x))
+            }) {
+                return Err("Invalid key permissions");
+            }
+        }
+    }
+    if let Some(allowed) = v["allowedConnections"].as_array() {
+        if v["preferredConnections"]
+            .as_array()
+            .is_some_and(|p| p.iter().any(|id| !allowed.contains(id)))
+        {
+            return Err("preferredConnections must be a subset of allowedConnections");
+        }
+    } else if v["scopes"]
+        .as_array()
+        .is_some_and(|p| p.iter().any(|s| s == "lease:exclusive"))
+    {
+        return Err("lease:exclusive requires explicit allowedConnections");
+    }
+    Ok(())
+}
 pub async fn manage(
     State(app): State<App>,
     Query(q): Query<HashMap<String, String>>,
@@ -364,6 +444,15 @@ pub async fn manage(
             _ => return bad("Invalid key options"),
         }
     };
+    let import = path == "import" && method == Method::POST;
+    if import {
+        if !auth::valid(&app, &headers) {
+            return error(StatusCode::UNAUTHORIZED, "Authentication required");
+        }
+        if let Err(msg) = validate_import(&data) {
+            return bad(msg);
+        }
+    }
     if path.is_empty() && method == Method::POST && data.get("policy").is_some() {
         return templates::issue(app, headers, data).await;
     }
@@ -399,14 +488,17 @@ pub async fn manage(
             if method == Method::POST && !scopes.contains(&json!("self:usage")) {
                 scopes.push(json!("self:usage"));
             }
-        } else if method == Method::POST && path.is_empty() && data.get("scopes").is_none() {
+        } else if method == Method::POST
+            && (path.is_empty() || import)
+            && data.get("scopes").is_none()
+        {
             data["scopes"] = json!(["self:usage"]);
         }
     }
     let reveal = env::var("ALLOW_API_KEY_REVEAL").as_deref() == Ok("true");
     app.store
         .run(move |db| {
-            let tx = db.unchecked_transaction()?;
+            let tx = if import{rusqlite::Transaction::new_unchecked(db,rusqlite::TransactionBehavior::Immediate)?}else{db.unchecked_transaction()?};
             let id = path.split('/').next().unwrap_or_default();
             if path.ends_with("/reveal") {
                 if !reveal {
@@ -439,7 +531,7 @@ pub async fn manage(
                 );
             }
             let create = method == Method::POST;
-            let id = if create {
+            let id = if import && data["id"].is_string(){data["id"].as_str().unwrap().to_owned()}else if create {
                 uuid::Uuid::new_v4().to_string()
             } else {
                 id.to_owned()
@@ -451,12 +543,30 @@ pub async fn manage(
                 else {
                     return Ok(bad("Name required"));
                 };
-                let issued=secret::Issued::new(&machine,&secrets)?;
+                let issued=if import{
+ let token=data["key"].as_str().unwrap();
+ let hash=secret::fingerprint(token);
+ let conflict=||error(StatusCode::CONFLICT,"API key import conflicts with an existing credential");
+ if ["OMNIROUTE_API_KEY","ROUTER_API_KEY"].iter().any(|var|env::var(var).is_ok_and(|v|v.trim()==token)){return Ok(conflict())}
+ let mut statement=tx.prepare("SELECT id,key_hash,key,source FROM api_keys WHERE id=? OR key_hash=? OR coalesce(key_hash,'')=''")?;
+ let mut matches=statement.query(params![id,hash])?;
+ while let Some(r)=matches.next()?{
+ let cur=r.get::<_,String>(0)?;
+ let h=r.get::<_,Option<String>>(1)?.unwrap_or_default();
+ let same=if h.is_empty(){secret::fingerprint(&secrets.decode(r.get(2)?)?)==hash}else{h==hash};
+ if cur==id&&same&&data.get("id").is_some()&&r.get::<_,Option<String>>(3)?.as_deref()!=Some("system"){
+ let stored=tx.query_row("SELECT * FROM api_keys WHERE id=?",[&id],row)?;
+ return Ok(Json(stored).into_response())
+ }
+ if cur==id||same{return Ok(conflict())}
+ }
+ secret::Issued::from_token(token.to_owned(),&secrets)?
+ }else{secret::Issued::new(&machine,&secrets)?};
                 tx.execute(
                     "INSERT INTO api_keys(id,name,key,machine_id,created_at,key_hash,key_prefix) VALUES(?,?,?,?,?,?,?)",
                     params![id, name, issued.encrypted, machine, chrono::Utc::now().to_rfc3339(),issued.hash,issued.prefix],
                 )?;
-                Some(issued.token)
+                (!import).then_some(issued.token)
             }else{None};
             if method == Method::DELETE {
                 if tx.execute("DELETE FROM api_keys WHERE id=?", [&id])? == 0 {
@@ -469,6 +579,7 @@ pub async fn manage(
             if create || method == Method::PATCH {
                 for (field, col) in [
                     ("name", "name"),
+ ("allowUsageCommand","allow_usage_command"),("usageLimitEnabled","usage_limit_enabled"),("chaosModeEnabled","chaos_mode_enabled"),("dailyUsageLimitUsd","daily_usage_limit_usd"),("weeklyUsageLimitUsd","weekly_usage_limit_usd"),("fiveHourUsageLimitUsd","five_hour_usage_limit_usd"),
                     ("modelAccessMode", "model_access_mode"),
                     ("allowedModels", "allowed_models"),
                     ("blockedModels","blocked_models"),
@@ -510,7 +621,9 @@ pub async fn manage(
                         "accessSchedule" if value.is_null() || value.is_object() => {
                             Sql::Text(value.to_string())
                         }
-                        "isActive" | "isBanned" | "autoResolve" | "noLog" if value.is_boolean() => {
+                        "dailyUsageLimitUsd"|"weeklyUsageLimitUsd"|"fiveHourUsageLimitUsd" if value.is_null()=>Sql::Null,
+"dailyUsageLimitUsd"|"weeklyUsageLimitUsd"|"fiveHourUsageLimitUsd" if value.as_f64().is_some_and(|x|x>=0.)=>Sql::Real(value.as_f64().unwrap()),
+"allowUsageCommand"|"usageLimitEnabled"|"chaosModeEnabled"|"isActive" | "isBanned" | "autoResolve" | "noLog" if value.is_boolean() => {
                             Sql::Integer((value == true) as i64)
                         }
                         "maxSessions" | "maxRequestsPerMinute" | "maxRequestsPerDay"
@@ -533,6 +646,7 @@ pub async fn manage(
                 return Ok(admin::missing());
             };
             tx.commit()?;
+            if import{return Ok((StatusCode::CREATED,Json(view)).into_response())}
             if let Some(token)=token {
                 view["key"] = token.into();
                 return Ok((StatusCode::CREATED,[(axum::http::header::CACHE_CONTROL,"no-store")],Json(view)).into_response());

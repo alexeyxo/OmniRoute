@@ -9,12 +9,12 @@ pub fn path(data: &Path) -> PathBuf {
 }
 
 #[cfg(unix)]
-fn alive(pid: i32) -> bool {
+pub(crate) fn alive(pid: i32) -> bool {
     // Signal zero only checks existence. Never pass a group or broadcast PID.
     pid > 0 && unsafe { libc::kill(pid, 0) == 0 }
 }
 #[cfg(not(unix))]
-fn alive(pid: i32) -> bool {
+pub(crate) fn alive(pid: i32) -> bool {
     std::process::Command::new("tasklist")
         .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
         .output()

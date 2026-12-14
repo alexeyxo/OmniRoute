@@ -249,6 +249,9 @@ fn install(db: &Connection, root: &Path, source: &str) -> Result<Response> {
 pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
     let root = directory();
     let name = i.param("name");
+    if i.path() == "plugins/marketplace/install" {
+        return marketplace(db, &root, i);
+    }
     if i.path() == "plugins/scan" {
         return scan(db, &root);
     }
@@ -318,4 +321,60 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
         return ok(json!({"success":true,"message":format!("Plugin '{name}' uninstalled")}));
     }
     ok(json!({"plugin":v}))
+}
+
+// The release catalog ships entries without a download URL. Install only the
+// bundled, version-matched assets. Never run a hook during installation.
+fn marketplace(db: &Connection, root: &Path, i: &Input) -> Result<Response> {
+    let name = i.text("name");
+    if name.is_empty() {
+        return problem(400, "Missing or invalid 'name' field");
+    }
+    if flags::disabled_by_default(db, "PLUGIN_MARKETPLACE_INTEGRITY_ENABLED")? {
+        return problem(403, "Signed marketplace bundles are required");
+    }
+    let (manifest_json, code) = match name {
+        "theme-manager" => (
+            include_str!("../../../../examples/plugins/theme-manager/plugin.json"),
+            include_bytes!("../../../../examples/plugins/theme-manager/index.mjs").as_slice(),
+        ),
+        "request-logger" => (
+            include_str!("../../../../examples/plugins/request-logger/plugin.json"),
+            include_bytes!("../../../../examples/plugins/request-logger/index.mjs").as_slice(),
+        ),
+        _ => return problem(404, "Plugin is not available in the bundled marketplace"),
+    };
+    let m: Value = serde_json::from_str(manifest_json)?;
+    if m["name"] != name
+        || i.v.get("version").is_some_and(|v| *v != m["version"])
+        || !CATALOG["marketplace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["name"] == name && p["version"] == m["version"])
+    {
+        return problem(400, "Plugin version unavailable");
+    }
+    let target = root.join(name);
+    if root.is_symlink() || target.try_exists()? || target.is_symlink() {
+        return problem(409, "Plugin already installed or unsafe path");
+    }
+    fs::create_dir_all(root)?;
+    let stage = root.join(format!(".staging-{}", uuid::Uuid::new_v4()));
+    fs::create_dir(&stage)?;
+    let result = (|| -> Result<()> {
+        fs::write(stage.join("plugin.json"), manifest_json)?;
+        fs::write(stage.join("index.mjs"), code)?;
+        ensure!(
+            manifest(&stage)? == m && register(db, &target, &m)? == 1,
+            "Invalid or duplicate plugin"
+        );
+        fs::rename(&stage, &target)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&stage);
+        return problem(400, "Plugin installation failed");
+    }
+    status(201, json!({"name":name,"version":m["version"]}))
 }

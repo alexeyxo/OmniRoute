@@ -10,14 +10,17 @@ mod account;
 mod catalogue;
 mod conductor;
 mod config;
+mod copilot;
 mod history;
 mod hooks;
+mod imports;
 mod integrations;
 mod launch;
 mod metrics;
 mod network;
 mod operations;
 mod operator;
+mod pages;
 mod plugins;
 mod pools;
 mod preview;
@@ -25,6 +28,7 @@ mod providers;
 mod recall;
 mod reprice;
 mod self_service;
+pub(super) mod sessions;
 mod subscriptions;
 mod windows;
 pub(super) static CATALOG: LazyLock<Value> =
@@ -237,6 +241,7 @@ pub(super) fn routes() -> Router<App> {
             ("plugins/{name}", "GET DELETE"),
             ("plugins/{name}/config", "GET PUT"),
             ("plugins/scan", "POST"),
+            ("plugins/marketplace/install", "POST"),
         ],
         plugins::handle,
     );
@@ -282,6 +287,7 @@ pub(super) fn routes() -> Router<App> {
             ("plugins/{name}/activate", "POST"),
             ("plugins/{name}/deactivate", "POST"),
             ("providers/codex-cooldown", "POST"),
+            ("providers/{id}/chatgpt-web-codex-doctor", "GET"),
             ("routing/decisions/{requestId}", "GET"),
             ("usage/route-explain/{id}", "GET"),
             ("modality-bridge/video/runtime", "GET"),
@@ -328,6 +334,40 @@ pub(super) fn routes() -> Router<App> {
 
     let r = add(r, &[("usage/reprice", "GET POST")], reprice::handle);
 
+    let r = add(
+        r,
+        &[
+            ("tools/traffic-inspector/requests", "GET DELETE"),
+            ("tools/traffic-inspector/requests/{id}", "GET"),
+            ("tools/traffic-inspector/requests/{id}/annotation", "PUT"),
+            ("tools/traffic-inspector/export.har", "GET"),
+            ("tools/traffic-inspector/sessions", "GET POST"),
+            ("tools/traffic-inspector/sessions/{id}", "GET PATCH DELETE"),
+            ("tools/traffic-inspector/sessions/{id}/requests", "POST"),
+            ("tools/traffic-inspector/sessions/{id}/export.har", "GET"),
+            ("settings/codex-wakeups", "GET"),
+        ],
+        sessions::handle,
+    );
+
+    let r = add(
+        r,
+        &[
+            ("oauth/trae/import", "GET POST"),
+            ("oauth/trae/authorize-state", "POST"),
+            ("providers/zed/manual-import", "POST"),
+            ("providers/agy-auth/import", "POST"),
+            ("providers/agy-auth/import-bulk", "POST"),
+            ("providers/codex-auth/import", "POST"),
+            ("providers/codex-auth/import-bulk", "POST"),
+            ("providers/claude-auth/import", "POST"),
+            ("providers/claude-auth/import-bulk", "POST"),
+        ],
+        imports::handle,
+    );
+    let r = r.merge(imports::routes());
+    let r = add(r, &[("copilot/chat", "POST")], copilot::handle);
+
     let r = add(r, &[("system/metrics", "GET")], metrics::system);
     r.merge(integrations::routes())
         .merge(conductor::routes())
@@ -336,5 +376,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/metrics", get(metrics::scrape))
         .route("/api/v1/me/status", get(account::mine))
         .route("/api/docs", get(catalogue::docs))
+        .route("/docs/api/search", get(pages::search))
+        .route("/embed/quota", get(pages::widget))
         .route("/api/v1/models/health", get(catalogue::health))
 }

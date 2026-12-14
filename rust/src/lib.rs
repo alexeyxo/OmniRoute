@@ -110,6 +110,7 @@ struct Gateway {
     shared: Option<Arc<Secrets>>,
     snapshot: RwLock<Arc<Snapshot>>,
     counters: Mutex<Counters>,
+    diagnostic_requests: std::sync::Mutex<std::collections::VecDeque<Value>>,
     client: reqwest::Client,
     key: Option<String>,
 }
@@ -320,6 +321,7 @@ fn build_state(
             settings: Default::default(),
         })),
         counters: Mutex::default(),
+        diagnostic_requests: Default::default(),
         client,
         key,
     });

@@ -1,5 +1,5 @@
 mod connections;
-mod cooldowns;
+pub(crate) mod cooldowns;
 pub(crate) mod model_locks;
 mod monitoring;
 use super::*;

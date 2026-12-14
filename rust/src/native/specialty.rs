@@ -6,15 +6,29 @@ use axum::{
     http::{HeaderMap, Uri},
 };
 use std::time::{Duration, Instant};
+mod checks;
+mod collect;
+mod credits;
+mod cursor_cli;
 mod diagnostics;
 mod fal;
+mod media_ops;
+mod playground;
 mod tokens;
+pub(crate) mod wakeups;
 type Policy = Option<axum::Extension<keys::Policy>>;
 type Fixture = Option<axum::Extension<AudioFixturePort>>;
 type QueryMap = BTreeMap<String, String>;
 pub(super) fn routes() -> Router<App> {
     let mut r = Router::new()
         .merge(fal::routes())
+        .merge(cursor_cli::routes())
+        .merge(checks::routes())
+        .merge(collect::routes())
+        .merge(playground::routes())
+        .merge(media_ops::routes())
+        .merge(credits::routes())
+        .merge(wakeups::routes())
         .merge(diagnostics::routes())
         .route("/api/v1/responses/input_tokens", post(tokens::count))
         .route("/api/v1/systemone", get(catalog).post(inference))
@@ -309,7 +323,7 @@ async fn catalog(
         .into_response()
 }
 
-fn url(base: &str, fixture: &Fixture) -> String {
+pub(super) fn url(base: &str, fixture: &Fixture) -> String {
     fixture
         .as_ref()
         .map(|port| {
@@ -321,13 +335,13 @@ fn url(base: &str, fixture: &Fixture) -> String {
         })
         .unwrap_or_else(|| base.to_string())
 }
-fn client() -> Result<reqwest::Client> {
+pub(super) fn client() -> Result<reqwest::Client> {
     Ok(reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(45))
         .build()?)
 }
-async fn fetch(req: reqwest::RequestBuilder) -> Result<(StatusCode, Value)> {
+pub(super) async fn fetch(req: reqwest::RequestBuilder) -> Result<(StatusCode, Value)> {
     let mut r = req.send().await?;
     let status = r.status();
     let mut bytes = Vec::new();

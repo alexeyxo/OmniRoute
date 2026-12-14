@@ -125,6 +125,9 @@ pub fn start(app: &App) {
             if let Err(e) = database::tick(&app).await {
                 eprintln!("Database maintenance failed: {e}");
             }
+            if let Err(e) = native::wakeup_tick(&app).await {
+                eprintln!("Wakeup scheduling failed: {e}")
+            }
             let _ = app.store.run(|db|{
                 agents::expire_tasks(db)?;
                 db.execute("DELETE FROM context_handoffs WHERE julianday(expires_at)<=julianday('now')",[])?;

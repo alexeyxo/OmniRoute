@@ -6,9 +6,11 @@ mod preflight;
 pub(crate) mod services;
 mod specialty;
 pub(crate) use controls::{settings::count_discovery, suites};
+pub(crate) use specialty::wakeups::tick as wakeup_tick;
 mod discovery_results;
 pub(crate) mod management;
 pub(crate) mod relay;
+pub(crate) mod video;
 mod vscode;
 use super::*;
 use axum::http::{Method, header};
@@ -34,6 +36,7 @@ pub fn routes() -> Router<App> {
         .merge(panel::routes())
         .merge(vscode::routes())
         .merge(audio::routes())
+        .merge(video::routes())
         .merge(specialty::routes())
         .merge(controls::missing_routes())
         .route(
@@ -102,6 +105,7 @@ pub fn routes() -> Router<App> {
         )
         .route("/api/keys/{id}/devices", get(keys::devices::list))
         .route("/api/keys", get(keys::manage).post(keys::manage))
+        .route("/api/keys/import", post(keys::manage))
         .route(
             "/api/keys/{id}",
             get(keys::manage).patch(keys::manage).delete(keys::manage),
@@ -183,6 +187,11 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         && (!path.starts_with("/api/")
             || matches!(path.as_str(), "/api/v1" | "/api/chat" | "/api/tags")
             || path.starts_with("/api/v1/")
+            || matches!(
+                path.as_str(),
+                "/api/skills/collect/chaos" | "/api/usage/om-usage"
+            )
+            || path.starts_with("/api/cursor-cli/")
             || path.starts_with("/api/launch/")
             || (path == "/api/a2a/tasks" && method == Method::POST)
             || jobs::matches(&path)
@@ -203,11 +212,18 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     if method == Method::POST && auth::ceremony::matches(&path) {
         return next.run(req).await;
     }
-    // This preflight has its own origin allowlist. Its POST still goes
-    // through the ordinary origin and authentication checks.
+    // A single-use state issued by an authenticated administrator is required
+    // by the callback. Only the same trusted origins as the preflight may POST.
+    if path == preflight::CALLBACK
+        && method == Method::POST
+        && origin.as_ref().is_some_and(preflight::allowed)
+    {
+        return next.run(req).await;
+    }
     let callback_preflight = method == Method::OPTIONS && path == preflight::CALLBACK;
     let cloud = cloud_agents::matches(&path);
     if cross
+        && !(path == "/embed/quota" && method == Method::GET)
         && !cloud
         && !callback_preflight
         && (!api
@@ -255,6 +271,15 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             }
         }
         return res;
+    }
+    if (template == "/embed/quota" || template == "/docs/api/search") && method == Method::GET {
+        return next.run(req).await;
+    }
+    if template == "/api/cursor-cli/{*path}" {
+        if cross {
+            return error(StatusCode::FORBIDDEN, "Untrusted origin");
+        }
+        return next.run(req).await;
     }
     if template.starts_with("/dashboard/providers/services/{name}/embed") {
         return next.run(req).await;
@@ -423,6 +448,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         false
     };
     let public = path == "/metrics"
+        || video::internal(&path)
         || matches!(
             path.as_str(),
             "/api/health"
@@ -436,6 +462,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
             && matches!(
                 path.as_str(),
                 "/api/auth/sso/config"
+                    | "/authorize"
                     | "/api/auth/oidc/login"
                     | "/api/auth/oidc/callback"
                     | "/api/settings/require-login"

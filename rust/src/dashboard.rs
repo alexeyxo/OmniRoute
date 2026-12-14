@@ -161,9 +161,9 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
     } else {
         "NULL,NULL"
     };
-    let mut stmt=tx.prepare(&format!("SELECT c.provider, CASE WHEN c.auth_type='oauth' THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
-        LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND c.auth_type='oauth' AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
-        AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>unixepoch()*1000-CASE WHEN c.auth_type='oauth' THEN ?2 ELSE ?3 END)
+    let mut stmt=tx.prepare(&format!("SELECT c.provider, CASE WHEN c.auth_type IN ('oauth','access_token') THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
+        LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND (c.auth_type='oauth' OR (c.provider='codex' AND c.auth_type='access_token')) AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
+        AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>unixepoch()*1000-CASE WHEN c.auth_type IN ('oauth','access_token') THEN ?2 ELSE ?3 END)
         AND (c.rate_limited_until IS NULL OR c.rate_limited_until='' OR
           COALESCE(unixepoch(c.rate_limited_until)*1000,CAST(c.rate_limited_until AS INTEGER)) <= unixepoch()*1000)
         ORDER BY c.priority,c.updated_at DESC"))?;
@@ -179,7 +179,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
             }
             Err(e) => return Err(e),
         };
-        let oauth = row.get::<_, String>(9)? == "oauth";
+        let oauth = matches!(row.get::<_, String>(9)?.as_str(), "oauth" | "access_token");
         if oauth && key.is_empty() {
             continue;
         }

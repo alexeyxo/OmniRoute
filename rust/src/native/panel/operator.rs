@@ -3,6 +3,7 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
     match i.path() {
         "settings/obsidian/webdav" => vault(db, i),
         "providers/codex-cooldown" => cooldown(db, i),
+        path if path.ends_with("/chatgpt-web-codex-doctor") => doctor(db, i),
         "modality-bridge/video/runtime" | "modality-bridge/stats" => bridge(db, i),
         path if path.starts_with("plugins/") => {
             let name = i.param("name");
@@ -189,7 +190,8 @@ fn bridge(db: &Connection, i: &Input) -> Result<Response> {
             }
             out[k] = counters
         }
-        out["video"]["drilldown"] = json!({"enabled":settings.get("videoBridgeDrilldownEnabled")==Some(&Value::Bool(true)),"remoteEnabled":settings.get("videoBridgeDrilldownRemoteEnabled")==Some(&Value::Bool(true)),"retainedBytes":0,"retainedEntries":0});
+        let (bytes, entries) = i.app.server.as_ref().unwrap().video.usage();
+        out["video"]["drilldown"] = json!({"enabled":settings.get("videoBridgeDrilldownEnabled")==Some(&Value::Bool(true)),"remoteEnabled":settings.get("videoBridgeDrilldownRemoteEnabled")==Some(&Value::Bool(true)),"retainedBytes":bytes,"retainedEntries":entries});
         out["video"]["promotion"] = json!({"model":model,"segmentAware":"hold","contactSheet":"hold","contextVerified":false});
         out
     };
@@ -248,4 +250,86 @@ fn explain(db: &Connection, id: &str) -> Result<Response> {
     decision["fallbacksTriggered"] = json!(fallbacks);
     out.as_object_mut().unwrap().extend(json!({"requestId":id,"generatedAt":now(),"routeType":if combo.is_some(){"combo"}else{"direct"},"confidence":if r["hasPipelineDetails"]==1{"high"}else if combo.is_some(){"medium"}else{"low"},"summary":format!("Request {id} was routed {via} to {target}."),"decision":decision,"request":req,"selectedTarget":selected,"targetStats":stats,"fallbacksTriggered":fallbacks,"relatedTargets":fallbacks,"evidence":[target],"recommendations":[],"limitations":["Recent local call logs only"],"decisionReplay":null,"resilience":null,"reasoningRouting":null}).as_object().unwrap().clone());
     ok(out)
+}
+
+// Read only the verification marker in OmniRoute's runtime directory. No browser
+// profile, cookies or credentials are opened, and GET never starts a process.
+fn doctor(db: &Connection, i: &Input) -> Result<Response> {
+    use std::path::{Path, PathBuf};
+    let Some(row)=rows(db,"SELECT provider_specific_data,length(api_key)>0 configured,length(last_error)>0 has_error FROM provider_connections WHERE id=? AND provider='chatgpt-web-codex'",[i.id()])?.pop()else{return fail(404,"ChatGPT Web (Codex) connection not found")};
+    let data = &row["providerSpecificData"];
+    let root = env::var_os("CODEX_CHATGPT_WEB_HOME")
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            i.app
+                .server
+                .as_ref()
+                .unwrap()
+                .data
+                .join("chatgpt-web-codex")
+        });
+    let dir = root
+        .join("connections")
+        .join(&keys::secret::fingerprint(i.id())[..32]);
+    let runtime = root.join("tunnel-client");
+    let metadata = |path: PathBuf| -> Value {
+        if !path
+            .symlink_metadata()
+            .is_ok_and(|m| m.is_file() && m.len() <= 65536)
+        {
+            return Value::Null;
+        }
+        std::fs::read(path)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    };
+    let stored = dir.join("storage-state.json").is_file();
+    let marker = metadata(dir.join("storage-state.json.verified.json"));
+    let login = stored
+        && marker["version"] == 1
+        && marker["authenticated"] == true
+        && marker["pendingBrowserVerification"] != true
+        && marker["verifiedAt"].is_string();
+    let cdp = env::var("CHATGPT_WEB_CODEX_CDP_URL").is_ok_and(|s| !s.trim().is_empty());
+    let chrome = data["chromeExecutablePath"]
+        .as_str()
+        .is_some_and(|p| Path::new(p).is_absolute() && Path::new(p).is_file())
+        || ["google-chrome", "chromium", "chromium-browser"]
+            .iter()
+            .any(|n| services::local::find(n).is_some());
+    let binary = runtime
+        .join(if cfg!(windows) {
+            "tunnel-client.exe"
+        } else {
+            "tunnel-client"
+        })
+        .is_file();
+    let owner = metadata(runtime.join("supervisor-lease.json"))["pid"]
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .filter(|n| *n > 0 && *n < i32::MAX as u32);
+    let running = owner.is_some_and(|pid| crate::stdio::alive(pid as i32));
+    let owned = owner == Some(std::process::id());
+    let mut lease = json!({"ownedByCurrentProcess":owned,"conflict":running&&!owned});
+    if let Some(pid) = owner {
+        lease["ownerPid"] = json!(pid)
+    }
+    let capability = |key: &str, default: bool| {
+        marker[key]
+            .as_bool()
+            .filter(|_| login)
+            .or_else(|| data[key].as_bool())
+            .unwrap_or(default)
+    };
+    ok(json!({"status":{
+    "browser":{"ready":cdp||chrome,"mode":if cdp{"internal-cdp"}else if chrome{"local-chromium"}else{"unavailable"}},
+    "storageState":{"ready":stored&&row["configured"]==1},"login":{"ready":login},"temporaryChats":{"ready":login},
+    "tunnelBinary":{"ready":binary},"tunnel":{"ready":false,"processRunning":running,"healthy":false,"detail":"not checked"},
+    "connector":{"ready":data["connectorName"].as_str().is_some_and(|s|!s.trim().is_empty())},
+    "toolRoundtrip":{"ready":false},"runtime":{"activeTurns":0,"waitingTurns":0,"browserWorkers":0,"brokers":0},
+    "lease":lease,"solAvailable":capability("solAvailable",true),"proAvailable":capability("proAvailable",false),
+    "recovery":{"interactiveLoginRequired":stored&&!login},"lastError":(row["hasError"]==1).then_some("Provider error")
+    }}))
 }

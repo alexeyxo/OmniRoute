@@ -47,7 +47,30 @@ try {
     await import("../src/app/api/settings/authz-inventory/route.ts")
   ).GET(new Request("http://localhost/api/settings/authz-inventory"));
   assert.equal(inventory.status, 200);
+  const trae = await (
+    await import("../src/app/api/oauth/trae/import/route.ts")
+  ).GET(new Request("http://localhost/api/oauth/trae/import"));
+  assert.equal(trae.status, 200);
+  const { processCopilotChat } = await import("../src/lib/copilot/engine.ts");
+  const copilot = {};
+  for (const term of [
+    "help",
+    "architecture",
+    "routing",
+    "provider",
+    "debug",
+    "codebase",
+    "unknown",
+  ]) {
+    copilot[term] = (
+      await processCopilotChat({ messages: [{ role: "user", content: term }] })
+    ).message;
+  }
   const catalog = {
+    copilot,
+    quotaProviders: (await import("../src/shared/constants/providers.ts"))
+      .USAGE_SUPPORTED_PROVIDERS,
+    trae: await trae.json(),
     upscale: await (await (await import("../src/app/api/v1/images/upscale/route.ts")).GET()).json(),
     prompt: (await import("../src/lib/playground/promptImprover.ts")).META_SYSTEM_PROMPT,
     tools,

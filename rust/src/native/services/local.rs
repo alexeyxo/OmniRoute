@@ -40,7 +40,7 @@ pub(super) fn routes() -> Router<App> {
     }
     r
 }
-fn find(name: &str) -> Option<PathBuf> {
+pub(in crate::native) fn find(name: &str) -> Option<PathBuf> {
     env::split_paths(&env::var_os("PATH")?)
         .filter(|p| p.is_absolute())
         .map(|p| p.join(format!("{name}{}", env::consts::EXE_SUFFIX)))
@@ -58,7 +58,7 @@ fn find(name: &str) -> Option<PathBuf> {
             true
         })
 }
-fn command(file: PathBuf) -> Command {
+pub(in crate::native) fn command(file: PathBuf) -> Command {
     let mut cmd = Command::new(file);
     cmd.kill_on_drop(true).stdin(Stdio::null()).env_clear();
     for k in [
@@ -78,7 +78,7 @@ fn command(file: PathBuf) -> Command {
     }
     cmd
 }
-async fn output(bin: &str, args: &[&str], secs: u64) -> Option<std::process::Output> {
+pub(super) async fn output(bin: &str, args: &[&str], secs: u64) -> Option<std::process::Output> {
     timeout(
         Duration::from_secs(secs),
         command(find(bin)?).args(args).output(),

@@ -2,9 +2,10 @@
 //! by this server have a handle we may signal. Never trust a saved PID.
 mod install;
 mod launch;
-mod local;
+pub(super) mod local;
 mod logs;
 mod panel;
+mod tunnels;
 use super::*;
 use axum::http::{HeaderMap, Uri};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -13,6 +14,7 @@ use tokio::{process::Child, sync::Mutex};
 #[derive(Default)]
 pub(crate) struct Registry {
     slots: [Mutex<Slot>; 8],
+    tunnels: Mutex<tunnels::StateData>,
     local: [Mutex<Slot>; 3],
 }
 #[derive(Default)]
@@ -27,6 +29,7 @@ struct Slot {
 pub(super) fn routes() -> Router<App> {
     let mut r = panel::routes()
         .merge(local::routes())
+        .merge(tunnels::routes())
         .route("/api/services/{name}/logs", get(logs::stream));
     for (i, spec) in SERVICES.iter().enumerate() {
         for update in [true, false] {

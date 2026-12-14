@@ -38,11 +38,14 @@ pub(super) fn matches(template: &str) -> bool {
     ROUTES.contains_key(template)
 }
 pub(super) const CALLBACK: &str = "/api/providers/command-code/auth/callback";
-fn allowed(origin: &HeaderValue) -> bool {
+pub(super) fn allowed(origin: &HeaderValue) -> bool {
     matches!(
         origin.as_bytes(),
         b"https://commandcode.ai" | b"https://staging.commandcode.ai"
     ) || origin == "http://localhost:3000" && env::var("NODE_ENV").as_deref() == Ok("development")
+}
+pub(super) fn callback_headers(h: HeaderMap) -> HeaderMap {
+    respond(Kind::Callback, h).headers().clone()
 }
 fn respond(kind: Kind, h: HeaderMap) -> Response {
     let methods = match kind {

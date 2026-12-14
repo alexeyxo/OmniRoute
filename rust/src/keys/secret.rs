@@ -35,6 +35,9 @@ impl Issued {
         } else {
             format!("sk-{}", hex::encode(rand::random::<[u8; 32]>()))
         };
+        Self::from_token(token, secrets)
+    }
+    pub(super) fn from_token(token: String, secrets: &Secrets) -> Result<Self> {
         let encrypted = secrets.encode(&token)?;
         anyhow::ensure!(
             encrypted.starts_with("enc:v1:"),

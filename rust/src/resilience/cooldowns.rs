@@ -164,7 +164,7 @@ fn list(db: &Connection, provider: Option<&str>) -> Result<Value> {
         json!({"connections":connections,"generatedAt":now.to_rfc3339_opts(chrono::SecondsFormat::Millis,true)}),
     )
 }
-fn clear(db: &Connection, body: Value) -> Result<Value> {
+pub(crate) fn clear(db: &Connection, body: Value) -> Result<Value> {
     let ids: BTreeSet<_> = body["connectionIds"]
         .as_array()
         .into_iter()

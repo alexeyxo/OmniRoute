@@ -42,11 +42,27 @@ export function coverage(base) {
   const current = routes(readFileSync("rust/methods.csv", "utf8"));
   const patterns = current.map(template).sort((a, b) => b.score - a.score);
   const statuses = new Map(current.filter((k) => !old.has(k)).map((k) => [k, new Set()]));
+  const paired = new Map();
   const removed = [...old].filter((k) => !current.includes(k));
   return {
     record(method, path, status) {
       const found = patterns.find((p) => p.match(method + " " + path));
       if (found) statuses.get(found.label)?.add(status);
+    },
+    paired(method, path, status) {
+      const label = method + " /api/" + path;
+      if (!statuses.has(label)) return;
+      if (!paired.has(label)) paired.set(label, new Set());
+      paired.get(label).add(status);
+    },
+    csv() {
+      const codes = (values) => [...(values || [])].sort().join(" ");
+      const lines = ["route,method,rust_status,paired_status"];
+      for (const [label, observed] of statuses) {
+        const [verb, route] = label.split(" ");
+        lines.push([route, verb, codes(observed), codes(paired.get(label))].join(","));
+      }
+      return lines.join("\n") + "\n";
     },
     report() {
       const groups = { success: [], redirect: [], errorsOnly: [], unseen: [] };

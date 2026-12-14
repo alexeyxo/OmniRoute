@@ -8,6 +8,7 @@ use axum::{
 use futures_util::StreamExt;
 pub fn routes() -> Router<App> {
     let mut r = Router::new()
+        .route("/api/v1/antigravity", post(chat))
         .route("/api/tags", get(tags))
         .route("/api/chat", post(chat));
     for path in ["/v1beta/models", "/api/v1beta/models"] {
@@ -359,10 +360,22 @@ impl Reply {
             Ok(out)
         }
     }
-    fn chunk(&self, model: &str, google: bool, text: &str, done: bool) -> std::io::Result<Bytes> {
+    fn chunk(
+        &self,
+        model: &str,
+        google: bool,
+        text: &str,
+        done: bool,
+        cloud: bool,
+    ) -> std::io::Result<Bytes> {
         let value = self
             .render(model, google, text, done)
             .map_err(std::io::Error::other)?;
+        let value = if cloud {
+            json!({"response":value})
+        } else {
+            value
+        };
         Ok(Bytes::from(if google {
             format!("data: {value}\n\n")
         } else {
@@ -376,11 +389,20 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
     let Ok(Json(input)) = Json::<Value>::from_request(request, &()).await else {
         return bad("Invalid JSON");
     };
-    let google = path.contains("/v1beta/");
+    let cloud = path == "/api/v1/antigravity";
+    let google = cloud || path.contains("/v1beta/");
     // The original dashboard API translates the input only, returning the
     // OpenAI chat envelope. The public Gemini endpoint translates both ways.
     let dashboard_google = path.starts_with("/api/v1beta/");
-    let mut body = if google {
+    let mut body = if cloud {
+        let Some(model) = input["model"].as_str().filter(|s| !s.is_empty()) else {
+            return bad("Missing model");
+        };
+        match gemini(&input["request"], model, true) {
+            Ok(v) => v,
+            Err(e) => return bad(e),
+        }
+    } else if google {
         let Some((model, action)) = path
             .split_once("/models/")
             .and_then(|(_, s)| s.rsplit_once(':'))
@@ -453,20 +475,20 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
                 if let Some(data)=buf.strip_prefix(b"data:") {
                     let data=data.trim_ascii();
                     if data==b"[DONE]"{
-                        yield reply.chunk(&model,google,"",true)?;
+                        yield reply.chunk(&model,google,"",true,cloud)?;
                         return
                     }
                     if !data.is_empty(){
                         let value:Value=serde_json::from_slice(data).map_err(std::io::Error::other)?;
                         let text=reply.push(&value,true).map_err(std::io::Error::other)?;
-                        if !text.is_empty() {yield reply.chunk(&model,google,&text,false)?;}
+                        if !text.is_empty() {yield reply.chunk(&model,google,&text,false,cloud)?;}
                     }
                 }
                 buf.clear();
             }
         }
         if reply.reason.is_none()||!buf.is_empty(){Err(std::io::Error::other("Incomplete event stream"))?}
-        yield reply.chunk(&model,google,"",true)?;
+        yield reply.chunk(&model,google,"",true,cloud)?;
     };
     let content = if google {
         "text/event-stream"

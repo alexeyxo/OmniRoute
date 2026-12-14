@@ -35,6 +35,7 @@ pub struct Server {
     pub provider_reports: crate::reports::ProviderReports,
     pub cli: std::sync::Mutex<()>,
     pub services: crate::native::services::Registry,
+    pub video: crate::native::video::Cache,
     pub managed: tokio::sync::Mutex<Option<tokio::process::Child>>,
     pub scheduler: std::sync::atomic::AtomicBool,
     pub prices: crate::price_sync::Timers,
@@ -192,6 +193,17 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         )?;
     }
     ensure_call_columns(&tx)?;
+    for name in ["last_ping_at", "last_pinged_reset_key"] {
+        if !tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('provider_connections') WHERE name=?)",
+            [name],
+            |r| r.get::<_, bool>(0),
+        )? {
+            tx.execute_batch(&format!(
+                "ALTER TABLE provider_connections ADD COLUMN {name} TEXT"
+            ))?;
+        }
+    }
     crate::keys::templates::columns(&tx)?;
     for (table, fields) in [
         ("sync_tokens", &["expires_at TEXT", "issued_by TEXT"][..]),
@@ -325,6 +337,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         active_exports: Default::default(),
         provider_stats_lock: Default::default(),
         limits_lock: Default::default(),
+        video: Default::default(),
         refresh_locks: std::array::from_fn(|_| Default::default()),
         cache: Default::default(),
         search: Default::default(),

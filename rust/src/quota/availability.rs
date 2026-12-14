@@ -44,7 +44,7 @@ fn iso(ts: i64) -> String {
         .unwrap()
         .to_rfc3339_opts(SecondsFormat::Millis, true)
 }
-fn cached(db: &Connection, ts: i64) -> Result<BTreeMap<String, Value>> {
+pub(crate) fn cached(db: &Connection, ts: i64) -> Result<BTreeMap<String, Value>> {
     let mut caches = dashboard::values(db, "providerLimitsCache")?;
     caches.retain(|_, v| millis(&v["fetchedAt"]).is_some());
     // Use the original observation time for each window even after another
@@ -98,7 +98,7 @@ fn cached(db: &Connection, ts: i64) -> Result<BTreeMap<String, Value>> {
     }
     Ok(caches)
 }
-fn remaining(w: &Value) -> Option<f64> {
+pub(crate) fn remaining(w: &Value) -> Option<f64> {
     if w["unlimited"] == true || w["fractionReported"] == false {
         return None;
     }

@@ -5,6 +5,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/api/v1/me/sessions/{id}", get(handle))
         .route("/api/v1/me/sessions/{id}/messages", get(handle))
         .route("/api/v1/me/usage", get(handle))
+        .route("/api/usage/om-usage", get(command))
         .route("/api/v1/quota-recoveries/{id}", get(handle).delete(handle))
 }
 async fn handle(
@@ -295,4 +296,86 @@ fn usage(db: &Connection, key: &str, range: &str) -> Result<Response> {
     ok(
         json!({"range":range,"generatedAt":to,"coverage":{"from":from,"to":to,"retentionDays":retention,"truncatedByRetention":days>retention},"summary":summary,"daily":daily,"dailyByModel":daily_models,"byModel":models,"byModelTruncated":truncated,"byProvider":providers}),
     )
+}
+
+async fn command(
+    State(app): State<App>,
+    policy: Option<axum::Extension<keys::Policy>>,
+    Query(q): Query<Params>,
+) -> Response {
+    let json = q
+        .get("format")
+        .is_some_and(|s| s.trim().eq_ignore_ascii_case("json"));
+    let mut r = app.store.run(move |db| {
+            let denied = |n: u16, msg: &'static str| {
+                if json {
+                    status(n, json!({"allowed":false,"error":{"message":msg}}))
+                } else {
+                    Ok((StatusCode::from_u16(n).unwrap(), msg).into_response())
+                }
+            };
+            let Some(axum::Extension(k)) = policy else {
+                return denied(401, "Usage command requires an authenticated API key.");
+            };
+            let enabled: bool = db.query_row(
+                "SELECT allow_usage_command FROM api_keys WHERE id=?",
+                [&k.id],
+                |r| r.get(0),
+            )?;
+            if !enabled {
+                return denied(403, "Usage command is disabled for this API key.");
+            }
+            let Some(key) = account::key_record(db, &k.id)? else {
+                return denied(401, "Usage command requires an authenticated API key.");
+            };
+            let personal = if key["usageLimitEnabled"] == 1 {
+                account::limits(db, &k.id, &key)?
+            } else {
+                Value::Null
+            };
+            let mut providers = vec![];
+            if key["scopes"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|s| s == "self:account-quota" || s == "manage"))
+            {
+                let allowed = key["allowedConnections"].to_string();
+                providers = rows(
+                    db,
+                    "SELECT c.provider,c.id connection_id,s.window_key,s.remaining_percentage,s.next_reset_at FROM provider_connections c JOIN quota_snapshots s ON s.connection_id=c.id WHERE c.is_active=1 AND (json_array_length(?1)=0 OR c.id IN (SELECT value FROM json_each(?1))) AND s.id=(SELECT max(id) FROM quota_snapshots WHERE connection_id=c.id AND window_key=s.window_key) ORDER BY s.created_at DESC LIMIT 100",
+                    [allowed],
+                )?;
+            }
+            let selected = providers
+                .iter()
+                .find(|item| q.get("provider").is_none_or(|x| item["provider"] == *x));
+            if json {
+                return ok(
+                    json!({"allowed":true,"personal":personal,"provider":selected,"providers":providers}),
+                );
+            }
+            let mut lines = vec![];
+            for window in ["daily", "weekly", "fiveHour"] {
+                if let Some(limit) = personal[format!("{window}LimitUsd")].as_f64() {
+                    let spent = personal[format!("{window}SpentUsd")]
+                        .as_f64()
+                        .unwrap_or_default();
+                    lines.push(format!("{window}: {:.1}% used", spent / limit * 100.))
+                }
+            }
+            if lines.is_empty() {
+                lines.push("No personal usage limits configured for this API key.".to_string())
+            }
+            if let Some(v) = selected {
+                lines.push(format!(
+                    "\nProvider quota\n{} {}: {}% remaining",
+                    v["provider"].as_str().unwrap_or_default(),
+                    v["windowKey"].as_str().unwrap_or_default(),
+                    v["remainingPercentage"]
+                ))
+            }
+            Ok(format!("Personal quota\n{}", lines.join("\n")).into_response())
+    }).await.unwrap_or_else(internal);
+    r.headers_mut()
+        .insert("cache-control", HeaderValue::from_static("no-store"));
+    r
 }

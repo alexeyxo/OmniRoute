@@ -1,0 +1,101 @@
+route,method,rust_status,paired_status
+/api/chaos/run,POST,200 400,
+/api/compression/compare/verify,POST,200 400,400
+/api/copilot/chat,POST,200,200
+/api/cursor-cli/[...path],GET,200 401,
+/api/cursor-cli/[...path],POST,200,
+/api/github-skills,GET,200,
+/api/github-skills,POST,200,200
+/api/issue-agent/runs,GET,200,200
+/api/issue-agent/runs,POST,200 400,400
+/api/keys/import,POST,200 201 400 409,
+/api/modality-bridge/video/drilldown,DELETE,200,
+/api/modality-bridge/video/drilldown,GET,200 403 404,
+/api/modality-bridge/video/drilldown,POST,201,
+/api/modality-bridge/video/extract,POST,200,
+/api/oauth/[provider]/import-export,POST,200 400,400
+/api/oauth/[provider]/paste-credentials,POST,200 400,
+/api/oauth/codex/import-token,POST,200 400,400
+/api/oauth/codex/import,POST,200 400,200 400
+/api/oauth/cursor/login/cancel,POST,200,200
+/api/oauth/cursor/login/poll,POST,200 410,410
+/api/oauth/cursor/login/start,POST,200,
+/api/oauth/kiro/api-key,POST,200 400,400
+/api/oauth/trae/authorize-state,POST,200,
+/api/oauth/trae/import,GET,200,200
+/api/oauth/trae/import,POST,200,
+/api/playground/simulate-route,POST,200 400 404,200 400 404
+/api/plugins/marketplace/install,POST,201 409,
+/api/provider-models/validate-and-add,POST,201 400 409 422,
+/api/providers/[id]/chatgpt-web-codex-doctor,GET,200 404,404
+/api/providers/[id]/ping,POST,200 404,404
+/api/providers/[id]/refresh-token,POST,200 404,404
+/api/providers/agy-auth/import-bulk,POST,200,
+/api/providers/agy-auth/import,POST,200 400 409,400
+/api/providers/agy-auth/zip-extract,POST,200 400,200
+/api/providers/bulk,POST,200,
+/api/providers/claude-auth/import-bulk,POST,200,
+/api/providers/claude-auth/import,POST,200 400 409,400
+/api/providers/claude-auth/zip-extract,POST,200 400,200
+/api/providers/codex-auth/import-bulk,POST,200,
+/api/providers/codex-auth/import,POST,200 400 409,400
+/api/providers/codex-auth/zip-extract,POST,200 400,200
+/api/providers/command-code/auth/apply,POST,200 400 409,400
+/api/providers/command-code/auth/callback,POST,200 400 403,
+/api/providers/command-code/auth/start,POST,200,
+/api/providers/command-code/auth/status,GET,200 400,400
+/api/providers/command-code/auth/status,POST,200 400,400
+/api/providers/import,POST,200,
+/api/providers/zed/manual-import,POST,200,
+/api/services/cliproxy/accounts,GET,200,
+/api/settings/codex-wakeups,GET,200,200
+/api/settings/codex-wakeups,POST,200 201 202 409,
+/api/settings/transfer/export,POST,200 400,400
+/api/settings/transfer/import,POST,200 400,200 400
+/api/settings/transfer/preview,POST,200 400,200 400
+/api/skills/collect/chaos,POST,200 403,
+/api/skills/collect/detect,GET,200,
+/api/skills/collect/install,POST,200,200
+/api/skills/skillssh/install,POST,200,
+/api/token-health,POST,200,200
+/api/tools/traffic-inspector/export.har,GET,200,
+/api/tools/traffic-inspector/requests/[id]/annotation,PUT,200 404,404
+/api/tools/traffic-inspector/requests/[id],GET,200 404,404
+/api/tools/traffic-inspector/requests,DELETE,204,204
+/api/tools/traffic-inspector/requests,GET,200,200
+/api/tools/traffic-inspector/sessions/[id]/export.har,GET,200 404,404
+/api/tools/traffic-inspector/sessions/[id]/requests,POST,201 404,201 404
+/api/tools/traffic-inspector/sessions/[id],DELETE,204 404,204 404
+/api/tools/traffic-inspector/sessions/[id],GET,200 404,200 404
+/api/tools/traffic-inspector/sessions/[id],PATCH,200,200
+/api/tools/traffic-inspector/sessions,GET,200,200
+/api/tools/traffic-inspector/sessions,POST,201,
+/api/tunnels/ngrok,GET,200,
+/api/tunnels/ngrok,POST,200,
+/api/tunnels/tailscale/check,GET,200,
+/api/tunnels/tailscale/disable,POST,200,
+/api/tunnels/tailscale/enable,POST,200 403,
+/api/tunnels/tailscale/install,POST,200,
+/api/tunnels/tailscale/login,POST,200,
+/api/tunnels/tailscale,GET,200,
+/api/tunnels/tailscale/start-daemon,POST,200,
+/api/usage/codex-reset-credit,GET,200 400,400
+/api/usage/codex-reset-credit,POST,200 400,400
+/api/usage/glm-reset-card,GET,200 400,400
+/api/usage/glm-reset-card,POST,200 400,400
+/api/usage/om-usage,GET,200 403,
+/api/v0/management/api-call,POST,200 403 404,404
+/api/v0/management/auth-files,GET,200,200
+/api/v0/management/reset-quota,POST,200 404,404
+/api/v1/antigravity,POST,200 403,
+/api/v1/audio/translations,POST,200,
+/api/v1/images/edits,POST,200,
+/api/v1/images/upscale,POST,200,
+/api/v1/me/quota/[provider],GET,200 404,404
+/api/v1/me/quota/[provider],PATCH,200 400 404,404
+/api/v1/video-bridge/drilldown,DELETE,200,
+/api/v1/video-bridge/drilldown,GET,200 403 404,
+/api/v1/web/fetch,POST,200 400,
+/authorize,GET,200,
+/docs/api/search,GET,200,
+/embed/quota,GET,200 403,

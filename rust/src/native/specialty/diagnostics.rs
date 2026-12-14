@@ -74,7 +74,7 @@ async fn sync(app: App, v: Value) -> Result<Response> {
     }
     Ok(Json(json!({"results":results})).into_response())
 }
-async fn chat(app: &App, body: Value, pin: Option<&str>) -> Result<(StatusCode, Value)> {
+pub(super) async fn chat(app: &App, body: Value, pin: Option<&str>) -> Result<(StatusCode, Value)> {
     let mut req = Request::post("/v1/chat/completions")
         .header("content-type", "application/json")
         .header("x-client-name", "dashboard-test")
