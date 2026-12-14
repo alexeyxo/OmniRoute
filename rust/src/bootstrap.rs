@@ -311,6 +311,8 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     tx.execute_batch("CREATE TABLE IF NOT EXISTS native_oauth(state TEXT PRIMARY KEY,provider TEXT NOT NULL,challenge TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS native_cost(usage_id INTEGER PRIMARY KEY REFERENCES usage_history(id) ON DELETE CASCADE,cost REAL);
     CREATE TABLE IF NOT EXISTS native_requests(key_id TEXT,session TEXT,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS native_recent_conversations ON agentic_conversations(fingerprint_hash,last_seen_at DESC);
+    CREATE INDEX IF NOT EXISTS native_turn_hash ON conversation_turn_nodes(content_hash);
     CREATE INDEX IF NOT EXISTS idx_cl_session_tag ON call_logs(session_tag);
     CREATE INDEX IF NOT EXISTS idx_cl_session_time ON call_logs(session_tag,timestamp);
     CREATE INDEX IF NOT EXISTS idx_cl_correlation_time ON call_logs(correlation_id,timestamp);

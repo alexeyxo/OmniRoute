@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 
 export async function checkConversations({ api, base, cookie, dbs }) {
+  // Large histories should not require a full scan for an unseen prompt
+  // or a temporary sort of every conversation sharing the same fingerprint.
+  const plan = (sql, ...params) =>
+    dbs[0]
+      .prepare("EXPLAIN QUERY PLAN " + sql)
+      .all(...params)
+      .map((row) => row.detail)
+      .join("\n");
+  const probe = plan(
+    "SELECT EXISTS(SELECT 1 FROM conversation_turn_nodes WHERE content_hash IN (?,?,?))",
+    "first",
+    "middle",
+    "last"
+  );
+  assert.match(probe, /SEARCH .*native_turn_hash/);
+  const recent = plan(
+    "SELECT id,last_seen_at FROM agentic_conversations WHERE fingerprint_hash=? ORDER BY last_seen_at DESC LIMIT 500",
+    "fixture"
+  );
+  assert.match(recent, /SEARCH .*native_recent_conversations/);
+  assert.doesNotMatch(recent, /TEMP B-TREE/);
   const root = "conversations";
   const list = await import("../../src/app/api/conversations/route.ts");
   const detail = await import("../../src/app/api/conversations/[id]/route.ts");

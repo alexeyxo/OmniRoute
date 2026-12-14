@@ -125,20 +125,30 @@ fn candidates(db: &Connection, fingerprint: &str, turns: &[Entry]) -> Result<Vec
     if n == 0 {
         return Ok(vec![]);
     }
-    let mut stmt=db.prepare("SELECT c.id, (SELECT count(DISTINCT content_hash) FROM conversation_turn_nodes n
+    let probes = [
+        turns[0].digest.as_str(),
+        turns[(n - 1) / 2].digest.as_str(),
+        turns[n.saturating_sub(3)].digest.as_str(),
+    ];
+    // A new prompt commonly matches no stored node at all. An indexed miss
+    // rules out every candidate without probing the 500 most recent chains.
+    // A hit still needs the original fingerprint, recency and overlap checks.
+    if !db
+        .prepare_cached(
+            "SELECT EXISTS(SELECT 1 FROM conversation_turn_nodes WHERE content_hash IN (?1,?2,?3))",
+        )?
+        .query_row(probes, |row| row.get::<_, bool>(0))?
+    {
+        return Ok(vec![]);
+    }
+    let mut stmt=db.prepare_cached("SELECT c.id, (SELECT count(DISTINCT content_hash) FROM conversation_turn_nodes n
         WHERE n.conversation_id=c.id AND content_hash IN (?1,?2,?3)) hits
         FROM (SELECT id,last_seen_at FROM agentic_conversations WHERE fingerprint_hash=?4
         ORDER BY last_seen_at DESC LIMIT 500) c WHERE hits>0 ORDER BY hits DESC,c.last_seen_at DESC LIMIT 20")?;
     Ok(stmt
-        .query_map(
-            params![
-                turns[0].digest,
-                turns[(n - 1) / 2].digest,
-                turns[n.saturating_sub(3)].digest,
-                fingerprint
-            ],
-            |r| r.get(0),
-        )?
+        .query_map(params![probes[0], probes[1], probes[2], fingerprint], |r| {
+            r.get(0)
+        })?
         .collect::<rusqlite::Result<_>>()?)
 }
 
