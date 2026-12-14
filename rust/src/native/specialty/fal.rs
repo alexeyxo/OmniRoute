@@ -87,7 +87,7 @@ fn compile(d: &Value) -> Option<(Value, jsonschema::Validator)> {
     if schema.as_object()?.is_empty() {
         return None;
     }
-    let mut caps = json!({"category":d["metadata"]["category"],"kind":d["metadata"]["kind"].as_str().unwrap_or("inference"),"inputs":schema.get("properties").cloned().unwrap_or(json!({})),"required":arr(&schema["required"]),"transports":{"direct":true,"queue":paths.keys().any(|k|k.contains("{request_id}/status")),"stream":false,"realtime":false,"http-websocket":true},"transport_inputs":{}});
+    let mut caps = json!({"category":d["metadata"]["category"],"kind":d["metadata"]["kind"].as_str().unwrap_or("inference"),"inputs":schema.get("properties").cloned().unwrap_or(json!({})),"required":arr(&schema["required"]),"transports":{"direct":true,"queue":paths.keys().any(|k|k.contains("{request_id}/status")),"stream":false,"realtime":false,"http-websocket":true},"transport_inputs":{},"reasoning":{},"verification":"schema-validated"});
     if let Some((_, schema, _)) = socket::realtime(d) {
         caps["transports"]["realtime"] = json!(true);
         caps["transport_inputs"]["realtime"] = json!({"inputs":schema.get("properties").cloned().unwrap_or(json!({})),"required":arr(&schema["required"])});

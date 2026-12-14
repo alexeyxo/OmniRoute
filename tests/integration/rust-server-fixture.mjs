@@ -30,6 +30,7 @@ const listen = async (server) => {
   return server.address().port;
 };
 let modelReads = 0;
+export const resetCalls = [];
 const fixture = createServer(async (req, res) => {
   if (req.url === "/" || req.url === "/ask" || req.url.startsWith("/v1/tasks")) {
     let raw = "";
@@ -51,7 +52,113 @@ const fixture = createServer(async (req, res) => {
     return res.end(JSON.stringify(req.url === "/v1/tasks" && req.method === "GET" ? [task] : task));
   }
   const endpoint = req.url.split("?")[0].replace(/^\/fixture\//, "/");
+  if (
+    endpoint.endsWith("/rate-limit-reset-credits/consume") ||
+    endpoint.endsWith("/customer-package-reset/use")
+  ) {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    resetCalls.push(JSON.parse(raw));
+  }
+  if (endpoint === "/chatgpt.com/backend-api/codex/responses") {
+    req.resume();
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end('data: {"type":"response.completed"}\n\n');
+    return;
+  }
   const samples = {
+    "/api.stability.ai/v2beta/stable-image/upscale/fast": {
+      image:
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9kAAAAASUVORK5CYII=",
+    },
+    "/q.us-east-1.amazonaws.com/ListAvailableModels": { models: [{ modelId: "demo" }] },
+    "/www.googleapis.com/oauth2/v1/userinfo": {
+      email: "agy-test@example.org",
+      verified_email: true,
+      name: "Person",
+    },
+    "/oauth2.googleapis.com/token": { access_token: "local-google", expires_in: 300 },
+    "/cloudcode-pa.googleapis.com/v1internal:loadCodeAssist": {
+      cloudaicompanionProject: "test-project",
+      currentTier: { id: "legacy-tier" },
+    },
+    "/www.googleapis.com/oauth2/v2/userinfo": {
+      email: "agy-test@example.org",
+      verified_email: true,
+      name: "Person",
+    },
+    "/api/web_search": {
+      results: [{ title: "fixture", url: "https://example.org/", content: "hello" }],
+    },
+    "/ollama.com/api/web_search": {
+      results: [{ title: "fixture", url: "https://example.org/", content: "hello" }],
+    },
+    "/api/star/verify": {
+      login: "test",
+      pass: "osp1.sample.test",
+      expiresAt: "2030-01-01T00:00:00Z",
+    },
+    "/api.z.ai/api/monitor/usage/quota/limit": {
+      success: true,
+      code: 200,
+      data: {
+        planName: "pro plan",
+        limits: [
+          {
+            type: "CREDIT_LIMIT",
+            unit: 3,
+            number: 5,
+            percentage: 20,
+            usage: 1000,
+            currentValue: 200,
+            remaining: 800,
+          },
+        ],
+      },
+    },
+    "/api.notion.com/v1/search": { object: "list", results: [] },
+    "/api.jina.ai/v1/classify": { data: [{ index: 0, prediction: "b", score: 0.9 }] },
+    "/segment.jina.ai/": { chunks: ["hello"], num_chunks: 1 },
+    "/api.typesafe.ai/v1/systemone": { answers: [{ id: "demo" }] },
+    "/api.mistral.ai/v1/ocr": { pages: [{ index: 0, markdown: "hello" }] },
+    "/api.openai.com/v1/decisions": { answers: [{ id: "demo" }] },
+    "/api.firecrawl.dev/v2/map": { success: true, links: [{ url: "https://example.org/" }] },
+    "/api.fal.ai/v1/models": { models: [{ endpoint_id: "demo/app" }] },
+    "/fal.run/demo/app": { images: [{ url: "https://example.org/1.png" }] },
+    "/queue.fal.run/demo/app": {
+      request_id: "test123",
+      status_url: "https://queue.fal.run/demo/app/requests/test123/status",
+      response_url: "https://queue.fal.run/demo/app/requests/test123",
+      cancel_url: "https://queue.fal.run/demo/app/requests/test123/cancel",
+    },
+    "/queue.fal.run/demo/app/requests/test123/status": { status: "COMPLETED" },
+    "/queue.fal.run/demo/app/requests/test123/cancel": { status: "OK" },
+    "/queue.fal.run/demo/app/requests/test123": { result: "ok" },
+    "/chatgpt.com/backend-api/wham/usage": {
+      rate_limit: { primary_window: { used_percent: 10, limit_window_seconds: 18000 } },
+    },
+    "/chatgpt.com/backend-api/wham/rate-limit-reset-credits": {
+      credits: [{ credit_id: "a" }, { id: "b", status: "consumed" }],
+    },
+    "/chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume": { outcome: "reset" },
+    "/github.com/login/device/code": {
+      device_code: "fixture-code",
+      user_code: "TEST",
+      verification_uri: "https://github.com/login/device",
+      expires_in: 300,
+      interval: 5,
+    },
+    "/github.com/login/oauth/access_token": { access_token: "fixture-token", token_type: "bearer" },
+    "/radar.omniroute.online/api/star/verify": {
+      login: "test",
+      pass: "osp1.sample.test",
+      expiresAt: "2030-01-01T00:00:00Z",
+    },
+    "/v1/promotions/feedback": { ok: true },
+    "/v1/audio/translations": { text: "translated" },
+    "/api.openai.com/v1/audio/translations": { text: "translated" },
+    "/v1/images/edits": { data: [{ b64_json: "stage-image" }] },
+    "/api.openai.com/v1/images/edits": { data: [{ b64_json: "stage-image" }] },
     "/global/health": { healthy: true, version: "1.4.0" },
     "/prod.us-east-1.auth.desktop.kiro.dev/oauth/device/authorization": {
       verificationUriComplete: "https://example.org/verify",
@@ -87,6 +194,20 @@ const fixture = createServer(async (req, res) => {
       },
     },
   };
+  if (endpoint.startsWith("/api.z.ai/api/biz/customer-package-reset/"))
+    samples[endpoint] = {
+      success: true,
+      code: 200,
+      data: { weekResets: [], fiveHourResets: [{ recordId: 7 }] },
+    };
+  if (endpoint.endsWith("/user-auth-credential/whoami"))
+    samples[endpoint] = {
+      email: "test@example.org",
+      chatgpt_account_id: "acc",
+      chatgpt_user_id: "user",
+      chatgpt_plan_type: "plus",
+      chatgpt_account_is_fedramp: false,
+    };
   if (Object.hasOwn(samples, endpoint)) {
     req.resume();
     res.writeHead(200, { "content-type": "application/json" });
@@ -96,6 +217,7 @@ const fixture = createServer(async (req, res) => {
   if (req.url === "/v1/chat/completions") {
     let raw = "";
     for await (const chunk of req) raw += chunk;
+    if (raw.includes("slow-stage-one")) await delay(1200);
     if (raw.includes("omni_validation_")) {
       const reply = (v) => {
         res.writeHead(200, { "content-type": "application/json" });

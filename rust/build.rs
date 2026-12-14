@@ -61,21 +61,32 @@ fn index_docs() {
                 .or_else(|| body.lines().find_map(|l| l.strip_prefix("# ")))
                 .unwrap_or(&name)
                 .trim_matches(['"', '\'']);
-            let mut headings = String::new();
+            let mut headings = Vec::new();
             let mut fence = false;
             for line in body.lines() {
                 if line.trim_start().starts_with("```") {
                     fence = !fence
                 }
                 if !fence && line.starts_with("##") {
-                    headings.push_str(line.trim_start_matches('#').trim());
-                    headings.push(' ')
+                    headings.push(line.trim_start_matches('#').trim());
                 }
             }
             let slug = name.trim_end_matches(".md").trim_end_matches("/index");
+            let mut crumbs = vec!["Docs".to_string()];
+            let mut section = PathBuf::from("../docs");
+            for part in slug.split('/').take(slug.matches('/').count()) {
+                section.push(part);
+                let meta = section.join("meta.json");
+                let label = (!meta.is_symlink())
+                    .then(|| fs::read_to_string(meta).ok())
+                    .flatten()
+                    .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                    .and_then(|v| v["title"].as_str().map(str::to_owned))
+                    .unwrap_or_else(|| part.to_owned());
+                crumbs.push(label);
+            }
             pages.push(format!(
-                "(\"/docs/{slug}\",{title:?},{:?}),",
-                headings.to_lowercase()
+                "Doc{{url:\"/docs/{slug}\",title:{title:?},headings:&{headings:?},breadcrumbs:&{crumbs:?}}},"
             ))
         }
     }

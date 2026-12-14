@@ -11,6 +11,7 @@ pub(super) fn routes() -> Router<App> {
 }
 async fn endpoint(
     State(app): State<App>,
+    fixture: Option<axum::Extension<AudioFixturePort>>,
     method: Method,
     h: HeaderMap,
     uri: Uri,
@@ -39,7 +40,7 @@ async fn endpoint(
     let result = if path == "local-corpus" {
         corpus(app, method, data).await
     } else {
-        integration(app, method, path == "notion", data).await
+        integration(app, method, path == "notion", data, fixture).await
     };
     result.unwrap_or_else(internal)
 }
@@ -88,7 +89,13 @@ async fn corpus(app: App, m: Method, data: Value) -> Result<Response> {
         }}))
     }).await
 }
-async fn integration(app: App, m: Method, notion: bool, data: Value) -> Result<Response> {
+async fn integration(
+    app: App,
+    m: Method,
+    notion: bool,
+    data: Value,
+    fixture: Option<axum::Extension<AudioFixturePort>>,
+) -> Result<Response> {
     let (ns, key, title) = if notion {
         ("notion", "integration_token", "Notion")
     } else {
@@ -114,7 +121,10 @@ async fn integration(app: App, m: Method, notion: bool, data: Value) -> Result<R
             .trim_end_matches('/');
         let req = if notion {
             client
-                .post("https://api.notion.com/v1/search")
+                .post(native::fixture_url(
+                    "https://api.notion.com/v1/search",
+                    &fixture,
+                ))
                 .header("Notion-Version", "2022-06-28")
                 .json(&json!({"query":"test","page_size":1}))
         } else {

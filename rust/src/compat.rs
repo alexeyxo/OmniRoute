@@ -31,16 +31,12 @@ pub fn routes() -> Router<App> {
     r
 }
 async fn tags(State(app): State<App>, policy: Option<axum::Extension<keys::Policy>>) -> Response {
-    let r = models(State(app), policy).await;
-    if !r.status().is_success() {
-        return r;
-    }
-    let Ok(data) = to_bytes(r.into_body(), 32 * 1024 * 1024).await else {
-        return bad("Model list too large");
+    let snapshot = match app.current().await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
     };
-    let list: Value = serde_json::from_slice(&data).unwrap_or_default();
     let mut out = vec![];
-    for m in list["data"].as_array().into_iter().flatten() {
+    for m in visible_models(&snapshot, policy.as_deref()) {
         let Some(name) = m["id"].as_str() else {
             continue;
         };

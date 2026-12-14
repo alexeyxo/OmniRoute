@@ -146,6 +146,43 @@ impl Account<'_> {
         )
     }
 }
+// Project only the import metadata produced here. Storage can also contain secrets.
+fn public_import(
+    db: &Connection,
+    mut value: Value,
+    metadata: &Value,
+    replaced: bool,
+) -> Result<Value> {
+    let id = text(&value["id"]).to_owned();
+    let stored=db.query_row(
+        "SELECT created_at,updated_at,priority,backoff_level,consecutive_use_count,rate_limit_protection,max_concurrent,rate_limit_overrides_json,quota_window_thresholds_json FROM provider_connections WHERE id=?",
+        [&id], |row|crate::admin::row_value(row,false))?;
+    value.as_object_mut().unwrap().retain(|_, v| !v.is_null());
+    for k in [
+        "createdAt",
+        "updatedAt",
+        "priority",
+        "rateLimitOverrides",
+        "quotaWindowThresholds",
+    ] {
+        value[k] = stored[k].clone();
+    }
+    value["providerSpecificData"] = metadata.clone();
+    value["proxyEnabled"] = json!(true);
+    value["perKeyProxyEnabled"] = json!(false);
+    value["quotaVisible"] = json!(true);
+    if replaced {
+        for k in [
+            "maxConcurrent",
+            "backoffLevel",
+            "consecutiveUseCount",
+            "rateLimitProtection",
+        ] {
+            value[k] = stored[k].clone();
+        }
+    }
+    Ok(value)
+}
 type Issue = (u16, &'static str, &'static str);
 fn parse<'a>(
     p: &'a str,
@@ -210,9 +247,7 @@ fn parse<'a>(
             }
             a.data["workspaceId"] = json!(workspace);
             let u = first(&auth["chatgpt_user_id"], &c["sub"]);
-            if !u.is_empty() {
-                a.data["chatgptUserId"] = json!(u)
-            }
+            a.data["chatgptUserId"] = json!((!u.is_empty()).then_some(u));
             a.expires = claims(a.access)["exp"]
                 .as_i64()
                 .or(c["exp"].as_i64())
@@ -238,6 +273,26 @@ fn parse<'a>(
                 ));
             }
             a.expires = time(&t["expiresAt"]);
+            for field in [
+                "accountUUID",
+                "organizationUUID",
+                "organizationName",
+                "organizationType",
+                "rateLimitTier",
+                "subscriptionType",
+                "bootstrapEmail",
+            ] {
+                a.data[field] = json!(t[field].as_str());
+            }
+            a.data["scopes"] = json!(
+                t["scopes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .collect::<Vec<_>>()
+            );
+            a.data["cliUserID"] = json!(keys::secret::fingerprint(&Uuid::new_v4().to_string()));
             if a.email.is_empty() && !overwrite {
                 return Err((
                     409,
@@ -268,6 +323,7 @@ fn parse<'a>(
                     "missing_refresh_token",
                 ));
             }
+            a.data = json!({"autoSync":true,"clientProfile":"cli","tokenType":t["token_type"].as_str().unwrap_or("Bearer"),"authMethod":t["auth_method"].as_str(),"oauthClient":"builtin","projectId":t["project_id"].as_str().or(d["project_id"].as_str()),"tier":t["tier"].as_str().unwrap_or("legacy-tier"),"importedAt":now()});
             a.expires = time(&t["expiry"])
                 .or_else(|| time(&t["expiry_date"]))
                 .or_else(|| time(&t["expires_at"]));
@@ -445,9 +501,20 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
                 }
                 errors.push(json!({"index":index,"name":e["name"],"message":message}))
             }
-            Ok(a) => {
+            Ok(mut a) => {
                 let new = prior.is_none();
+                if new {
+                    a.priority = db.query_row(
+                        "SELECT count(*)+1 FROM provider_connections WHERE provider=?",
+                        [p],
+                        |r| r.get(0),
+                    )?;
+                }
+                if p=="claude" && let Some(id)=&prior && let Some(existing)=db.query_row("SELECT json_extract(provider_specific_data,'$.cliUserID') FROM provider_connections WHERE id=?",[id],|r|r.get::<_,Option<String>>(0))?{
+                    a.data["cliUserID"]=json!(existing);
+                }
                 let c = a.save(db, &i.app, prior)?;
+                let c = public_import(db, c, &a.data, !new)?;
                 if !many {
                     return ok(json!({"created":new,"connection":c}));
                 }

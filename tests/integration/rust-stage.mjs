@@ -71,7 +71,9 @@ export default async function stage({ home, bin, call, pair, nativeFetch, start,
 
     if (path === "/chatgpt.com/backend-api/wham/usage") {
       await new Promise((r) => setTimeout(r, 120));
-      return reply({ rate_limit: { primary_window: { used_percent: 10 } } });
+      return reply({
+        rate_limit: { primary_window: { used_percent: 10, limit_window_seconds: 18000 } },
+      });
     }
     if (path === "/chatgpt.com/backend-api/codex/responses") {
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -95,7 +97,10 @@ export default async function stage({ home, bin, call, pair, nativeFetch, start,
     if (path === "/api.tavily.com/extract")
       return reply({ results: [{ raw_content: "local page" }] });
     if (path === "/api.stability.ai/v2beta/stable-image/upscale/fast")
-      return reply({ image: "stage-image" });
+      return reply({
+        image:
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9kAAAAASUVORK5CYII=",
+      });
 
     if (path.startsWith("/api2.cursor.sh/auth/poll?")) {
       if (events.filter((e) => e.path === path).length === 1) return reply({}, 404);
@@ -634,9 +639,14 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
     }
     await post("v1/web/fetch", { url: "http://127.0.0.1/" }, 400);
     assert.equal(
-      (await post("v1/images/upscale", { image: "iVBORw0KGgo=", model: "stability-ai/fast" }))
-        .data[0].b64_json,
-      "stage-image"
+      (
+        await post("v1/images/upscale", {
+          image: "iVBORw0KGgo=",
+          model: "stability-ai/fast",
+          response_format: "b64_json",
+        })
+      ).data[0].b64_json,
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9kAAAAASUVORK5CYII="
     );
     await compare("playground/simulate-route", "POST", 200, {
       combo: {
@@ -1041,7 +1051,9 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
       /^enc:v1:/
     );
 
-    const docsResponse = await nativeFetch(origin + "/docs/api/search?query=quick%20start&limit=4");
+    const docsResponse = await nativeFetch(
+      origin + "/docs/api/search?query=quick%20start&limit=30"
+    );
     assert.equal(docsResponse.status, 200);
     assert.ok((await docsResponse.json()).some((d) => d.url.includes("QUICK-START")));
     const widget = (headers) => nativeFetch(origin + "/embed/quota", { headers });

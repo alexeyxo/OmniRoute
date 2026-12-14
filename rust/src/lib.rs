@@ -174,12 +174,25 @@ async fn authenticate(State(app): State<App>, req: Request, next: Next) -> Respo
         .insert("x-omniroute-backend", HeaderValue::from_static("rust"));
     r
 }
+// Health, Gemini and routing use only configured models. The public OpenAI
+// list and dashboard picker also show keyless defaults on a fresh install.
 fn visible_models(s: &Snapshot, policy: Option<&keys::Policy>) -> Vec<Value> {
+    model_rows(s, policy, false)
+}
+fn model_rows(s: &Snapshot, policy: Option<&keys::Policy>, include_defaults: bool) -> Vec<Value> {
     if let Some(names) = policy.and_then(|p| p.quotas.models.as_ref()) {
         let created = routing::timestamp();
         return names.iter().filter(|name|policy.is_none_or(|p|p.restrictions.visible(true)&&p.allows_combo(name))).map(|name|json!({"id":name,"object":"model","created":created,"owned_by":"combo","root":name,"parent":null,"permission":[]})).collect();
     }
-    let mut data = s.routes.catalog(&s.combos);
+    let mut data = if include_defaults
+        && s.default_catalog
+        && policy
+            .is_none_or(|p| p.connections.is_empty() && p.groups.is_none() && p.provider.is_none())
+    {
+        catalog::defaults(s)
+    } else {
+        s.routes.catalog(&s.combos)
+    };
     let mut seen = std::collections::HashSet::new();
     data.retain(|row| {
         let id = row["id"].as_str().unwrap_or_default();
@@ -216,7 +229,7 @@ fn visible_models(s: &Snapshot, policy: Option<&keys::Policy>) -> Vec<Value> {
 }
 async fn models(State(app): State<App>, policy: Option<axum::Extension<keys::Policy>>) -> Response {
     match app.current().await {
-        Ok(s) => Json(json!({"object":"list","data":visible_models(&s,policy.as_deref())}))
+        Ok(s) => Json(json!({"object":"list","data":model_rows(&s,policy.as_deref(),true)}))
             .into_response(),
         Err(e) => internal(e),
     }
@@ -311,6 +324,7 @@ fn build_state(
         shared,
         store,
         snapshot: RwLock::new(Arc::new(Snapshot {
+            default_catalog: false,
             routes,
             combos,
             reasoning: vec![],

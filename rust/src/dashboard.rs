@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub struct Snapshot {
+    pub default_catalog: bool,
     pub reasoning: Vec<Value>,
     pub capabilities: BTreeMap<String, Value>,
     pub filters: BTreeMap<String, Value>,
@@ -358,6 +359,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         aliases.extend(m);
     }
     Ok(Snapshot {
+        default_catalog:native && providers.is_empty() && custom.is_empty() && combos.is_empty() && !db.query_row("SELECT EXISTS(SELECT 1 FROM provider_connections) OR EXISTS(SELECT 1 FROM key_value WHERE namespace='modelCompatOverrides')",[],|r|r.get::<_,bool>(0))?,
         reasoning: if native {
             crate::reasoning::enabled(db)?
         } else {

@@ -1,4 +1,4 @@
-import { comparedResponses } from "./rust-evidence.mjs";
+import { comparedResponses, paired } from "./rust-evidence.mjs";
 // Exercise each runtime against a local identity provider and a fresh signing key.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -273,6 +273,8 @@ export async function checkFederation({
       await flow({ sub: "someone", email: "Verified@example.org", email_verified: true });
       await flow();
     }
+    paired("GET", "/api/auth/oidc/login", 307);
+    paired("GET", "/api/auth/oidc/callback", 307);
     console.log("SSO discovery and 14 OIDC flows per runtime passed with signed loopback tokens");
   } finally {
     server.closeAllConnections();

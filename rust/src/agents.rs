@@ -68,6 +68,30 @@ pub fn runtime(id: &str, binary: &str) -> Value {
     let runnable = path.is_some();
     json!({"id":id,"name":id,"toolId":id,"binary":binary,"installed":path.is_some(),"runnable":runnable,"commandPath":path,"command":binary,"protocol":"stdio","spawnArgs":[],"isCustom":false})
 }
+pub(crate) fn cli_availability<'a>(id: &str, items: &'a Value) -> (Value, Option<&'a str>) {
+    let binaries = items.as_array().unwrap();
+    let command = binaries
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|bin| installed(bin).is_some())
+        .or_else(|| binaries.first().and_then(Value::as_str));
+    let found = command.map(|bin| runtime(id, bin));
+    let available = found.as_ref().is_none_or(|r| r["installed"] == true);
+    let runnable = found.as_ref().is_none_or(|r| r["runnable"] == true);
+    let reason = if command.is_none() {
+        Some("not_required")
+    } else if !available {
+        Some("not_found")
+    } else if !runnable {
+        Some("not_executable")
+    } else {
+        None
+    };
+    (
+        json!({"installed":available,"runnable":runnable,"command":command,"reason":reason}),
+        command,
+    )
+}
 async fn cli_status(path: &str) -> Response {
     let commands = billing::PUBLIC["commands"].as_object().unwrap();
     let detail = path.strip_prefix("/api/cli-tools/runtime/");
@@ -76,25 +100,10 @@ async fn cli_status(path: &str) -> Response {
         if detail.is_some_and(|wanted| wanted != id) {
             continue;
         }
-        let binaries = items.as_array().unwrap();
-        let command = binaries
-            .iter()
-            .filter_map(Value::as_str)
-            .find(|bin| installed(bin).is_some())
-            .or_else(|| binaries.first().and_then(Value::as_str));
-        let found = command.map(|bin| runtime(id, bin));
-        let available = found.as_ref().is_none_or(|r| r["installed"] == true);
-        let runnable = found.as_ref().is_none_or(|r| r["runnable"] == true);
-        let reason = if command.is_none() {
-            Some("not_required")
-        } else if !available {
-            Some("not_found")
-        } else if !runnable {
-            Some("not_executable")
-        } else {
-            None
-        };
-        let mut row = json!({"installed":available,"runnable":runnable,"command":command,"commandPath":command.filter(|_|available),"reason":reason});
+        let (mut row, command) = cli_availability(id, items);
+        row["commandPath"] = json!(command.filter(|_| row["installed"] == true));
+        let available = row["installed"] == true;
+        let runnable = row["runnable"] == true;
         if detail.is_some() {
             row["toolId"] = json!(id);
             row["runtimeMode"] = json!("auto");

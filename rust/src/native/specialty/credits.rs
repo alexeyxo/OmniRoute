@@ -275,6 +275,87 @@ fn card(r: &Value, kind: &str) -> Option<Value> {
 fn valid_glm(v: &Value) -> bool {
     v["success"] == true && (v["code"] == 0 || v["code"] == 200)
 }
+fn glm_usage(v: &Value) -> Option<Value> {
+    if !valid_glm(v) {
+        return None;
+    }
+    let data = &v["data"];
+    let mut quotas = json!({});
+    let mut resettable = false;
+    for row in data["limits"].as_array()? {
+        let number = |name: &str| {
+            row[name]
+                .as_f64()
+                .or_else(|| row[name].as_str()?.parse().ok())
+                .filter(|n| n.is_finite())
+        };
+        let reset = number("nextResetTime")
+            .filter(|n| *n > 0.)
+            .and_then(|n| chrono::DateTime::from_timestamp_millis(n as i64))
+            .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+        let percent = number("percentage").unwrap_or_default().clamp(0., 100.);
+        let kind = string(&row["type"]).to_uppercase();
+        if matches!(kind.as_str(), "TOKENS_LIMIT" | "CREDIT_LIMIT") {
+            let unit = number("unit").unwrap_or_default() as u64;
+            let n = number("number").unwrap_or_default() as u64;
+            let weekly = match (unit, n) {
+                (3, 5) => false,
+                (6, 1) | (4, 7) | (3, 168..) => true,
+                _ => !quotas["session"].is_null(),
+            };
+            let (key, label) = if weekly {
+                ("weekly", "Weekly Quota")
+            } else {
+                ("session", "5 Hours Quota")
+            };
+            let absolute = number("usage").filter(|n| *n > 0.);
+            let used = absolute
+                .and_then(|_| number("currentValue"))
+                .unwrap_or(percent);
+            let remaining = absolute
+                .and_then(|_| number("remaining"))
+                .unwrap_or(100. - percent);
+            let details=arr(&row["models"]).iter().map(|m|json!({"name":string(&m["model"]),"used":m["percentage"].as_f64().unwrap_or_default()})).collect::<Vec<_>>();
+            quotas[key] = json!({"used":used,"total":absolute.unwrap_or(100.),"remaining":remaining,"remainingPercentage":100.-percent,"resetAt":reset,"displayName":label,"unlimited":false,"details":details});
+            resettable = true;
+        } else if kind == "TIME_LIMIT" {
+            let total = number("usage")
+                .or_else(|| number("total"))
+                .unwrap_or_default();
+            let remaining = number("remaining").unwrap_or(100. - percent);
+            let used = number("currentValue").unwrap_or_else(|| (total - remaining).max(0.));
+            let left = if total > 0. {
+                (remaining / total * 100.).clamp(0., 100.)
+            } else {
+                0.
+            };
+            quotas["mcp_monthly"] = json!({"used":used,"total":total,"remaining":remaining,"remainingPercentage":left,"resetAt":reset,"displayName":"Monthly","unlimited":false});
+            if let Some(items) = row["usageDetails"].as_array() {
+                quotas["mcp_monthly"]["details"]=json!(items.iter().map(|m|json!({"name":m["modelCode"].as_str().or(m["name"].as_str()).unwrap_or("usage"),"used":m["usage"].as_f64().unwrap_or_default()})).collect::<Vec<_>>());
+            }
+        }
+    }
+    let plan = data["planName"]
+        .as_str()
+        .or(data["level"].as_str())
+        .map(|s| {
+            s.split_whitespace()
+                .filter(|s| !s.eq_ignore_ascii_case("plan"))
+                .map(|word| {
+                    let mut chars = word.chars();
+                    chars.next().unwrap().to_uppercase().to_string()
+                        + &chars.as_str().to_lowercase()
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .filter(|s| !s.is_empty());
+    let mut usage = json!({"quotas":quotas,"plan":plan});
+    if !resettable {
+        usage["bankedResetCredits"] = json!(0);
+    }
+    Some(usage)
+}
 async fn credits(
     State(app): State<App>,
     fixture: Fixture,
@@ -336,6 +417,7 @@ async fn credits(
     let slot = sha2::Sha256::digest(id.as_bytes())[0] as usize % locks.len();
     let _lock = locks[slot].lock().await;
     let stamp = keys::secret::fingerprint(&json!([id, key]).to_string());
+    let selection = keys::secret::fingerprint(selected);
     let lookup = stamp.clone();
     if m == Method::POST {
         match app
@@ -343,7 +425,16 @@ async fn credits(
             .run(move |db| panel::getv(db, "credit_receipt", &lookup))
             .await
         {
-            Ok(receipt) if !receipt.is_null() => return Json(receipt).into_response(),
+            Ok(record) if !record.is_null() => {
+                if glm && record.get("selection").is_some_and(|v| *v != selection) {
+                    return err(
+                        409,
+                        "idempotency_key_conflict",
+                        "This idempotency key is already bound to a different reset-card selection.",
+                    );
+                }
+                return Json(record.get("receipt").cloned().unwrap_or(record)).into_response();
+            }
             Err(e) => return internal(e),
             _ => {}
         }
@@ -385,9 +476,7 @@ async fn credits(
         let mut payload = json!({"ok":true,"availableCount":cards.len(),"credits":cards});
         if glm {
             for k in ["lastFiveHourResetAt", "lastWeekResetAt"] {
-                if let Some(s) = body["data"][k].as_str() {
-                    payload[k] = json!(s)
-                }
+                payload[k] = json!(body["data"][k].as_str());
             }
         }
         return Json(payload).into_response();
@@ -437,10 +526,63 @@ async fn credits(
     } else {
         return upstream();
     };
-    let receipt = json!({"ok":true,"outcome":outcome,"refreshPending":true});
+    // Persist the successful redemption before the optional usage refresh. A retry
+    // after an interrupted refresh must never consume a second credit.
+    let mut receipt = json!({"ok":true,"outcome":outcome,"refreshPending":true});
+    let pending = json!({"selection":selection,"receipt":receipt});
+    let receipt_id = stamp.clone();
+    if let Err(e) = app
+        .store
+        .run(move |db| panel::put(db, "credit_receipt", &receipt_id, &pending))
+        .await
+    {
+        return internal(e);
+    }
+    let quota_url = if !glm {
+        CODEX
+    } else if list.starts_with("https://open.bigmodel.cn/") {
+        "https://open.bigmodel.cn/api/monitor/usage/quota/limit"
+    } else {
+        "https://api.z.ai/api/monitor/usage/quota/limit"
+    };
+    if let Ok((s, usage)) = fetch(a.request(&c, Method::GET, quota_url, &fixture)).await
+        && s.is_success()
+    {
+        let refreshed = if glm {
+            let mut parsed = glm_usage(&usage);
+            if let Some(data) = &mut parsed
+                && data["bankedResetCredits"].is_null()
+                && let Ok((status, updated)) =
+                    fetch(a.request(&c, Method::GET, list, &fixture)).await
+                && status.is_success()
+                && valid_glm(&updated)
+                && let (Some(short), Some(week)) = (
+                    updated["data"]["fiveHourResets"].as_array(),
+                    updated["data"]["weekResets"].as_array(),
+                )
+            {
+                data["bankedResetCredits"] = json!(
+                    short.iter().filter_map(|r| card(r, "FIVE_HOUR")).count()
+                        + week.iter().filter_map(|r| card(r, "WEEK")).count()
+                );
+            }
+            parsed
+        } else {
+            let converted = crate::bridge::codex_usage(&usage);
+            (converted["quotas"] != json!({})).then_some(converted)
+        };
+        if let Some(usage) = refreshed {
+            receipt = json!({"ok":true,"outcome":outcome,"usage":usage});
+        }
+    }
     app.store
         .run(move |db| {
-            panel::put(db, "credit_receipt", &stamp, &receipt)?;
+            panel::put(
+                db,
+                "credit_receipt",
+                &stamp,
+                &json!({"selection":selection,"receipt":receipt}),
+            )?;
             Ok(Json(receipt).into_response())
         })
         .await

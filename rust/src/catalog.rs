@@ -253,33 +253,83 @@ pub(crate) fn versioned(mut body: Value, version: String) -> Response {
     ([("x-model-catalog-version", version)], Json(body)).into_response()
 }
 
-// /api/models/catalog is grouped for the model picker. /api/models stays flat.
-pub(super) async fn grouped(State(app): State<App>) -> Response {
-    use std::collections::HashSet;
-    app.store.run(|db|{
-        let mut stmt=db.prepare("SELECT DISTINCT provider FROM provider_connections")?;
-        let providers=stmt.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<HashSet<_>>>()?;
-        let mut groups=SNAPSHOT["catalog"].as_object().unwrap().clone();
-        for group in groups.values_mut(){
-            let id=group.as_object_mut().unwrap().remove("id").unwrap_or_default();
-            group["active"]=json!(id.as_str().is_some_and(|s|providers.contains(s)));
+// Public, keyless defaults are generated from the offline reference, never operator data.
+pub(super) fn defaults(s: &Snapshot) -> Vec<Value> {
+    static MODELS: std::sync::LazyLock<Vec<Value>> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../schema/default-models.json"))
+            .expect("default model metadata")
+    });
+    let created = routing::timestamp();
+    let blocked = s.settings.get("blockedProviders").and_then(Value::as_array);
+    MODELS
+        .iter()
+        .filter(|m| {
+            !blocked.is_some_and(|list| {
+                list.iter().any(|blocked| {
+                    let prefix = m["id"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .split('/')
+                        .next()
+                        .unwrap_or_default();
+                    blocked == &m["owned_by"] || blocked == prefix
+                })
+            })
+        })
+        .map(|m| {
+            let mut row = m.clone();
+            row["created"] = json!(created);
+            row
+        })
+        .collect()
+}
+
+// The picker groups the same public rows as /v1, including model capabilities.
+// Never expose a disabled provider just because it appears in the static registry.
+pub(super) async fn grouped(
+    State(app): State<App>,
+    policy: Option<axum::Extension<keys::Policy>>,
+) -> Response {
+    let s = match app.current().await {
+        Ok(s) => s,
+        Err(e) => return internal(e),
+    };
+    let mut groups = BTreeMap::<String, Value>::new();
+    for row in model_rows(&s, policy.as_deref(), true) {
+        let owner = row["owned_by"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .unwrap_or("unknown");
+        let bucket=groups.entry(owner.to_owned()).or_insert_with(||json!({"provider":SNAPSHOT["names"][owner].as_str().unwrap_or(owner),"active":owner!="unknown","models":[]}));
+        let name = ["name", "root", "id"]
+            .iter()
+            .find_map(|k| row[*k].as_str().filter(|s| !s.is_empty()));
+        let mut entry = json!({"id":row["id"],"name":name,"type":row["type"].as_str().unwrap_or("chat"),"custom":row["custom"]==true});
+        if row["free"] == true {
+            entry["free"] = json!(true);
         }
-        for (id,models) in dashboard::values(db,"customModels")? {
-            let alias=SNAPSHOT["aliases"][&id].as_str().unwrap_or(&id);
-            let group=groups.entry(alias.to_string()).or_insert_with(||json!({
-                "provider":SNAPSHOT["names"][&id].as_str().unwrap_or(alias),
-                "active":providers.contains(&id),"models":[]
-            }));
-            let entries=group["models"].as_array_mut().unwrap();
-            let mut seen:HashSet<String>=entries.iter().filter_map(|m|m["id"].as_str().map(str::to_owned)).collect();
-            for model in models.as_array().into_iter().flatten(){
-                let Some(name)=model["id"].as_str() else{continue};
-                let full=format!("{alias}/{name}");
-                if seen.insert(full.clone()){
-                    entries.push(json!({"id":full,"name":model["name"].as_str().filter(|s|!s.is_empty()).unwrap_or(name),"type":"chat","custom":model["source"]!="imported"}));
-                }
+        for k in [
+            "subtype",
+            "capabilities",
+            "context_length",
+            "max_output_tokens",
+            "input_modalities",
+            "output_modalities",
+            "supported_endpoints",
+        ] {
+            if !row[k].is_null() {
+                entry[k] = row[k].clone();
             }
         }
-        Ok(versioned(json!({"catalog":groups}),price_sync::catalog_version(db)?))
-    }).await.unwrap_or_else(internal)
+        bucket["models"].as_array_mut().unwrap().push(entry);
+    }
+    app.store
+        .run(move |db| {
+            Ok(versioned(
+                json!({"catalog":groups}),
+                price_sync::catalog_version(db)?,
+            ))
+        })
+        .await
+        .unwrap_or_else(internal)
 }

@@ -18,6 +18,11 @@ pub fn request(
         .as_array()
         .filter(|v| !v.is_empty());
     match name {
+        "ollama-search" => app
+            .client
+            .post(base)
+            .bearer_auth(token)
+            .json(&json!({"query":query,"max_results":limit})),
         "serper-search" => {
             let mut data = json!({"q":query,"num":limit});
             if let Some(c) = country {

@@ -1,5 +1,6 @@
 // Invoked by rust-dashboard-auth.mjs --webauthn. All credentials live in
 // Chromium's disposable CTAP2 authenticator and the two isolated test stores.
+import { paired } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 
@@ -244,6 +245,9 @@ export async function webAuthn({
         ref.exec("DELETE FROM passkeys");
       }
     }
+    // Each server registered a real CTAP2 credential which the opposite server verified.
+    paired("POST", "/api/auth/passkey/register/verify", 200);
+    paired("POST", "/api/auth/passkey/login/verify", 200);
     setting("passkeyMode", "off");
     console.log(
       "WebAuthn passed in Chromium, TypeScript ↔ Rust COSE exchange, replay, MFA and revocation"

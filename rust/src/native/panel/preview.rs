@@ -160,10 +160,10 @@ fn stream(i: &Input) -> Result<Response> {
         data["sequence_number"] = seq.into();
         out.push_str(&format!("event: {name}\ndata: {data}\n\n"))
     };
-    let mut response = json!({"id":format!("resp_{ts}"),"object":"response","created_at":ts/1000,"status":"in_progress","background":false,"error":null,"output":[],"usage":null});
+    let mut response = json!({"id":format!("resp_{ts}"),"object":"response","created_at":ts/1000,"status":"in_progress","background":false,"error":null,"output":[]});
     let mut started = false;
     let mut content = String::new();
-    let id = format!("msg_{ts}");
+    let id = format!("msg_resp_{ts}_0");
     let mut calls = crate::translate::ToolCalls::default();
     let mut msg =
         json!({"type":"message","id":id,"status":"in_progress","role":"assistant","content":[]});
@@ -188,13 +188,13 @@ fn stream(i: &Input) -> Result<Response> {
                 );
                 send(
                     "response.content_part.added",
-                    json!({"output_index":0,"content_index":0,"item_id":id,"part":{"type":"output_text","text":"","annotations":[]}}),
+                    json!({"output_index":0,"content_index":0,"item_id":id,"part":{"type":"output_text","text":"","annotations":[],"logprobs":[]}}),
                 )
             }
             content.push_str(text);
             send(
                 "response.output_text.delta",
-                json!({"item_id":id,"output_index":0,"content_index":0,"delta":text}),
+                json!({"item_id":id,"output_index":0,"content_index":0,"delta":text,"logprobs":[]}),
             )
         }
         if delta["tool_calls"].is_array() {
@@ -206,10 +206,10 @@ fn stream(i: &Input) -> Result<Response> {
     }
     let mut items = vec![];
     if !content.is_empty() {
-        let part = json!({"text":content,"type":"output_text","annotations":[]});
+        let part = json!({"text":content,"type":"output_text","annotations":[],"logprobs":[]});
         send(
             "response.output_text.done",
-            json!({"item_id":id,"output_index":0,"content_index":0,"text":content}),
+            json!({"item_id":id,"output_index":0,"content_index":0,"text":content,"logprobs":[]}),
         );
         send(
             "response.content_part.done",
@@ -230,6 +230,9 @@ fn stream(i: &Input) -> Result<Response> {
             json!({"item":item,"output_index":items.len()}),
         );
         items.push(item)
+    }
+    if response.get("usage").is_none() {
+        response["usage"] = Value::Null;
     }
     response["output"] = json!(items);
     response["status"] = json!("completed");

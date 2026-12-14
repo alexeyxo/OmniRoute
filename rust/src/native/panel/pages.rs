@@ -1,5 +1,11 @@
 use super::*;
-const DOCS: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/docs.rs"));
+struct Doc {
+    url: &'static str,
+    title: &'static str,
+    headings: &'static [&'static str],
+    breadcrumbs: &'static [&'static str],
+}
+const DOCS: &[Doc] = include!(concat!(env!("OUT_DIR"), "/docs.rs"));
 pub(super) async fn search(Query(q): Query<Params>) -> Response {
     let term = q
         .get("query")
@@ -14,32 +20,73 @@ pub(super) async fn search(Query(q): Query<Params>) -> Response {
         .and_then(|s| s.parse::<usize>().ok())
         .unwrap_or(20)
         .min(100);
+    let tokens = term.split_whitespace().collect::<Vec<_>>();
     let mut results = vec![];
-    for &(url, title, headings) in DOCS {
-        let name = title.to_lowercase();
-        let weight = if name == term {
-            0
-        } else if name.contains(&term) {
+    for page in DOCS {
+        let name = page.title.to_lowercase();
+        let heading = page
+            .headings
+            .iter()
+            .filter_map(|&h| {
+                let lower = h.to_lowercase();
+                if lower == term {
+                    Some((0, h))
+                } else if lower.contains(&term) {
+                    Some((2, h))
+                } else if tokens.iter().all(|t| lower.contains(t)) {
+                    Some((4, h))
+                } else {
+                    None
+                }
+            })
+            .min_by_key(|(rank, _)| *rank);
+        let title_rank = if name == term {
             1
-        } else if term
-            .split_whitespace()
-            .all(|t| name.contains(t) || headings.contains(t))
-        {
-            2
+        } else if name.contains(&term) {
+            3
+        } else if tokens.iter().all(|t| name.contains(t)) {
+            5
         } else {
-            continue;
+            6
         };
-        results.push((weight, url, title));
+        let rank = heading.map_or(title_rank, |(r, _)| r.min(title_rank));
+        if rank < 6 {
+            results.push((rank, page, heading));
+        }
     }
-    results.sort_unstable();
-    Json(
-        results
-            .into_iter()
-            .take(limit)
-            .map(|(_, url, title)| json!({"type":"page","id":url,"url":url,"content":title}))
-            .collect::<Vec<_>>(),
-    )
-    .into_response()
+    results.sort_by_key(|(rank, page, _)| (*rank, page.url));
+    let mut rows = vec![];
+    for (_, page, heading) in results {
+        if rows.len() >= limit {
+            break;
+        }
+        let url = page.url;
+        rows.push(json!({"type":"page","id":url,"url":url,"content":page.title,"breadcrumbs":page.breadcrumbs}));
+        if let Some((_, h)) = heading
+            && rows.len() < limit
+        {
+            let slug = h
+                .to_lowercase()
+                .chars()
+                .filter(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | ' '))
+                .collect::<String>()
+                .replace(' ', "-");
+            let text = h
+                .split_whitespace()
+                .map(|word| {
+                    let escaped = escape(word);
+                    if tokens.contains(&word.to_lowercase().as_str()) {
+                        format!("<mark>{escaped}</mark>")
+                    } else {
+                        escaped
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            rows.push(json!({"type":"heading","id":format!("{url}-1"),"url":format!("{url}#{slug}"),"content":text}));
+        }
+    }
+    Json(rows).into_response()
 }
 fn origin(raw: &str, referer: bool) -> Option<String> {
     if raw.contains(['*', '\\']) || raw.chars().any(char::is_whitespace) {

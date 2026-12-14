@@ -110,6 +110,19 @@ async fn plan(State(app): State<App>, h: HeaderMap, uri: Uri, Json(v): Json<Valu
     reply[if collect { "ok" } else { "allOk" }] = json!(ok);
     Json(reply).into_response()
 }
+fn tool_match(id: &str, text: &str) -> bool {
+    let aliases: &[&str] = match id {
+        "claude" => &["anthropic"],
+        "codex" => &["openai", "gpt"],
+        "hermes" => &["nous-research"],
+        "hermes-agent" => &["hermes"],
+        "whycodes" => &["why-codes"],
+        "droid" => &["factory-ai"],
+        "devin" => &["cognition"],
+        _ => &[],
+    };
+    text.contains(id) || aliases.iter().any(|alias| text.contains(alias))
+}
 async fn search(
     State(app): State<App>,
     h: HeaderMap,
@@ -181,24 +194,40 @@ async fn search(
     } else {
         let mut tools = json!({});
         let mut installed = vec![];
-        for t in arr(&panel::CATALOG["tools"]) {
-            let id = string(&t["id"]);
-            let command = arr(&t["commands"])
-                .iter()
-                .filter_map(Value::as_str)
-                .find(|s| segment(s) && services::local::find(s).is_some());
-            if command.is_some() {
-                installed.push(id)
+        for (id, items) in billing::PUBLIC["commands"].as_object().unwrap() {
+            let (row, _) = crate::agents::cli_availability(id, items);
+            if row["installed"] == true {
+                installed.push(id.as_str());
             }
-            tools[id] = json!({"installed":command.is_some(),"runnable":command.is_some(),"command":command,"reason":if command.is_none(){Some("not_installed")}else{None}})
+            tools[id] = row;
         }
+        let matched = |tool: &str, skill: &Value| {
+            let repo = string(&skill["fullName"]);
+            json!({"toolId":tool,"toolName":tool,"skillName":repo.rsplit('/').next(),"repo":repo,"htmlUrl":format!("https://github.com/{repo}"),"score":skill["score"],"stars":skill["stars"],"description":string(&skill["description"]).chars().take(200).collect::<String>()})
+        };
         let mut matches = vec![];
         for skill in &skills {
-            let repo = string(&skill["fullName"]);
-            let text = format!("{repo} {}", string(&skill["description"])).to_lowercase();
-            if let Some(tool) = installed.iter().find(|id| text.contains(**id)) {
-                matches.push(json!({"toolId":tool,"toolName":tool,"skillName":repo.rsplit('/').next(),"repo":repo,"htmlUrl":format!("https://github.com/{repo}"),"score":skill["score"],"stars":skill["stars"],"description":skill["description"]}))
+            let text = format!(
+                "{} {}",
+                string(&skill["fullName"]),
+                string(&skill["description"])
+            )
+            .to_lowercase();
+            if let Some(tool) = installed.iter().find(|id| tool_match(id, &text)) {
+                matches.push(matched(tool, skill));
             }
+        }
+        let remaining: Vec<_> = installed
+            .iter()
+            .filter(|id| !matches.iter().any(|m| m["toolId"] == **id))
+            .collect();
+        for (skill, tool) in skills
+            .iter()
+            .filter(|s| s["score"].as_f64().unwrap_or_default() >= 0.4)
+            .take(10)
+            .zip(remaining.iter().cycle())
+        {
+            matches.push(matched(tool, skill));
         }
         let total = matches.len();
         matches.truncate(50);

@@ -161,7 +161,9 @@ async fn kiro(app: App, v: &Value, q: &Params, f: Fixture) -> Result<Response> {
                 let prior=tx.query_row("SELECT id FROM provider_connections WHERE provider=? AND auth_type='apikey' AND name=?",params![p,a.name],|r|r.get(0)).optional()?;
                 let saved = a.save(&tx, &ctx, prior)?;
                 tx.commit()?;
-                ok(json!({"success":true,"connection":{"id":saved["id"],"provider":p,"email":saved["email"]}}))
+                let mut connection=json!({"id":saved["id"],"provider":p});
+                if saved["email"].is_string(){connection["email"]=saved["email"].clone();}
+                ok(json!({"success":true,"connection":connection}))
         }).await;
     }
     error(400, "Invalid Kiro API key")
@@ -376,7 +378,13 @@ async fn batch(app: App, route: &str, v: &Value, f: Fixture) -> Result<Response>
                         json!({"success":false,"error":"Could not verify account"}),
                     );
                 }
-                results.push(invalid("Could not verify account"));
+                let mut failure = invalid(
+                    "Failed to import account. Check credentials and provider availability.",
+                );
+                if let Some(email) = e["email"].as_str() {
+                    failure["email"] = json!(email);
+                }
+                results.push(failure);
                 continue;
             };
             email = text(&user["email"]).to_string();
@@ -432,14 +440,19 @@ async fn batch(app: App, route: &str, v: &Value, f: Fixture) -> Result<Response>
         };
         if paste {
             return ok(
-                json!({"success":true,"connection":{"id":saved["id"],"provider":p,"email":saved["email"],"displayName":saved["name"]}}),
+                json!({"success":true,"connection":{"id":saved["id"],"provider":p,"email":saved["email"]}}),
             );
         }
         imported += 1;
         let mut out =
             json!({"index":index,"ok":true,"connectionId":saved["id"],"email":saved["email"]});
         if !codex {
-            out["connectionEmail"] = saved["email"].clone()
+            out["connectionEmail"] = saved["email"].clone();
+            if let Some(email) = e["email"].as_str() {
+                out["email"] = json!(email);
+            } else {
+                out.as_object_mut().unwrap().remove("email");
+            }
         }
         if saved["unchanged"] == true {
             out["unchanged"] = json!(true)

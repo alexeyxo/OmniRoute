@@ -240,7 +240,7 @@ async fn report(State(app): State<App>, headers: HeaderMap, Json(data): Json<Val
         .into_response()
 }
 
-fn windows(provider: &str, data: &Value) -> Value {
+fn claude_windows(data: &Value) -> Value {
     let mut quotas = json!({});
     let mut add = |key: &str, window: &Value| {
         let Some(used) = window["utilization"]
@@ -260,30 +260,73 @@ fn windows(provider: &str, data: &Value) -> Value {
         });
         quotas[key] = json!({"used":used,"total":100,"remaining":remain,"remainingPercentage":remain,"resetAt":reset,"unlimited":false})
     };
-    if provider == "claude" {
-        add("session (5h)", &data["five_hour"]);
-        add("weekly (7d)", &data["seven_day"]);
-        if let Some(map) = data.as_object() {
-            for (k, w) in map {
-                if let Some(name) = k.strip_prefix("seven_day_") {
-                    add(&format!("weekly {name} (7d)"), w)
-                }
+
+    add("session (5h)", &data["five_hour"]);
+    add("weekly (7d)", &data["seven_day"]);
+    if let Some(map) = data.as_object() {
+        for (k, w) in map {
+            if let Some(name) = k.strip_prefix("seven_day_") {
+                add(&format!("weekly {name} (7d)"), w)
             }
         }
-    } else {
-        let r = data.get("rate_limit").unwrap_or(&data["rateLimit"]);
-        add(
-            "session",
-            r.get("primary_window").unwrap_or(&r["primaryWindow"]),
-        );
-        add(
-            "weekly",
-            r.get("secondary_window").unwrap_or(&r["secondaryWindow"]),
-        );
     }
     quotas
 }
-pub async fn usage(State(app): State<App>, Path(id): Path<String>) -> Response {
+pub(crate) fn codex_usage(data: &Value) -> Value {
+    let r = data.get("rate_limit").unwrap_or(&data["rateLimit"]);
+    let mut quotas = json!({});
+    let fetched = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    for slot in ["primary", "secondary"] {
+        let win = r
+            .get(format!("{slot}_window"))
+            .unwrap_or(&r[format!("{slot}Window")]);
+        let Some(used) = win
+            .get("used_percent")
+            .unwrap_or(&win["usedPercent"])
+            .as_f64()
+            .filter(|x| (0.0..=100.0).contains(x))
+        else {
+            continue;
+        };
+        let seconds = [
+            "limit_window_seconds",
+            "limitWindowSeconds",
+            "window_seconds",
+            "windowSeconds",
+        ]
+        .iter()
+        .find_map(|k| win[*k].as_u64().filter(|n| *n > 0));
+        let key = match seconds {
+            Some(18000) => "session".into(),
+            Some(604800) => "weekly".into(),
+            _ => format!("unknown_{slot}"),
+        };
+        let reset = win
+            .get("reset_at")
+            .unwrap_or(&win["resetAt"])
+            .as_i64()
+            .and_then(|v| chrono::DateTime::from_timestamp(v, 0))
+            .map(|d| d.to_rfc3339_opts(chrono::SecondsFormat::Millis, true));
+        let classified = matches!(key.as_str(), "session" | "weekly");
+        quotas[key] = if classified {
+            json!({"used":used,"total":100,"remainingPercentage":100.-used,"resetAt":reset,"observedAt":fetched})
+        } else {
+            json!({"used":used,"total":100,"remaining":100.-used,"resetAt":reset,"unlimited":false,"windowSeconds":seconds})
+        };
+    }
+    let reached = r["allowed"] == false || r["limit_reached"] == true || r["limitReached"] == true;
+    let plan = ["plan_type", "planType", "tier"]
+        .iter()
+        .find_map(|k| data[*k].as_str())
+        .unwrap_or("unknown");
+    json!({"plan":plan,"limitReached":reached,"quotas":quotas,"fetchedAt":fetched})
+}
+
+pub async fn usage(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    fixture: Option<axum::Extension<AudioFixturePort>>,
+) -> Response {
     let key = id.clone();
     let result = app
         .store
@@ -313,7 +356,10 @@ pub async fn usage(State(app): State<App>, Path(id): Path<String>) -> Response {
             .client
             .get(crate::endpoint("https://api.anthropic.com/api/oauth/usage"))
             .header("anthropic-beta", "oauth-2025-04-20"),
-        "codex" => app.client.get("https://chatgpt.com/backend-api/wham/usage"),
+        "codex" => app.client.get(native::fixture_url(
+            "https://chatgpt.com/backend-api/wham/usage",
+            &fixture,
+        )),
         "kiro" => app
             .client
             .get(kiro::CREDITS)
@@ -352,17 +398,18 @@ pub async fn usage(State(app): State<App>, Path(id): Path<String>) -> Response {
                 .into_response();
         };
         (json!({"credits":credits["credits"]}), credits)
+    } else if provider == "codex" {
+        let result = codex_usage(&data);
+        (result["quotas"].clone(), result)
     } else {
-        let quotas = windows(&provider, &data);
-        let result = if provider == "claude" {
+        let quotas = claude_windows(&data);
+        let result = {
             let plan = ["tier", "plan", "subscription_type"]
                 .iter()
                 .find_map(|k| data[*k].as_str())
                 .filter(|p| !p.is_empty())
                 .unwrap_or("Claude Code");
             json!({"quotas":quotas,"plan":plan,"extraUsage":data["extra_usage"]})
-        } else {
-            json!({"quotas":quotas,"plan":data.get("plan_type").unwrap_or(&data["tier"])})
         };
         (quotas, result)
     };
@@ -372,7 +419,7 @@ pub async fn usage(State(app): State<App>, Path(id): Path<String>) -> Response {
     app.store.run(move|db|{
         let tx=db.unchecked_transaction()?;
         for (name,w) in quotas.as_object().unwrap(){
-            let remaining=w["remainingPercentage"].as_f64().unwrap_or_default();
+            let remaining=w["remainingPercentage"].as_f64().or_else(||w["remaining"].as_f64()).unwrap_or_default();
             tx.execute("INSERT INTO quota_snapshots(provider,connection_id,window_key,remaining_percentage,is_exhausted,next_reset_at) VALUES(?,?,?,?,?,?)",params![provider,id,name,remaining,remaining<=0.,w["resetAt"].as_str()])?;
         }
         tx.commit()?;
@@ -381,12 +428,17 @@ pub async fn usage(State(app): State<App>, Path(id): Path<String>) -> Response {
 }
 #[test]
 fn normalize_limits() {
-    let c = windows("claude", &json!({"five_hour":{"utilization":73.5}}));
+    let c = claude_windows(&json!({"five_hour":{"utilization":73.5}}));
     assert_eq!(c["session (5h)"]["remaining"], 26.5);
-    let v = windows(
-        "codex",
-        &json!({"rate_limit":{"primary_window":{"used_percent":103,"reset_at":1750000000}}}),
+    let v = codex_usage(
+        &json!({"rate_limit":{"primary_window":{"used_percent":10},"secondary_window":{"used_percent":100,"limit_window_seconds":604800}}}),
     );
-    assert_eq!(v["session"]["remaining"], 0.);
-    assert!(v["session"]["resetAt"].is_string());
+    assert_eq!(v["quotas"]["unknown_primary"]["remaining"], 90.);
+    assert_eq!(v["quotas"]["weekly"]["remainingPercentage"], 0.);
+    assert!(v["quotas"]["session"].is_null());
+    let v = codex_usage(
+        &json!({"rateLimit":{"secondaryWindow":{"usedPercent":44,"limitWindowSeconds":18000}}}),
+    );
+    assert_eq!(v["quotas"]["session"]["remainingPercentage"], 56.);
+    assert_eq!(v["quotas"]["session"]["observedAt"], v["fetchedAt"]);
 }

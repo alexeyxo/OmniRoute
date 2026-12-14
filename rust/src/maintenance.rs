@@ -35,7 +35,7 @@ pub async fn limits(app: &App, scheduled: bool) -> Result<(usize, Vec<Value>)> {
             let app = app.clone();
             async move {
                 let id = v["id"].as_str().unwrap_or_default().to_string();
-                let res = bridge::usage(State(app), axum::extract::Path(id.clone())).await;
+                let res = bridge::usage(State(app), axum::extract::Path(id.clone()), None).await;
                 (!res.status().is_success())
                     .then(|| json!({"connectionId":id,"error":res.status().to_string()}))
             }

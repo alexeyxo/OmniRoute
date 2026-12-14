@@ -302,7 +302,7 @@ async fn catalog(
     let mut data = vec![];
     for mut v in list {
         let name = string(&v["root"]);
-        let format = if name.starts_with("gpt-6-luna") {
+        let format = if v["owned_by"] == "openai" && name.starts_with("gpt-6-luna") {
             "decisions"
         } else if name.starts_with("jev-")
             || v["api_format"] == "systemone"
@@ -331,7 +331,7 @@ async fn catalog(
         .into_response()
 }
 
-pub(super) fn url(base: &str, fixture: &Fixture) -> String {
+pub(crate) fn url(base: &str, fixture: &Fixture) -> String {
     fixture
         .as_ref()
         .map(|port| {
@@ -471,7 +471,12 @@ async fn alpha(app: App, policy: Policy, v: Value, fixture: Fixture) -> Response
     let local = fixture.map(|axum::Extension(AudioFixturePort(port))| {
         let mut registry = search::PROVIDERS.clone();
         for cfg in registry.values_mut() {
-            cfg["baseUrl"] = format!("http://127.0.0.1:{port}").into()
+            let path = if cfg["id"] == "ollama-search" {
+                "/api/web_search"
+            } else {
+                ""
+            };
+            cfg["baseUrl"] = format!("http://127.0.0.1:{port}{path}").into()
         }
         registry
     });

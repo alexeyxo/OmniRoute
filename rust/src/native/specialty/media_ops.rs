@@ -238,12 +238,33 @@ async fn upscale(
         };
         r = result;
     }
-    if !nonempty(&r["image"]) {
-        return plain(502, "Upstream did not return an image");
-    }
+    let encoded = string(&r["image"]);
+    let Ok(image) = STANDARD.decode(encoded) else {
+        return plain(
+            502,
+            "Stability AI upscale returned an image that is not valid",
+        );
+    };
+    let mime = if image.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "image/png"
+    } else if image.starts_with(&[255, 216, 255]) {
+        "image/jpeg"
+    } else if image.starts_with(b"RIFF") && image.get(8..12) == Some(b"WEBP") {
+        "image/webp"
+    } else {
+        return plain(
+            502,
+            "Stability AI upscale returned an image that is not valid",
+        );
+    };
+    let entry = if string(&v["response_format"]).eq_ignore_ascii_case("b64_json") {
+        json!({"b64_json":encoded})
+    } else {
+        json!({"url":format!("data:{mime};base64,{encoded}")})
+    };
     if let Err(e) = record(&app, policy, a, model.into(), p, s, start).await {
         return internal(e);
     }
-    Json(json!({"created":chrono::Utc::now().timestamp(),"data":[{"b64_json":r["image"]}]}))
+    Json(json!({"created":chrono::Utc::now().timestamp(),"data":[entry],"upscale":{"provider":p,"model":kind,"factor":4}}))
         .into_response()
 }

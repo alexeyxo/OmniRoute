@@ -36,6 +36,7 @@ case "${1:-dev}" in
     node --import tsx scripts/build/rust-public-catalog.mjs --check
     node --import tsx rust/openapi.mjs --check
     node --import tsx rust/media-metadata.mjs --check
+    node --import tsx rust/default-models.mjs --check
     node --import tsx/esm rust/model-lists.mjs --check
     node --import tsx/esm rust/mcp-catalog.mjs --check
     node --import tsx/esm rust/editor-catalog.mjs --check

@@ -7,6 +7,7 @@ mod preflight;
 pub(crate) mod services;
 mod specialty;
 pub(crate) use controls::{settings::count_discovery, suites};
+pub(crate) use specialty::url as fixture_url;
 pub(crate) use specialty::wakeups::tick as wakeup_tick;
 pub(crate) use specialty::{FalSockets, SignIns, tokens};
 mod discovery_results;

@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { registry } from "./rust-evidence.mjs";
 
 const suites = {
+  success: "tests/integration/rust-server-success.mjs",
   media: "tests/integration/rust-server-media.mjs",
   actions: "tests/integration/rust-server-actions.mjs",
   remaining: "tests/integration/rust-continuation.mjs remaining",
@@ -15,7 +16,7 @@ const suites = {
   wave: "tests/integration/rust-continuation.mjs",
   expansion: "tests/integration/rust-expansion.mjs",
   relay: "tests/integration/rust-relay.mjs",
-  auth: "tests/integration/rust-dashboard-auth.mjs",
+  auth: "tests/integration/rust-dashboard-auth.mjs --webauthn",
   agents: "tests/integration/rust-cloud-agents.mjs",
   console: "rust/tests/console.mjs",
   rtk: "tests/integration/rust-rtk.mjs",
@@ -26,6 +27,21 @@ const suites = {
   dashboard: "rust/tests/dashboard.mjs --native",
   http: "tests/integration/rust-server-contracts.mjs",
 };
+// These handlers cannot produce a successful 2xx in v3.8.56. Require their
+// documented response in paired evidence, independently of the raw 2xx metric.
+const terminal = new Map();
+function expectStatus(route, verbs, status) {
+  for (const verb of verbs.split(" ")) terminal.set(route + "," + verb, String(status));
+}
+expectStatus("/api/[...omnirouteApiCatchAll]", "GET POST PUT PATCH DELETE HEAD", 404);
+expectStatus("/api/v1/[...omnirouteCatchAll]", "GET POST PUT PATCH DELETE HEAD", 404);
+expectStatus("/api/cli-tools/guide-settings/[toolId]", "GET", 400);
+expectStatus("/api/context/combos/default", "PUT POST", 410);
+expectStatus("/api/rate-limit", "GET POST", 308);
+expectStatus("/api/settings/oneproxy", "GET POST DELETE", 308);
+expectStatus("/api/settings/oneproxy/rotate", "POST", 308);
+expectStatus("/api/auth/oidc/login", "GET", 307);
+expectStatus("/api/auth/oidc/callback", "GET", 307);
 const table = new Map();
 for (const { route, verbs } of registry())
   for (const method of verbs) {
@@ -78,12 +94,16 @@ for (const name of Object.keys(suites)) {
 }
 const format = (set) => [...set].sort().join(" ");
 const lines = ["route,method,rust_status,paired_status,shape_status,different_ts_rust,suites"];
+const gaps = [
+  "route,method,reason,rust_status,paired_status,shape_status,different_ts_rust,suites",
+];
 const totals = {
   registered: table.size,
   observed: 0,
   success: 0,
   paired: 0,
   pairedSuccess: 0,
+  verifiedNon2xx: 0,
   shapeOnly: 0,
   different: 0,
   uncompared: 0,
@@ -96,16 +116,37 @@ for (const key of [...table.keys()].sort()) {
   if (success(rust)) totals.success++;
   if (paired.size) totals.paired++;
   if (success(paired)) totals.pairedSuccess++;
+  const expected = terminal.get(key);
+  const verified = expected && paired.has(expected) && !success(rust) && !differences.size;
+  if (verified) totals.verifiedNon2xx++;
+  if (!verified && (expected || differences.size || !success(paired))) {
+    const reason = differences.size
+      ? "different"
+      : expected
+        ? "terminal-mismatch"
+        : paired.size
+          ? "non-2xx-only"
+          : shape.size
+            ? "shape-only"
+            : "uncompared";
+    gaps.push([key, reason, ...[rust, paired, shape, differences, suites].map(format)].join(","));
+  }
   if (shape.size && !paired.size) totals.shapeOnly++;
   if (differences.size) totals.different++;
   if (!paired.size && !shape.size && !differences.size) totals.uncompared++;
 }
 const csv = lines.join("\n") + "\n";
 await writeFile(resolve(output, "../server-coverage.csv"), csv);
+await writeFile(resolve(output, "../server-open.csv"), gaps.join("\n") + "\n");
 console.log(totals);
 assert.equal(totals.observed, table.size, "Missing runtime evidence");
 // Permit new coverage while rejecting newly differing methods and lost positive checks.
 if (process.argv.includes("--check")) {
+  for (const [key, status] of terminal) {
+    const item = table.get(key);
+    assert(item?.paired.has(status), key + " missing reference response " + status);
+    assert(!success(item.rust), key + " unexpectedly returned 2xx, review its reference contract");
+  }
   const baseline = (await readFile("rust/tests/server-coverage.csv", "utf8")).trim().split("\n");
   assert.equal(baseline.shift(), lines[0]);
   const expected = new Set();
@@ -126,6 +167,15 @@ if (process.argv.includes("--check")) {
   }
   assert.deepEqual(expected, new Set(table.keys()), "Registration changed");
   assert.deepEqual(regressions, [], "Coverage regression");
+}
+if (process.argv.includes("--contracts")) {
+  assert.equal(totals.different, 0, "HTTP differences");
+  assert.equal(totals.verifiedNon2xx, terminal.size, "Missing expected non-2xx cases");
+  assert.equal(
+    totals.pairedSuccess + totals.verifiedNon2xx,
+    table.size,
+    "Incomplete contract coverage"
+  );
 }
 if (process.argv.includes("--strict")) {
   assert.equal(totals.different, 0, "HTTP differences");

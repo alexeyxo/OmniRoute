@@ -142,14 +142,13 @@ async fn perform(app: &App, id: String, fixture: Fixture) -> Result<&'static str
         c.get(url("https://chatgpt.com/backend-api/wham/usage", &fixture)),
     ))
     .await?;
-    if !status.is_success() || !v["rate_limit"]["primary_window"].is_object() {
+    let usage = crate::bridge::codex_usage(&v);
+    if !status.is_success() || !usage["quotas"]["session"].is_object() {
         return Ok("quota_unavailable");
     }
-    let limits = &v["rate_limit"];
-    if limits["limit_reached"] == true
-        || limits["allowed"] == false
-        || ["primary_window", "secondary_window"].iter().any(|w| {
-            limits[w]["used_percent"]
+    if usage["limitReached"] == true
+        || ["session", "weekly"].iter().any(|w| {
+            usage["quotas"][w]["used"]
                 .as_f64()
                 .is_some_and(|n| n >= 100.0)
         })
@@ -178,10 +177,9 @@ async fn perform(app: &App, id: String, fixture: Fixture) -> Result<&'static str
     }) {
         return Ok("not_completed");
     }
-    let reset = limits["primary_window"]["reset_at"]
-        .as_i64()
-        .and_then(|t| chrono::DateTime::from_timestamp(t, 0))
-        .map(|d| d.to_rfc3339());
+    let reset = usage["quotas"]["session"]["resetAt"]
+        .as_str()
+        .map(str::to_owned);
     app.store.run(move|db|{db.execute("UPDATE provider_connections SET last_ping_at=?,last_pinged_reset_key=coalesce(?,last_pinged_reset_key) WHERE id=?",params![now(),reset,id])?;Ok(())}).await?;
     Ok("completed")
 }

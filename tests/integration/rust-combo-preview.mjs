@@ -1,3 +1,4 @@
+import { paired } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -102,6 +103,7 @@ export async function checkDecisionPreview({ api, base, dbs, jwt, cookie }) {
       assert.deepEqual(calls[before + 1], calls[before], label + " provider request");
       assert.equal(calls[before].decision, "1");
     }
+    paired("POST", "/api/" + route, status);
     return values[1];
   };
   try {

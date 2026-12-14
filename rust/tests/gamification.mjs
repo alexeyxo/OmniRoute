@@ -1,4 +1,4 @@
-import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
+import { comparedResponses, paired } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 export async function checkGamification({ base, api, cookie, dbs }) {
   const headers = { cookie, "content-type": "application/json" };
@@ -301,6 +301,8 @@ export async function checkGamificationDispatch({
   const controller = new AbortController();
   const { GET } = await import("../../src/app/api/gamification/notifications/route.ts");
   const event = async (response) => {
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /^text\/event-stream/);
     const reader = response.body.getReader();
     try {
       const text = new TextDecoder().decode((await reader.read()).value);
@@ -325,6 +327,7 @@ export async function checkGamificationDispatch({
       get("notifications").then(event),
     ]);
     assert.deepEqual(right, left);
+    paired("GET", "/api/gamification/notifications", 200);
   } finally {
     controller.abort();
   }

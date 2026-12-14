@@ -110,7 +110,7 @@ fn session(
     let secret = app.shared.as_ref().unwrap();
     if action == "callback" {
         let key = text(&v["apiKey"]);
-        let mut meta = json!({});
+        let mut meta = json!({"receivedAt":timestamp});
         for k in ["userId", "userName", "keyName"] {
             if let Some(value) = v.get(k) {
                 if !value.is_string() || text(value).len() > 256 {
@@ -171,6 +171,9 @@ fn session(
             .to_owned()
     }
     let mut metadata = row["metadata"].clone();
+    if let Some(map) = metadata.as_object_mut() {
+        map.remove("receivedAt");
+    }
     metadata["appliedAt"] = json!(timestamp);
     let data = json!({"authAssist":metadata});
     let c = if let Some(id) = prior {
@@ -182,14 +185,14 @@ fn session(
             name,
             kind: "apikey",
             key: &secret.decode(encoded)?,
-            data,
+            data: data.clone(),
             test: "unknown",
             ..Default::default()
         }
         .save(db, app, None)?
     };
     db.execute("UPDATE command_code_auth_sessions SET encrypted_api_key=NULL,status='applied',applied_at=?1,updated_at=?1 WHERE state_hash=?2",params![timestamp,hash])?;
-    ok(json!({"status":"applied","connection":c}))
+    ok(json!({"status":"applied","connection":public_import(db,c,&data,prior.is_some())?}))
 }
 async fn cursor(
     State(app): State<App>,

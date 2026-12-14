@@ -1034,6 +1034,26 @@ async fn forward_inner(
                 error(StatusCode::BAD_GATEWAY, "Upstream redirected request")
             }
             Ok(r) if status.is_success() && chatgpt_plan && !stream => chatgpt::collect(r).await,
+            Ok(r) if status.is_success() && endpoint == "images/edits" && app.server.is_some() => {
+                let response = relay(r);
+                if response.headers().contains_key(header::CONTENT_ENCODING) {
+                    response
+                } else {
+                    let (parts, body) = response.into_parts();
+                    let Ok(bytes) = axum::body::to_bytes(body, 64 * 1024 * 1024).await else {
+                        return error(StatusCode::BAD_GATEWAY, "Invalid image edit response");
+                    };
+                    if let Ok(mut value) = serde_json::from_slice::<Value>(&bytes)
+                        && value["data"].is_array()
+                        && !value["created"].is_number()
+                    {
+                        value["created"] = json!(routing::timestamp());
+                        Response::from_parts(parts, Body::from(value.to_string()))
+                    } else {
+                        Response::from_parts(parts, Body::from(bytes))
+                    }
+                }
+            }
             Ok(r) if status.is_success() && kiro.is_some() => {
                 kiro::response(r, &t.model, stream, endpoint == "messages").await
             }
