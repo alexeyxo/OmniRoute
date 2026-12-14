@@ -1,0 +1,387 @@
+{
+  "baseline": "2fcb06ff1a",
+  "binaries": {
+    "base": "c34d0baa846d171a0620c9fb8b11fa26fee827be5e61ccc8711dc51af9e6926e",
+    "candidate": "6aedbcce15ae8bbe527a297999a56f9751ed7082f36e57977d434a2b7a9a53ca"
+  },
+  "trials": [
+    {
+      "id": "baseA",
+      "start": "2026-12-14T13:52:39Z",
+      "end": "2026-12-14T13:53:10Z",
+      "sampledPeaks": {
+        "base": {
+          "cpuPct": 99.5,
+          "rssKiB": 70352
+        },
+        "node": {
+          "cpuPct": 10.8,
+          "rssKiB": 87088
+        },
+        "k6": {
+          "cpuPct": 18.9,
+          "rssKiB": 48880
+        }
+      },
+      "rows": [
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 1,
+          "requests": 8241,
+          "failed": 0,
+          "upstream": 8241,
+          "rps": 824.037,
+          "medianMs": 0.982,
+          "p95Ms": 2.511,
+          "p99Ms": 5.201,
+          "dropped": 0,
+          "meanBytes": 268.865
+        },
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 8,
+          "requests": 10839,
+          "failed": 0,
+          "upstream": 10839,
+          "rps": 1082.978,
+          "medianMs": 5.472,
+          "p95Ms": 10.836,
+          "p99Ms": 11.4,
+          "dropped": 0,
+          "meanBytes": 268.181
+        },
+        {
+          "name": "rust",
+          "scenario": "conversation",
+          "clients": 8,
+          "requests": 6023,
+          "failed": 0,
+          "upstream": 6023,
+          "rps": 601.94,
+          "medianMs": 12.047,
+          "p95Ms": 18.48,
+          "p99Ms": 20.304,
+          "dropped": 0,
+          "meanBytes": 267.854
+        }
+      ]
+    },
+    {
+      "id": "candidateA",
+      "start": "2026-12-14T13:53:12Z",
+      "end": "2026-12-14T13:53:42Z",
+      "sampledPeaks": {
+        "k6": {
+          "cpuPct": 21.6,
+          "rssKiB": 49552
+        },
+        "node": {
+          "cpuPct": 9.7,
+          "rssKiB": 87520
+        },
+        "candidate": {
+          "cpuPct": 97.8,
+          "rssKiB": 70640
+        }
+      },
+      "rows": [
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 1,
+          "requests": 9189,
+          "failed": 0,
+          "upstream": 9189,
+          "rps": 918.533,
+          "medianMs": 0.848,
+          "p95Ms": 2.411,
+          "p99Ms": 5.488,
+          "dropped": 0,
+          "meanBytes": 268.879
+        },
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 8,
+          "requests": 12408,
+          "failed": 0,
+          "upstream": 12408,
+          "rps": 1240.443,
+          "medianMs": 4.497,
+          "p95Ms": 9.897,
+          "p99Ms": 10.905,
+          "dropped": 0,
+          "meanBytes": 268.284
+        },
+        {
+          "name": "rust",
+          "scenario": "conversation",
+          "clients": 8,
+          "requests": 10497,
+          "failed": 0,
+          "upstream": 10497,
+          "rps": 1049.324,
+          "medianMs": 4.943,
+          "p95Ms": 11.641,
+          "p99Ms": 12.686,
+          "dropped": 0,
+          "meanBytes": 268.154
+        }
+      ]
+    },
+    {
+      "id": "candidateB",
+      "start": "2026-12-14T13:53:44Z",
+      "end": "2026-12-14T13:54:15Z",
+      "sampledPeaks": {
+        "k6": {
+          "cpuPct": 21.2,
+          "rssKiB": 49168
+        },
+        "node": {
+          "cpuPct": 10.8,
+          "rssKiB": 87440
+        },
+        "candidate": {
+          "cpuPct": 97.5,
+          "rssKiB": 70608
+        }
+      },
+      "rows": [
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 1,
+          "requests": 9188,
+          "failed": 0,
+          "upstream": 9188,
+          "rps": 918.755,
+          "medianMs": 0.848,
+          "p95Ms": 2.461,
+          "p99Ms": 5.344,
+          "dropped": 0,
+          "meanBytes": 268.879
+        },
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 8,
+          "requests": 12101,
+          "failed": 0,
+          "upstream": 12101,
+          "rps": 1209.093,
+          "medianMs": 4.5,
+          "p95Ms": 9.939,
+          "p99Ms": 11.036,
+          "dropped": 0,
+          "meanBytes": 268.266
+        },
+        {
+          "name": "rust",
+          "scenario": "conversation",
+          "clients": 8,
+          "requests": 10440,
+          "failed": 0,
+          "upstream": 10440,
+          "rps": 1043.619,
+          "medianMs": 4.95,
+          "p95Ms": 11.792,
+          "p99Ms": 12.797,
+          "dropped": 0,
+          "meanBytes": 268.149
+        }
+      ]
+    },
+    {
+      "id": "baseB",
+      "start": "2026-12-14T13:54:17Z",
+      "end": "2026-12-14T13:54:47Z",
+      "sampledPeaks": {
+        "base": {
+          "cpuPct": 102.7,
+          "rssKiB": 70352
+        },
+        "node": {
+          "cpuPct": 12.0,
+          "rssKiB": 87008
+        },
+        "k6": {
+          "cpuPct": 20.0,
+          "rssKiB": 48736
+        }
+      },
+      "rows": [
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 1,
+          "requests": 8052,
+          "failed": 0,
+          "upstream": 8052,
+          "rps": 805.188,
+          "medianMs": 0.995,
+          "p95Ms": 2.554,
+          "p99Ms": 5.241,
+          "dropped": 0,
+          "meanBytes": 268.862
+        },
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 8,
+          "requests": 10897,
+          "failed": 0,
+          "upstream": 10897,
+          "rps": 1089.287,
+          "medianMs": 5.474,
+          "p95Ms": 10.665,
+          "p99Ms": 11.318,
+          "dropped": 0,
+          "meanBytes": 268.185
+        },
+        {
+          "name": "rust",
+          "scenario": "conversation",
+          "clients": 8,
+          "requests": 5978,
+          "failed": 0,
+          "upstream": 5978,
+          "rps": 597.407,
+          "medianMs": 12.151,
+          "p95Ms": 18.344,
+          "p99Ms": 20.158,
+          "dropped": 0,
+          "meanBytes": 267.853
+        }
+      ]
+    },
+    {
+      "id": "baseC",
+      "start": "2026-12-14T13:54:49Z",
+      "end": "2026-12-14T13:55:20Z",
+      "sampledPeaks": {
+        "base": {
+          "cpuPct": 100.8,
+          "rssKiB": 70240
+        },
+        "node": {
+          "cpuPct": 12.3,
+          "rssKiB": 87472
+        },
+        "k6": {
+          "cpuPct": 20.6,
+          "rssKiB": 48640
+        }
+      },
+      "rows": [
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 1,
+          "requests": 8131,
+          "failed": 0,
+          "upstream": 8131,
+          "rps": 813.072,
+          "medianMs": 1,
+          "p95Ms": 2.54,
+          "p99Ms": 5.188,
+          "dropped": 0,
+          "meanBytes": 268.863
+        },
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 8,
+          "requests": 10743,
+          "failed": 0,
+          "upstream": 10743,
+          "rps": 1073.946,
+          "medianMs": 5.583,
+          "p95Ms": 10.816,
+          "p99Ms": 11.541,
+          "dropped": 0,
+          "meanBytes": 268.173
+        },
+        {
+          "name": "rust",
+          "scenario": "conversation",
+          "clients": 8,
+          "requests": 6049,
+          "failed": 0,
+          "upstream": 6049,
+          "rps": 604.655,
+          "medianMs": 11.866,
+          "p95Ms": 18.154,
+          "p99Ms": 19.554,
+          "dropped": 0,
+          "meanBytes": 267.855
+        }
+      ]
+    },
+    {
+      "id": "candidateC",
+      "start": "2026-12-14T13:55:22Z",
+      "end": "2026-12-14T13:55:52Z",
+      "sampledPeaks": {
+        "k6": {
+          "cpuPct": 21.8,
+          "rssKiB": 48944
+        },
+        "node": {
+          "cpuPct": 10.1,
+          "rssKiB": 87440
+        },
+        "candidate": {
+          "cpuPct": 98.0,
+          "rssKiB": 70752
+        }
+      },
+      "rows": [
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 1,
+          "requests": 9188,
+          "failed": 0,
+          "upstream": 9188,
+          "rps": 918.764,
+          "medianMs": 0.855,
+          "p95Ms": 2.516,
+          "p99Ms": 5.151,
+          "dropped": 0,
+          "meanBytes": 268.879
+        },
+        {
+          "name": "rust",
+          "scenario": "chat",
+          "clients": 8,
+          "requests": 12603,
+          "failed": 0,
+          "upstream": 12603,
+          "rps": 1259.616,
+          "medianMs": 4.419,
+          "p95Ms": 9.741,
+          "p99Ms": 10.22,
+          "dropped": 0,
+          "meanBytes": 268.295
+        },
+        {
+          "name": "rust",
+          "scenario": "conversation",
+          "clients": 8,
+          "requests": 10768,
+          "failed": 0,
+          "upstream": 10768,
+          "rps": 1076.456,
+          "medianMs": 4.983,
+          "p95Ms": 11.602,
+          "p99Ms": 12.38,
+          "dropped": 0,
+          "meanBytes": 268.175
+        }
+      ]
+    }
+  ]
+}

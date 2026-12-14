@@ -10,12 +10,13 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { accessSync } from "node:fs";
 
-const binary = resolve("target/release/omniroute");
+const chatOnly = process.argv[2] === "chat";
+const binary = resolve((chatOnly && process.env.RUST_BINARY) || "target/release/omniroute");
 const server = resolve(".build/next/standalone/server.js");
 const random = () => randomBytes(32).toString("hex");
 const password = random();
 const mode = process.argv[2] || "load";
-assert(["smoke", "load", "stress", "soak"].includes(mode));
+assert(["smoke", "load", "stress", "soak", "chat"].includes(mode));
 const results = [];
 let hits = 0,
   wrong = 0;
@@ -185,8 +186,7 @@ async function bench(name) {
       const metrics = JSON.parse(await readFile(result, "utf8"));
       const requests = metrics.http_reqs.count;
       assert(requests > 0);
-      if (phase !== "load" && phase !== "stress" && phase !== "soak")
-        assert.equal(requests, clients * 3);
+      if (phase === "smoke" || phase === "warmup") assert.equal(requests, clients * 3);
       assert.equal(metrics.checks.passes, requests);
       assert.equal(metrics.checks.fails, 0);
       assert.equal(metrics.http_req_failed.rate, 0);
@@ -203,6 +203,8 @@ async function bench(name) {
         rps: round(metrics.http_reqs.rate),
         medianMs: round(metrics.verified_ms.med),
         p95Ms: round(metrics.verified_ms["p(95)"]),
+        p99Ms: round(metrics.verified_ms["p(99)"]),
+        dropped: metrics.dropped_iterations?.count ?? 0,
         meanBytes: round(metrics.verified_bytes.count / requests),
       };
       if (phase === mode) {
@@ -219,6 +221,18 @@ async function bench(name) {
       (await limits.json()).connections.find((c) => c.connectionId === connection.id)?.enabled,
       false
     );
+    if (chatOnly) {
+      // A short paired Rust comparison. Keep the database for the whole trial.
+      for (const [scenario, clients] of [
+        ["chat", 1],
+        ["chat", 8],
+        ["conversation", 8],
+      ]) {
+        await profile(scenario, clients, "smoke");
+        await profile(scenario, clients, "chat");
+      }
+      return;
+    }
     for (const scenario of ["chat", "sse", "settings"]) {
       for (const clients of mode === "stress" ? [1] : [1, 8]) {
         if (mode !== "smoke") await profile(scenario, clients, "smoke");
@@ -236,9 +250,9 @@ async function bench(name) {
   }
 }
 try {
-  accessSync(server);
+  if (!chatOnly) accessSync(server);
   accessSync(binary);
-  for (const name of ["ts", "rust"]) await bench(name);
+  for (const name of chatOnly ? ["rust"] : ["ts", "rust"]) await bench(name);
   await writeFile("target/perf-" + mode + ".json", JSON.stringify(results, null, 2) + "\n");
 } finally {
   mock.closeAllConnections();

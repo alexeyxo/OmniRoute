@@ -65,7 +65,14 @@ export async function chatChecks(base, cookie) {
       apiType: "chat",
       baseUrl: "http://127.0.0.1:" + provider.address().port + "/v1",
     });
-    await send("/api/providers", { provider: node.id, name: "test", apiKey: "loopback-fixture" });
+    const { connection } = await send("/api/providers", {
+      provider: node.id,
+      name: "test",
+      apiKey: "loopback-fixture",
+    });
+    // This isolated compression/history fixture exceeds a minute of default
+    // provider allowance. Keep pacing tests separate from transcript checks.
+    await send("/api/rate-limits", { connectionId: connection.id, enabled: false });
     const settings = (patch) => send("/api/settings/compression", patch, "PUT");
     const config = { customFiltersEnabled: false, enabled: true, intensity: "standard" };
     const text =

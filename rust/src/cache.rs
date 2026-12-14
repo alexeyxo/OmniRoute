@@ -270,7 +270,7 @@ impl Cache {
 }
 fn lookup_sql(db: &Connection, secret: &Secrets, sig: &str) -> Result<Option<Bytes>> {
     let tx = db.unchecked_transaction()?;
-    let item=tx.query_row("SELECT response,tokens_saved FROM semantic_cache WHERE signature=? AND julianday(expires_at)>julianday('now')",[sig],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?))).optional()?;
+    let item=tx.prepare_cached("SELECT response,tokens_saved FROM semantic_cache WHERE signature=? AND julianday(expires_at)>julianday('now')")?.query_row([sig],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?))).optional()?;
     let result = if let Some((enc, tokens)) = item
         && let Ok(value) = secret.decode(enc)
         && let Some(raw) = value.strip_prefix(sig)
@@ -286,7 +286,8 @@ fn lookup_sql(db: &Connection, secret: &Secrets, sig: &str) -> Result<Option<Byt
         )?;
         Some(Bytes::copy_from_slice(raw.as_bytes()))
     } else {
-        tx.execute("UPDATE native_cache_stats SET misses=misses+1", [])?;
+        tx.prepare_cached("UPDATE native_cache_stats SET misses=misses+1")?
+            .execute([])?;
         None
     };
     tx.commit()?;
@@ -327,10 +328,10 @@ impl Pending {
             let expires=now+chrono::Duration::milliseconds(self.ttl);
             let encrypted=sec.encode(&format!("{sig}{}",std::str::from_utf8(&bytes)?.trim_start()))?;
             let tx=db.unchecked_transaction()?;
-            tx.execute("DELETE FROM semantic_cache WHERE julianday(expires_at)<=julianday('now')",[])?;
-            tx.execute("INSERT OR REPLACE INTO semantic_cache(id,signature,model,prompt_hash,response,tokens_saved,hit_count,created_at,expires_at) VALUES(?,?,?,?,?,?,0,?,?)",params![uuid::Uuid::new_v4().to_string(),sig,self.model,&sig[..16],encrypted,saved,now.to_rfc3339(),expires.to_rfc3339()])?;
-            let removed=tx.execute("DELETE FROM semantic_cache WHERE rowid IN (SELECT rowid FROM semantic_cache ORDER BY rowid DESC LIMIT -1 OFFSET ?)",[self.capacity])?;
-            if removed>0{tx.execute("UPDATE native_cache_stats SET evictions=evictions+?",[removed])?;}
+            tx.prepare_cached("DELETE FROM semantic_cache WHERE julianday(expires_at)<=julianday('now')")?.execute([])?;
+            tx.prepare_cached("INSERT OR REPLACE INTO semantic_cache(id,signature,model,prompt_hash,response,tokens_saved,hit_count,created_at,expires_at) VALUES(?,?,?,?,?,?,0,?,?)")?.execute(params![uuid::Uuid::new_v4().to_string(),sig,self.model,&sig[..16],encrypted,saved,now.to_rfc3339(),expires.to_rfc3339()])?;
+            let removed=tx.prepare_cached("DELETE FROM semantic_cache WHERE rowid IN (SELECT rowid FROM semantic_cache ORDER BY rowid DESC LIMIT -1 OFFSET ?)")?.execute([self.capacity])?;
+            if removed>0{tx.prepare_cached("UPDATE native_cache_stats SET evictions=evictions+?")?.execute([removed])?;}
             tx.commit()?;
             Ok(())
         }).await;

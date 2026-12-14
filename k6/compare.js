@@ -4,6 +4,9 @@ import http from "k6/http";
 import { check, fail } from "k6";
 import { Trend, Counter } from "k6/metrics";
 const { BASE, COOKIE, CASE } = __ENV;
+// Each VU owns a separate conversation and resends the accumulated turns.
+let transcript = [];
+let conversation = "";
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(BASE)) throw Error("Local servers only");
 const elapsed = new Trend("verified_ms", true),
   bytes = new Counter("verified_bytes");
@@ -13,6 +16,7 @@ const mode = __ENV.MODE || "load";
 // Six consecutive 20s load windows give each implementation a two-minute profile.
 const scenarios = {
   smoke: { executor: "shared-iterations", iterations: count, vus, maxDuration: "30s" },
+  chat: { executor: "constant-vus", vus, duration: "10s" },
   load: { executor: "constant-vus", vus, duration: "20s" },
   stress: {
     executor: "ramping-vus",
@@ -28,15 +32,22 @@ const scenarios = {
 export const options = {
   scenarios: { local: scenarios[mode] },
   thresholds: { checks: ["rate==1"], http_req_failed: ["rate==0"] },
-  summaryTrendStats: ["min", "avg", "med", "p(95)", "max"],
+  summaryTrendStats: ["min", "avg", "med", "p(95)", "p(99)", "max"],
 };
-export default function () {
+export default function verifyResponse() {
   const id = __ENV.PHASE + "-" + String(__VU) + "-" + String(__ITER);
   const args = {
     headers: { "Content-Type": "application/json", Cookie: COOKIE },
     timeout: "5s",
     redirects: 0,
   };
+  if (CASE === "conversation") {
+    if (__ITER % 8 === 0) {
+      transcript = [];
+      conversation = "";
+    }
+    transcript.push({ role: "user", content: id });
+  }
   const res =
     CASE === "settings"
       ? http.get(BASE + "/api/settings", args)
@@ -45,7 +56,7 @@ export default function () {
           JSON.stringify({
             model: "bench/synthetic",
             stream: CASE === "sse",
-            messages: [{ role: "user", content: id }],
+            messages: CASE === "conversation" ? transcript : [{ role: "user", content: id }],
           }),
           args
         );
@@ -64,8 +75,16 @@ export default function () {
         settings.requireLogin === true &&
         !Object.prototype.hasOwnProperty.call(settings, "password") &&
         res.headers["Cache-Control"]?.includes("no-store");
-    } else if (CASE === "chat") verified = res.json("choices.0.message.content") === "ok-" + id;
-    else {
+    } else if (CASE === "chat" || CASE === "conversation") {
+      const content = res.json("choices.0.message.content");
+      verified = content === "ok-" + id;
+      if (CASE === "conversation") {
+        const returned = res.headers["X-Conversationid"];
+        verified = verified && !!returned && (!conversation || returned === conversation);
+        conversation = returned;
+        transcript.push({ role: "assistant", content });
+      }
+    } else {
       const chunks = res.body
         .split(/\r?\n/)
         .filter((line) => line.startsWith("data:"))

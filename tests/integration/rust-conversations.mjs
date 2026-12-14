@@ -112,6 +112,15 @@ export async function conversationChat({ base, cookie, send, hold }) {
   assert.equal((await get("/" + id + "/tree")).nodes.length, 7);
   assert.notEqual(await ask([...original.slice(0, 2), user("edited")]), id);
   assert.notEqual(await ask(original, { key: second }), id);
+  // Match the eight-turn load profile and verify persisted state in both runtimes.
+  const growing = [user("sequence 0")];
+  const sequenceId = await ask(growing);
+  for (let turn = 1; turn < 8; turn++) {
+    growing.push(reply("answer " + (turn - 1)), user("sequence " + turn));
+    assert.equal(await ask(growing), sequenceId);
+  }
+  assert.equal((await get("/" + sequenceId + "/tree")).nodes.length, 15);
+  assert.notEqual(await ask(growing, { key: second }), sequenceId);
   const constant = { headers: { "x-opencode-session": "local-test" } };
   const batch = [user("same client"), reply("a")];
   await ask(batch, constant);
@@ -169,6 +178,8 @@ export async function conversationChat({ base, cookie, send, hold }) {
   );
   return async function checkRestart(origin) {
     base = origin;
+    assert.equal((await get("/" + sequenceId + "/tree")).nodes.length, 15);
+    assert.equal((await get("/" + sequenceId)).conversation.turnCount, 8);
     assert.equal((await get("/" + id + "/tree")).nodes.length, 7);
     assert.equal((await get("/" + id)).conversation.isActive, false);
   };

@@ -29,9 +29,9 @@ pub(crate) fn estimate(
 }
 fn rates(db: &Connection, provider: &str, model: &str) -> Result<Option<(f64, f64)>> {
     // Look up just this model on the request path, even with a large synced catalog.
-    let rate:Value=db.query_row("SELECT coalesce((SELECT m.value FROM key_value k, json_each(k.value) m
+    let rate:Value=db.prepare_cached("SELECT coalesce((SELECT m.value FROM key_value k, json_each(k.value) m
         WHERE k.key=? AND m.key=? AND k.namespace IN ('pricing','models_dev_pricing','pricing_synced')
-        ORDER BY CASE k.namespace WHEN 'pricing' THEN 1 WHEN 'models_dev_pricing' THEN 2 ELSE 3 END LIMIT 1),'null')",
+        ORDER BY CASE k.namespace WHEN 'pricing' THEN 1 WHEN 'models_dev_pricing' THEN 2 ELSE 3 END LIMIT 1),'null')")?.query_row(
         params![provider,model],|r|r.get::<_,String>(0)).map(|s|serde_json::from_str(&s))??;
     let rate = if rate.is_null() {
         &DEFAULTS[provider][model]

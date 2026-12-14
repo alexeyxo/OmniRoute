@@ -86,7 +86,7 @@ impl Secrets {
     }
 }
 pub fn values(db: &Connection, ns: &str) -> Result<BTreeMap<String, Value>> {
-    let mut stmt = db.prepare("SELECT key,value FROM key_value WHERE namespace=?")?;
+    let mut stmt = db.prepare_cached("SELECT key,value FROM key_value WHERE namespace=?")?;
     let rows = stmt.query_map([ns], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
     })?;
@@ -98,7 +98,7 @@ pub fn values(db: &Connection, ns: &str) -> Result<BTreeMap<String, Value>> {
 }
 pub fn combo_rows(db: &Connection) -> Result<Vec<Value>> {
     let mut stmt = db
-        .prepare("SELECT data,sort_order,id,context_cache_protection FROM combos ORDER BY sort_order,name COLLATE NOCASE")?;
+        .prepare_cached("SELECT data,sort_order,id,context_cache_protection FROM combos ORDER BY sort_order,name COLLATE NOCASE")?;
     let rows = stmt.query_map([], |r| {
         Ok((
             r.get::<_, String>(0)?,
@@ -161,7 +161,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
     } else {
         "NULL,NULL"
     };
-    let mut stmt=tx.prepare(&format!("SELECT c.provider, CASE WHEN c.auth_type IN ('oauth','access_token') THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
+    let mut stmt=tx.prepare_cached(&format!("SELECT c.provider, CASE WHEN c.auth_type IN ('oauth','access_token') THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
         LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND (c.auth_type='oauth' OR (c.provider='codex' AND c.auth_type='access_token')) AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding','chatgpt') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
         AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>unixepoch()*1000-CASE WHEN c.auth_type IN ('oauth','access_token') THEN ?2 ELSE ?3 END)
         AND (c.rate_limited_until IS NULL OR c.rate_limited_until='' OR
@@ -318,7 +318,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         provider.responses_only = responses_only;
         providers.push(provider)
     }
-    let mappings=tx.prepare("SELECT m.pattern,c.name FROM model_combo_mappings m JOIN combos c ON m.combo_id=c.id WHERE m.enabled=1 ORDER BY m.priority DESC,m.created_at")?
+    let mappings=tx.prepare_cached("SELECT m.pattern,c.name FROM model_combo_mappings m JOIN combos c ON m.combo_id=c.id WHERE m.enabled=1 ORDER BY m.priority DESC,m.created_at")?
       .query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
     let mut fallbacks = BTreeMap::new();
     if tx.table_exists(None, "domain_fallback_chains")? {

@@ -1,5 +1,9 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
+## Chat latency
+
+The [Rust chat investigation](PERF_TEST.md) compares single requests and eight-turn conversations before and after the database changes. Use `node k6/run.mjs chat` for the focused Rust trial. The comparison with TypeScript below predates those changes.
+
 ## Server Edition
 
 [Results for 33243e915d](results-server-edition.json) compare the Rust release binary with the Next.js production server built from `c86aea9475`. The TypeScript backend was unchanged. Both servers ran on an Apple M3 Pro with macOS arm64, Node.js 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0. Each row covers one 20-second run per server with a local provider that immediately echoes the prompt.

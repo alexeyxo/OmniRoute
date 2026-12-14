@@ -204,24 +204,20 @@ impl Attempt {
                 db.commit()?;
                 return Ok(());
             }
-            db.execute("INSERT INTO usage_history(api_key_id,api_key_name,provider,model,connection_id,tokens_input,tokens_output,tokens_cache_read,tokens_cache_creation,tokens_reasoning,status,success,latency_ms,ttft_ms,timestamp)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))",
-                params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read.unwrap_or_default(),tokens.cache_write.total.unwrap_or_default(),tokens.reasoning,status.to_string(),(200..300).contains(&status),elapsed,first])?;
+            db.prepare_cached("INSERT INTO usage_history(api_key_id,api_key_name,provider,model,connection_id,tokens_input,tokens_output,tokens_cache_read,tokens_cache_creation,tokens_reasoning,status,success,latency_ms,ttft_ms,timestamp)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))")?.execute(params![id,name,self.provider,self.model,self.connection,tokens.input,tokens.output,tokens.cache_read.unwrap_or_default(),tokens.cache_write.total.unwrap_or_default(),tokens.reasoning,status.to_string(),(200..300).contains(&status),elapsed,first])?;
             if self.native {
                 if let Some(team) = &self.billing_team {
                     db.execute("UPDATE usage_history SET billing_team_id=?,calculated_cost_usd=? WHERE id=last_insert_rowid()",params![team,team_cost])?;
                 }
-                db.execute(
-                    "INSERT INTO native_cost VALUES(?,?)",
-                    params![db.last_insert_rowid(), price],
-                )?;
+                db.prepare_cached("INSERT INTO native_cost VALUES(?,?)")?
+                    .execute(params![db.last_insert_rowid(), price])?;
                 if (200..300).contains(&status) && !self.requested.contains('/') {
                     db.execute("INSERT OR REPLACE INTO key_value(namespace,key,value) SELECT 'lkgp',name||':'||coalesce(nullif(id,''),name),json_quote(?2) FROM combos WHERE name=?1",params![self.requested,self.provider])?;
                 }
                 let call = self.call_id;
                 let combo = self.combo.as_ref();
-                db.execute(
-                    "INSERT INTO call_logs(
+                db.prepare_cached("INSERT INTO call_logs(
                        id,timestamp,method,source_format,target_format,path,status,model,provider,connection_id,
                        duration,tokens_in,tokens_out,tokens_cache_read,tokens_cache_creation,tokens_reasoning,
                        has_pipeline_details,api_key_id,api_key_name,requested_model,combo_name,combo_step_id,
@@ -232,8 +228,7 @@ impl Attempt {
                        ?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,
                        coalesce(?19,(SELECT name FROM combos WHERE name=?18)),?20,?21,
                        (SELECT name FROM provider_connections WHERE id=?8),?22,?23,?28,?24,?25,?26,?27,?29
-                     )",
-                    params![
+                     )")?.execute(params![
                         call,self.source,self.target,self.path,status,self.model,self.provider,self.connection,
                         elapsed,tokens.input,tokens.output,tokens.cache_read,tokens.cache_write.total,tokens.reasoning,
                         self.details.is_some(),id,name,self.requested,combo.map(|c|&c.name),
@@ -256,10 +251,10 @@ impl Attempt {
                         ?,?,?,?,timestamp,correlation_id FROM call_logs WHERE id=?",
                         params![rates.0,rates.1,price,(200..300).contains(&status),call])?;
                 }
-                db.execute(
+                db.prepare_cached(
                     "INSERT INTO native_route_events(call_id,cost,attempt) VALUES(?,?,?)",
-                    params![call, price, self.attempt],
-                )?;
+                )?
+                .execute(params![call, price, self.attempt])?;
                 if let Some(d) = self.details {
                     db.execute("INSERT INTO request_detail_logs(id,call_log_id,timestamp,client_request,translated_request,provider_response,client_response,provider,model,source_format,target_format,duration_ms) VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?,?,?,?,?,?,?,?,?)",params![uuid::Uuid::new_v4().to_string(),call,d.client,d.translated,if d.passthrough{d.response.as_ref()}else{None},d.response,self.provider,self.model,self.source,self.target,elapsed])?;
                     db.execute("DELETE FROM request_detail_logs WHERE rowid IN (SELECT rowid FROM request_detail_logs ORDER BY rowid DESC LIMIT -1 OFFSET 200)",[])?;

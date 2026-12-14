@@ -27,7 +27,7 @@ impl Candidate {
             parents: HashSet::new(),
             anchors: HashMap::new(),
         };
-        let mut stmt=db.prepare("SELECT id,parent_id,content_hash FROM conversation_turn_nodes WHERE conversation_id=? ORDER BY rowid")?;
+        let mut stmt=db.prepare_cached("SELECT id,parent_id,content_hash FROM conversation_turn_nodes WHERE conversation_id=? ORDER BY rowid")?;
         let mut rows = stmt.query([id])?;
         while let Some(row) = rows.next()? {
             let node: String = row.get(0)?;
@@ -101,7 +101,7 @@ fn append(
     now: &str,
 ) -> Result<()> {
     let mut parent = anchor.to_owned();
-    let mut stmt=db.prepare("INSERT OR IGNORE INTO conversation_turn_nodes
+    let mut stmt=db.prepare_cached("INSERT OR IGNORE INTO conversation_turn_nodes
         (id,conversation_id,parent_id,role,content_hash,last_correlation_id,first_seen_at,last_seen_at)
         VALUES(?1,?2,?3,?4,?5,?6,?7,?7)")?;
     for turn in turns {
@@ -130,16 +130,30 @@ fn candidates(db: &Connection, fingerprint: &str, turns: &[Entry]) -> Result<Vec
         turns[(n - 1) / 2].digest.as_str(),
         turns[n.saturating_sub(3)].digest.as_str(),
     ];
-    // A new prompt commonly matches no stored node at all. An indexed miss
-    // rules out every candidate without probing the 500 most recent chains.
-    // A hit still needs the original fingerprint, recency and overlap checks.
-    if !db
+    // The hashes often touch just one chain. Bound the global lookup even
+    // for common prompts and fall back to the full ranking if ambiguous.
+    let matches = db
         .prepare_cached(
-            "SELECT EXISTS(SELECT 1 FROM conversation_turn_nodes WHERE content_hash IN (?1,?2,?3))",
+            "SELECT conversation_id FROM conversation_turn_nodes
+         WHERE content_hash IN (?1,?2,?3) LIMIT 4",
         )?
-        .query_row(probes, |row| row.get::<_, bool>(0))?
-    {
+        .query_map(probes, |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let Some(id) = matches.first() else {
         return Ok(vec![]);
+    };
+    if matches.len() < 4 && matches.iter().all(|other| other == id) {
+        // Check the same owner/model/session fingerprint and 500-row
+        // window as the ranked query. The content hash alone proves neither.
+        let recent = db
+            .prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM (
+               SELECT id FROM agentic_conversations WHERE fingerprint_hash=?1
+               ORDER BY last_seen_at DESC LIMIT 500
+             ) WHERE id=?2)",
+            )?
+            .query_row(params![fingerprint, id], |r| r.get::<_, bool>(0))?;
+        return Ok(if recent { vec![id.clone()] } else { vec![] });
     }
     let mut stmt=db.prepare_cached("SELECT c.id, (SELECT count(DISTINCT content_hash) FROM conversation_turn_nodes n
         WHERE n.conversation_id=c.id AND content_hash IN (?1,?2,?3)) hits
@@ -250,16 +264,52 @@ impl Plan {
                     continue;
                 }
                 append(db, &id, m.node, &self.turns[m.end..], correlation, &now)?;
-                db.execute("UPDATE agentic_conversations SET turn_count=turn_count+1,last_seen_at=? WHERE id=?",params![now,id])?;
+                db.prepare_cached("UPDATE agentic_conversations SET turn_count=turn_count+1,last_seen_at=? WHERE id=?")?.execute(params![now,id])?;
                 return Ok(id);
             }
         }
         let id = format!("conv_{}", Uuid::new_v4());
-        db.execute(
-            "INSERT INTO agentic_conversations VALUES(?1,?2,?3,0,'',1,?4,?4)",
-            params![id, self.owner, self.fingerprints[0], now],
-        )?;
+        db.prepare_cached("INSERT INTO agentic_conversations VALUES(?1,?2,?3,0,'',1,?4,?4)")?
+            .execute(params![id, self.owner, self.fingerprints[0], now])?;
         append(db, &id, &id, &self.turns, correlation, &now)?;
         Ok(id)
     }
+}
+
+#[test]
+fn single_chain_lookup_respects_window_and_recovers_ambiguous_matches() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    db.execute_batch(include_str!("../../schema/155_agentic_conversations.sql"))?;
+    db.execute_batch(include_str!("../../schema/156_conversation_turn_nodes.sql"))?;
+    db.execute_batch("
+        CREATE INDEX native_turn_hash ON conversation_turn_nodes(content_hash);
+        CREATE INDEX native_recent_conversations ON agentic_conversations(fingerprint_hash,last_seen_at DESC);
+        WITH RECURSIVE ids(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM ids WHERE i<500)
+        INSERT INTO agentic_conversations SELECT 'c'||i,'owner','fp',0,'',1,'',printf('%04d',i) FROM ids;
+    ")?;
+    let turn = |s: &str| Entry {
+        role: "user",
+        digest: s.into(),
+    };
+    for (id, text) in [("c0", "old"), ("c1", "recent"), ("c500", "latest")] {
+        append(&db, id, id, &[turn(text)], "call", "time")?;
+    }
+    assert!(candidates(&db, "fp", &[turn("old")])?.is_empty());
+    assert!(candidates(&db, "other", &[turn("latest")])?.is_empty());
+    assert!(candidates(&db, "fp", &[turn("unseen")])?.is_empty());
+    assert_eq!(candidates(&db, "fp", &[turn("recent")])?, ["c1"]);
+    // A second candidate must restore the full ranking, including recency.
+    append(&db, "c499", "c499", &[turn("recent")], "second", "time")?;
+    assert_eq!(candidates(&db, "fp", &[turn("recent")])?, ["c499", "c1"]);
+    // More than three equal hashes may all belong to the same chain.
+    append(
+        &db,
+        "c500",
+        "c500",
+        &[turn("x"), turn("x"), turn("x"), turn("x")],
+        "third",
+        "time",
+    )?;
+    assert_eq!(candidates(&db, "fp", &[turn("x")])?, ["c500"]);
+    Ok(())
 }

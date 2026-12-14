@@ -10,7 +10,7 @@ export async function checkConversations({ api, base, cookie, dbs }) {
       .map((row) => row.detail)
       .join("\n");
   const probe = plan(
-    "SELECT EXISTS(SELECT 1 FROM conversation_turn_nodes WHERE content_hash IN (?,?,?))",
+    "SELECT conversation_id FROM conversation_turn_nodes WHERE content_hash IN (?,?,?) LIMIT 4",
     "first",
     "middle",
     "last"

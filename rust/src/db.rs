@@ -57,6 +57,9 @@ impl Store {
     fn native(db: Connection) -> Result<Self> {
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")?;
+        // Keep the common inference statements compiled across calls.
+        // Each execution still binds fresh parameters and reads current data.
+        db.set_prepared_statement_cache_capacity(64);
         let (sender, mut queue) = mpsc::channel::<Job>(256);
         std::thread::Builder::new()
             .name("omniroute-sqlite".into())

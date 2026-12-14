@@ -1,6 +1,7 @@
 use super::*;
 use axum::{extract::Query, http::Method};
 use native::rows;
+use rusqlite::OptionalExtension;
 use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -66,10 +67,10 @@ fn resolve(
     provider: &str,
     combo: &str,
 ) -> Result<Option<Value>> {
-    let selected=rows(db,"SELECT p.*,a.scope AS level,a.scope_id FROM proxy_assignments a JOIN proxy_registry p ON p.id=a.proxy_id
+    let selected=db.prepare_cached("SELECT p.*,a.scope AS level,a.scope_id FROM proxy_assignments a JOIN proxy_registry p ON p.id=a.proxy_id
       WHERE p.status='active' AND ((scope='account' AND scope_id=?1) OR (scope='provider' AND scope_id=?2)
       OR (scope='combo' AND scope_id IN (?3,(SELECT id FROM combos WHERE name=?3))) OR scope='global')
-      ORDER BY CASE scope WHEN 'account' THEN 0 WHEN 'combo' THEN 1 WHEN 'provider' THEN 2 ELSE 3 END LIMIT 1",params![connection,provider,combo])?.pop();
+      ORDER BY CASE scope WHEN 'account' THEN 0 WHEN 'combo' THEN 1 WHEN 'provider' THEN 2 ELSE 3 END LIMIT 1")?.query_row(params![connection,provider,combo],|row|crate::admin::row_value(row, false)).optional()?;
     if selected.is_some() {
         return Ok(selected);
     }
