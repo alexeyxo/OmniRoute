@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ export async function checkInbox({ base, api, cookie, data, refDb }) {
     const expected = await handlers[method](new Request(base + "/api/" + route, options));
     const actual = await api(route, options);
     const pair = [await expected.json(), await actual.json()];
+    comparedResponses(expected, actual);
     for (const [i, res] of [expected, actual].entries()) {
       assert.equal(res.status, status, route + " " + JSON.stringify(pair[i]).slice(0, 115));
       if (status === 400) {

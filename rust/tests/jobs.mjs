@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 // Call the actual 3.8.56 route exports on a separate SQLite instance.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -65,6 +66,7 @@ export async function checkJobs({ api, base, cookie, data, refDb }) {
       params: Promise.resolve({ id }),
     });
     const got = await api(url(1), opts(1));
+    comparedResponses(want, got);
     n++;
     for (const [name, r] of [
       ["TS", want],

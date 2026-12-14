@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import { SignJWT } from "jose";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -24,6 +25,7 @@ export async function checkCompression({ base, api, cookie, data, refDb }) {
       params: Promise.resolve({ id }),
     });
     const got = await api(path, opts);
+    comparedResponses(want, got);
     const expected = await want.json(),
       actual = await got.json();
     assert.equal(

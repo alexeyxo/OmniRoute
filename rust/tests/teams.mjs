@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
@@ -26,6 +27,7 @@ export async function checkTeams({ dbs, base, api, cookie }) {
     });
     const a = await ts.json(),
       b = await rust.json();
+    comparedResponses(ts, rust);
     for (const [v, res] of [
       [a, ts],
       [b, rust],
@@ -131,6 +133,7 @@ export async function checkTeams({ dbs, base, api, cookie }) {
       const actual = await fetch(req);
       assert.equal(expected.status, 400);
       assert.equal(actual.status, 400);
+      comparedResponses(expected, actual);
       const a = await expected.json(),
         b = await actual.json();
       const nativeReset = detailWithUsage.budgetStatus.resetAtIso;

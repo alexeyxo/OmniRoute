@@ -1,3 +1,4 @@
+import { paired as recordPair } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -207,6 +208,7 @@ try {
     if (args[0] === manifest) assert.ok(a === b, "manifest bytes");
     else if (a.startsWith("{")) assert.deepEqual(JSON.parse(b), JSON.parse(a), label);
     else assert.equal(b, a, label);
+    recordPair(req.method, new URL(req.url).pathname, status);
     pairs++;
     return rs;
   }

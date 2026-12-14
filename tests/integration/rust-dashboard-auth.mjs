@@ -1,3 +1,4 @@
+import { paired as recordPair } from "./rust-evidence.mjs";
 // Drive both sets of handlers using independent disposable stores. OTP seeds,
 // recovery codes, sessions and signing keys are generated here and never printed.
 import assert from "node:assert/strict";
@@ -194,6 +195,7 @@ try {
         );
       }
     } else assert.deepEqual(left, right, title);
+    recordPair(method, "/api/auth/" + (item ? "passkey/credentials/[id]" : path), status);
     pairs++;
     return { rs, data: left };
   }

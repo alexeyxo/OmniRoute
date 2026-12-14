@@ -1,3 +1,4 @@
+import { comparedResponses, nativeRequest } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -92,12 +93,13 @@ try {
         body: typeof body === "string" ? body : JSON.stringify(body),
       });
     const ts = await (method === "GET" ? GET : POST)(request("auth_token=" + jwt));
-    const rust = await fetch(request(cookie));
+    const rust = await nativeRequest(request(cookie));
     const expected = normalize(await ts.json(), reference),
       actual = normalize(await rust.json(), data);
     n++;
     assert.equal(ts.status, status, "TypeScript #" + n + " " + JSON.stringify(expected.error));
     assert.equal(rust.status, status, "Rust #" + n + " " + JSON.stringify(actual.error));
+    comparedResponses(ts, rust);
     try {
       assert.deepEqual(actual, expected);
     } catch (error) {
@@ -131,10 +133,11 @@ try {
         body: typeof body === "string" ? body : JSON.stringify(body),
       });
     const ts = await runPreview(request("auth_token=" + jwt));
-    const rust = await fetch(request(cookie));
+    const rust = await nativeRequest(request(cookie));
     previews++;
     assert.equal(ts.status, status, "TS preview " + previews);
     assert.equal(rust.status, status, "Rust preview " + previews);
+    comparedResponses(ts, rust);
     const a = await rust.json(),
       b = await ts.json();
     if (a.rawOutputPointers || b.rawOutputPointers) {
@@ -518,10 +521,11 @@ try {
     const ts = await handler(new Request(url, { headers: { cookie: "auth_token=" + jwt } }), {
       params: Promise.resolve({ id }),
     });
-    const rust = await fetch(url, { headers: { cookie } });
+    const rust = await nativeRequest(url, { headers: { cookie } });
     n++;
     assert.equal(ts.status, status, path);
     assert.equal(rust.status, status, path);
+    comparedResponses(ts, rust);
     assert.equal(rust.headers.get("content-type"), ts.headers.get("content-type"), path);
     // Native middleware adds no-store even when the direct Next handler omits it.
     assert.equal(rust.headers.get("cache-control"), "no-store", path);

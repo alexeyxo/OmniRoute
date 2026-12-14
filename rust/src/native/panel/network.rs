@@ -134,7 +134,7 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
             i.q.get("hours")
                 .map_or(1, |s| s.parse::<u32>().unwrap_or_default());
         if name.is_empty() || name.len() > 256 || !(1..=24).contains(&hours) {
-            return fail(400, "Invalid query parameters");
+            return Ok(bad("Invalid query parameters"));
         }
         if !enabled {
             return ok(Value::Null);
@@ -168,7 +168,7 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
     }
     let scope = match i.query("scope") {
         "key" => "account",
-        "" => "global",
+        "" if i.path().ends_with("member-egress") => "global",
         s => s,
     };
     let id = if scope == "global" {
@@ -179,7 +179,7 @@ pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
     if !matches!(scope, "global" | "provider" | "account" | "combo")
         || scope != "global" && id.is_empty()
     {
-        return fail(400, "Invalid scope");
+        return Ok(bad("Invalid scope"));
     }
     if !enabled {
         return ok(Value::Null);

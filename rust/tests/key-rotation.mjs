@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 
@@ -42,6 +43,7 @@ export async function checkRotation({ api, base, cookie, dbs }) {
     const rs = await rotate(keyId);
     assert.equal(ts.status, status, "TS rotation");
     assert.equal(rs.status, status, "native rotation");
+    comparedResponses(ts, rs);
     const a = await ts.json(),
       b = await rs.json();
     if (status !== 200) {

@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { SignJWT } from "jose";
 export async function checkCombos({ api, base, cookie, dbs }) {
@@ -65,6 +66,7 @@ export async function checkCombos({ api, base, cookie, dbs }) {
       { params: Promise.resolve({ id }) }
     );
     const got = await api(target(rust), opts);
+    comparedResponses(ref, got);
     const label = path + " #" + ++n;
     const results = [];
     for (const [res, db] of [

@@ -1,4 +1,5 @@
 // Exercise the real TypeScript handlers against an isolated reference database.
+import { nativeRequest } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -49,7 +50,7 @@ try {
     }),
   ]);
   const base = new URL(first[0].toString().split(" ")[1]).origin;
-  const api = (path, options = {}) => fetch(base + "/api/" + path, options);
+  const api = (path, options = {}) => nativeRequest(base + "/api/" + path, options);
   const login = await api("auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

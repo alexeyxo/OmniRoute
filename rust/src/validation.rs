@@ -140,12 +140,24 @@ pub(super) fn parse(v: Value, s: &Value) -> Result<Value> {
     Ok(out)
 }
 pub fn memory_issues(body: &Value) -> Vec<Value> {
-    const FIELDS: [&str; 5] = [
+    const FIELDS: [&str; 17] = [
         "enabled",
         "maxTokens",
         "retentionDays",
         "strategy",
         "skillsEnabled",
+        "embeddingSource",
+        "embeddingProviderModel",
+        "customBaseUrl",
+        "customModelId",
+        "transformersEnabled",
+        "staticEnabled",
+        "rerankEnabled",
+        "rerankProviderModel",
+        "vectorStore",
+        "primaryBackend",
+        "fallbackBackends",
+        "backendConfigs",
     ];
     fn wrong_type(expected: &str, v: &Value) -> String {
         let actual = match v {
@@ -172,7 +184,67 @@ pub fn memory_issues(body: &Value) -> Vec<Value> {
                 }
                 continue;
             }
-            "enabled" | "skillsEnabled" => {
+            "embeddingSource" | "vectorStore" => {
+                let allowed: &[&str] = if field == "embeddingSource" {
+                    &["remote", "static", "transformers", "auto"]
+                } else {
+                    &["sqlite-vec", "qdrant", "auto"]
+                };
+                if !v.as_str().is_some_and(|s| allowed.contains(&s)) {
+                    errors.push(choice(field, allowed));
+                }
+                continue;
+            }
+            "embeddingProviderModel" | "rerankProviderModel" | "primaryBackend" => {
+                if v.is_string() || v.is_null() && field != "primaryBackend" {
+                    continue;
+                }
+                wrong_type("string", v)
+            }
+            "customBaseUrl" | "customModelId" => {
+                if v.is_null() {
+                    continue;
+                }
+                if let Some(s) = v.as_str().map(str::trim) {
+                    if s.encode_utf16().count() > 2048 {
+                        "Too big: expected string to have <=2048 characters".into()
+                    } else if field == "customBaseUrl"
+                        && !s.is_empty()
+                        && !url::Url::parse(s).is_ok_and(|u| {
+                            matches!(u.scheme(), "http" | "https")
+                                && u.username().is_empty()
+                                && u.password().is_none()
+                                && u.query().is_none()
+                                && u.fragment().is_none()
+                        })
+                    {
+                        "Custom embedding endpoint must be an HTTP(S) URL without credentials or query data".into()
+                    } else {
+                        continue;
+                    }
+                } else {
+                    wrong_type("string", v)
+                }
+            }
+            "fallbackBackends" => {
+                if v.as_array().is_some_and(|a| a.iter().all(Value::is_string)) {
+                    continue;
+                }
+                "Expected an array of backend names".into()
+            }
+            "backendConfigs" => {
+                if v.as_object()
+                    .is_some_and(|m| m.values().all(Value::is_object))
+                {
+                    continue;
+                }
+                "Expected backend settings objects".into()
+            }
+            "enabled"
+            | "skillsEnabled"
+            | "transformersEnabled"
+            | "staticEnabled"
+            | "rerankEnabled" => {
                 if v.is_boolean() {
                     continue;
                 } else {
@@ -277,6 +349,14 @@ pub fn inference(endpoint: &str, body: &mut Value) -> Result<()> {
         _ => return Ok(()),
     };
     *body = normalize(name, body.take())?;
+    if endpoint == "videos/generations" {
+        ensure!(
+            body["prompt"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty()),
+            "Prompt is required"
+        );
+    }
     if endpoint == "moderations" {
         let input = &body["input"];
         ensure!(

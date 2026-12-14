@@ -19,7 +19,7 @@ mod media_ops;
 mod metadata;
 mod playground;
 mod telegram;
-mod tokens;
+pub(crate) mod tokens;
 pub(crate) mod wakeups;
 type Policy = Option<axum::Extension<keys::Policy>>;
 type Fixture = Option<axum::Extension<AudioFixturePort>>;

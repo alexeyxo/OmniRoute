@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkCompressionAnalytics({ base, api, cookie, dbs }) {
@@ -16,6 +17,7 @@ export async function checkCompressionAnalytics({ base, api, cookie, dbs }) {
     const rust = await api(path + query, options);
     assert.equal(ref.status, status, path + query);
     assert.equal(rust.status, status, path + query);
+    comparedResponses(ref, rust);
     const actual = await rust.json(),
       expected = await ref.json();
     if (expected.requestId) {

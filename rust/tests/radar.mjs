@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ export async function checkRadar({ api, base, cookie, data, reference }) {
     const got = await api("radar/" + path, opts);
     assert.equal(ref.status, status, path);
     assert.equal(got.status, status, path);
+    comparedResponses(ref, got);
     for (const header of [
       "access-control-allow-methods",
       "access-control-allow-headers",

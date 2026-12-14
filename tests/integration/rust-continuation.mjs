@@ -1,3 +1,4 @@
+import { paired as recordPair } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -177,6 +178,7 @@ async function pair(route, method, status, body, params = {}, extra = {}, query 
   const a = await normalize(rust),
     b = await normalize(reference);
   assert.deepEqual(a, b, label);
+  recordPair(method, "/api/" + route, status);
   trace?.paired(method, route, status);
   pairs++;
   methods.add(label);
@@ -262,7 +264,7 @@ try {
       const headers = {
         origin,
         "access-control-request-headers": "authorization, content-type",
-        "access-control-request-method": "POST",
+        // Exercise the underlying OPTIONS handler. Browser preflights run in rust-server-contracts.
       };
       const ts = await mod.OPTIONS(new Request(url, { method: "OPTIONS", headers }));
       const rust = await nativeFetch(url, { method: "OPTIONS", headers });
@@ -278,6 +280,7 @@ try {
         ])
           assert.equal(rust.headers.get(h), ts.headers.get(h), h);
         assert.equal(await rust.text(), await ts.text());
+        recordPair("OPTIONS", route, rust.status);
       } catch (e) {
         failures.push(route + " " + e.message);
       }

@@ -1,0 +1,36 @@
+route,method,ts_status,rust_status,reason,missing_or_changed_fields,extra_fields
+/api/cli-tools/runtime/[toolId],GET,200,200,schema,configPath message reason requiresBinary runtimeMode version,binary id isCustom name protocol spawnArgs
+/api/cli-tools/status,GET,200,200,schema,amp codewhale continue crush cursor deepseek-tui devin gemini grok-build hermes hermes-agent jcode letta omp pi prime-agent qoder qwen smelt whycodes windsurf zcode,gemini-cli qwen-code
+/api/models/catalog,GET,200,200,schema,catalogVersion,
+/api/pricing/models,GET,200,200,schema,ac adp-web af ag agentrouter agnes agnescn agy ai21 aihorde ainative aion ali-cn antigravity apmix atria-asi aug baichuan baidu baseten bb-web bedrock bigmodel bilibili-index-translate blackbox bm bpm bytez bzl cbai cbcn cc cerebrium cf cfp cgpt-codex cgpu charm-hyper chatgpt-web cheaperinference chutes cinf cl cline cloudcode-one clova cmd cnl codestral copilot-web coze cp crof cu cua cw cx cxa dahl dai daoxe databricks db ddgw deepai deepinfra deepseek demonroute devin-cli devin-cli-agentic devin-desktop dgrid dify doubao ds-web dv dva empiriolabs factory faik fb featherless fmd friendli fta g4fgem g4fgroq g4fnv g4foll g4fpol galadriel gc gh ghe-copilot gigachat gisoo glb glb-gmi gld glmcn glmt grokified gw gweb ha hanzo heroku hetzner hp huggingchat hyperbolic ideo if iflytek in-ai inception inet inferbase internlm jai jamaibase kc kie kimi-web kiro kmc kr lambda leo ling liquid llamagate llm7 llmkiwi lma lt m365copilot maritalk mb mc meta miapi mimo mimotp mixlayer mll mlx-gemma mlx-qwen mmcode modal monster moonshot morph ms-web mx nabh-cloud nan nanogpt nara navy nlpc nous novita nscale ntw nw oad ocs of ofa opencode-go opencode-zen openvecta orcarouter ovh paralon pi plamo pn poe pol poolside pplx-agent pplx-web pql predibase publicai qct qianfan qwc qww qwwe reka replicate routeway runcrate samba sarvam scaledown sealion sensenova snowflake sparkdesk stepfun stx t3chat tabitoken tasw tcw tencent tk tm tr trk ttoken typesafe typhoon ucd ucn udio unc unisound upstage v0 vag veap vecp venice veo-free vertex volcengine vp wafer wandb writer xao xkiro ybw yi yolo-auto zc zm zmf zw,alicode alicode-intl
+/api/provider-metrics,GET,200,200,schema,familyMetrics topology,
+/api/sessions,GET,200,200,schema,exclusiveSessions,
+/api/cloud/models/alias,GET,401,401,schema,error,error
+/api/modality-bridge/video/drilldown,GET,403,403,schema,requestId,
+/api/models/alias,GET,200,200,schema,catalogVersion,
+/api/monitoring/health,GET,200,200,schema,activeConnections adaptiveAdmission chatAdmission circuitBreakers codexAccountPools connectionHealth credentialHealth emptyTurnsByModel eventLoopStall learnedLimits memoryUsage providerBreakers quotaMonitor resourcePressure sessions uptime version walMaintenance,
+/api/policies,GET,200,200,schema,,circuitBreakers
+/api/pricing,GET,200,200,schema,agentrouter agy antigravity cheaperinference cline devin-cli devin-cli-agentic devin-desktop dv dva glmt opencode-go orcarouter synthetic typesafe vertex,gemini-cli qw
+/api/pricing/defaults,GET,200,200,schema,agentrouter agy antigravity cheaperinference cline devin-cli devin-cli-agentic devin-desktop dv dva glmt opencode-go orcarouter synthetic typesafe vertex,gemini-cli qw
+/api/pricing/sync,GET,200,200,schema,,lastSyncCapabilityCount
+/api/provider-models,GET,200,200,schema,endpointAdapters hiddenModelsByProvider modelContextOverrides modelOutputOverrides,
+/api/settings,GET,200,200,schema,codexConnectionDefaultsMigrationV1 codex_catalog_revalidated_version provider_limits_auto_sync_last_run,
+/api/settings/cache-metrics,GET,200,200,schema,estimated estimatedCostSaved savingsComplete tokensSaved totalCacheCreationTokens totalCacheCreationTokensComplete totalCachedTokens totalCachedTokensComplete,estimatedCostSaved tokensSaved totalCacheCreationTokens totalCachedTokens
+/api/settings/task-routing,GET,200,200,schema,defaultTaskPatterns,
+/api/storage/health,GET,200,200,schema,backupRetention,
+/api/system/version,GET,200,200,schema,channels installedVersion manualUpdateCommand news releaseChannel restartRequired updateCheckDisabled,
+/api/telemetry/summary,GET,200,200,schema,activeConnections avg avgLatencyMs errorRate memoryUsage quotaMonitor sessions totalRequests uptime,
+/api/usage/analytics,GET,200,200,schema,byServiceTier errorBreakdown hasUtcRollups includesFlatRateEstimates weeklyCounts weeklyTokens,
+/api/usage/history,GET,200,200,schema,estimated totalCachedInputTokens totalCachedInputTokensComplete unknownEvidence,
+/api/v1/search/analytics,GET,200,200,schema,freeTier,
+/api/providers/[id]/models,GET,200,200,schema,connectionId intentional source warning,ok syncedModels
+/api/providers/[id]/test,POST,200,200,schema,diagnosis latencyMs refreshed runtime statusCode testedAt warning,method success
+/api/providers/[id]/sync-models,POST,200,200,schema,addedModelIds availableModelsCount customModelChanges freeFilterEmpty importFreeOnly importedChanges importedCount importedModels logged mode modelChanges prunedComboRefs removedModelIds source staleComboRefs syncedAliases updatedCount,
+/api/provider-models,PATCH,200,200,schema,aliasChanges,
+/api/keys,POST,201,201,schema,allowUsageCommand cacheDefaultMode chaosModeEnabled compressionEnabled dailyUsageLimitUsd fiveHourUsageLimitUsd streamDefaultMode usageLimitEnabled weeklyUsageLimitUsd,accessSchedule allowAutoCombos allowCcDiscoveryAliases allowUsageCommand allowedEndpoints allowedQuotas autoResolve blockedModels chaosModeEnabled compressionEnabled createdAt disableNonPublicModels ipAllowlist isActive isBanned maxSessions rateLimits scopes source usageLimitEnabled
+/api/keys/[id],GET,200,200,schema,allowAutoCombos allowCcDiscoveryAliases allowUsageCommand anthropicRateLimitHeaders cacheDefaultMode catalogScope chaosModeEnabled codexServiceMode compressionEnabled compressionEngines dailyUsageLimitUsd disableNonPublicModels fiveHourUsageLimitUsd forcedModel ipAllowlist keyHash keyPrefix lastUsedAt maxRequestsPerDay maxRequestsPerMinute proxyId revokedAt sharedQuotaProviders streamDefaultMode throttleDelayMs usageLimitEnabled weeklyUsageLimitUsd,allowAutoCombos allowCcDiscoveryAliases allowUsageCommand chaosModeEnabled compressionEnabled disableNonPublicModels ipAllowlist usageLimitEnabled
+/api/skills/install,POST,200,200,schema,,executionSupported
+/api/combos/[id],GET,200,200,schema,batchOnlyMembers connectionLabels hiddenMembers,
+/api/provider-models,DELETE,200,200,schema,aliasChanges,
+/api/settings/models-dev,GET,200,200,schema,,sources
+/api/settings/export-json,GET,200,200,schema,apiKeyBillingTeamHistory teams,

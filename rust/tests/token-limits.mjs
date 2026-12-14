@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkTokenLimits({ api, base, cookie, dbs }) {
@@ -30,6 +31,7 @@ export async function checkTokenLimits({ api, base, cookie, dbs }) {
       b = await rs.json();
     assert.equal(ts.status, status, JSON.stringify(a));
     assert.equal(rs.status, status, JSON.stringify(b));
+    comparedResponses(ts, rs);
     if (a.limit) {
       if (!ids.has(a.limit.id)) ids.set(a.limit.id, b.limit.id);
       assert.deepEqual(canonical(b.limit, false), canonical(a.limit, true));

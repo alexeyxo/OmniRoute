@@ -276,6 +276,9 @@ pub fn dashboard_provider(
     }))
 }
 
+pub fn registered_name(id: &str) -> bool {
+    known_provider(id) || registry().values().any(|entry| entry.alias == id)
+}
 pub fn known_provider(id: &str) -> bool {
     registry().contains_key(id)
 }

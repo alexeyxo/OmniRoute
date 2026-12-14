@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { SignJWT } from "jose";
 
@@ -18,6 +19,7 @@ export async function freeTier({ api, base, cookie, dbs }) {
     );
     const rs = await api(path + query, { method, headers: authed ? { cookie } : {} });
     assert.equal(rs.status, ts.status);
+    comparedResponses(ts, rs);
     for (const k of [
       "access-control-allow-methods",
       "access-control-allow-origin",

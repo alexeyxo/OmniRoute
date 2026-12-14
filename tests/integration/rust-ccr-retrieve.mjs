@@ -1,3 +1,4 @@
+import { comparedResponses } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ export async function checkRetrieve({ base, cookie, jwt, data }) {
     const label = "CCR #" + ++checks + " " + JSON.stringify(body).slice(0, 108);
     assert.equal(ts.status, status, label);
     assert.equal(rust.status, status, label);
+    comparedResponses(ts, rust);
     assert.deepEqual(actual, expected, label);
     return actual;
   }

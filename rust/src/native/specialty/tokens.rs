@@ -1,11 +1,9 @@
 use super::*;
 use tiktoken_rs::{cl100k_base_singleton, o200k_base_singleton};
-fn estimate(body: Value) -> usize {
-    let model = string(&body["model"]).to_ascii_lowercase();
-    let codex = matches!(
-        string(&body["provider"]).to_ascii_lowercase().as_str(),
-        "codex" | "cx"
-    ) || model.contains("codex")
+fn counter(model: &str, provider: &str) -> impl Fn(&str) -> usize {
+    let model = model.to_ascii_lowercase();
+    let codex = matches!(provider.to_ascii_lowercase().as_str(), "codex" | "cx")
+        || model.contains("codex")
         || model.starts_with("cx/");
     let bpe = if codex {
         o200k_base_singleton()
@@ -14,7 +12,7 @@ fn estimate(body: Value) -> usize {
     };
     let data = regex::Regex::new(r"(?i)data:image/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+").unwrap();
     let pieces = regex::Regex::new(r"\p{L}+|\p{N}+|\s+|[^\p{L}\p{N}\s]+").unwrap();
-    let count_text = |s: &str| {
+    move |s: &str| {
         let stripped = data.replace_all(s, "");
         let n = stripped.encode_utf16().count();
         let ascii = stripped.bytes().filter(u8::is_ascii).count();
@@ -28,7 +26,11 @@ fn estimate(body: Value) -> usize {
         } else {
             bpe.encode_ordinary(&stripped).len()
         }
-    };
+    }
+}
+
+fn estimate(body: Value) -> usize {
+    let count_text = counter(string(&body["model"]), string(&body["provider"]));
     let cost = |v: &Value| match v {
         Value::String(s) => count_text(s),
         Value::Null => 0,
@@ -121,4 +123,81 @@ pub(super) async fn count(policy: Policy, body: axum::body::Bytes) -> Response {
             .into_response(),
         Err(e) => internal(e.into()),
     }
+}
+
+// Gemini counts text parts separately and charges a fixed amount per media part.
+fn raw(v: &Value) -> &str {
+    v.as_str().unwrap_or_default()
+}
+
+pub(crate) fn gemini(model: &str, body: &Value) -> usize {
+    let req = body
+        .get("generateContentRequest")
+        .filter(|v| v.is_object())
+        .unwrap_or(body);
+    let text = counter(model, "");
+    let payload = |v: &Value| {
+        v.as_str()
+            .map(&text)
+            .unwrap_or_else(|| text(&v.to_string()))
+    };
+    let mut n = 0;
+    for content in arr(&req["contents"])
+        .iter()
+        .chain(std::iter::once(&req["systemInstruction"]))
+    {
+        for part in arr(&content["parts"]) {
+            n += text(raw(&part["text"]));
+            for (kind, key) in [("functionCall", "args"), ("functionResponse", "response")] {
+                n += text(raw(&part[kind]["name"]));
+                if let Some(v) = part[kind].get(key) {
+                    n += payload(v)
+                }
+            }
+            n += text(raw(&part["executableCode"]["code"]))
+                + text(raw(&part["codeExecutionResult"]["output"]));
+            if part["inlineData"].is_object() || part["fileData"].is_object() {
+                n += 258
+            }
+        }
+    }
+    for tool in arr(&req["tools"]) {
+        if tool["functionDeclarations"].is_array() {
+            n += payload(&tool["functionDeclarations"])
+        }
+    }
+    n
+}
+
+pub(crate) fn messages(body: &Value) -> usize {
+    let text = counter(string(&body["model"]), "");
+    let blocks = |v: &Value| {
+        text(raw(v))
+            + arr(v)
+                .iter()
+                .filter(|b| b["type"] == "text")
+                .map(|b| text(raw(&b["text"])))
+                .sum::<usize>()
+    };
+    let mut n = blocks(&body["system"]);
+    for msg in arr(&body["messages"]) {
+        n += blocks(&msg["content"]);
+        for block in arr(&msg["content"]) {
+            match string(&block["type"]) {
+                "tool_result" => n += blocks(&block["content"]),
+                "tool_use" => {
+                    n += text(raw(&block["name"]));
+                    if let Some(v) = block.get("input") {
+                        n += v
+                            .as_str()
+                            .map(&text)
+                            .unwrap_or_else(|| text(&v.to_string()))
+                    }
+                }
+                "thinking" => n += text(raw(&block["thinking"])),
+                _ => (),
+            }
+        }
+    }
+    n
 }

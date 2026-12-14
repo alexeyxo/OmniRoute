@@ -220,7 +220,7 @@ async fn handle(
             let now = chrono::Utc::now().to_rfc3339();
             tx.execute("INSERT INTO registered_keys(id,key,key_prefix,name,provider,account_id,idempotency_key,expires_at,daily_budget,hourly_budget,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",params![id,hash(&key),&key[..12],name,provider,account,idem,expiry,data["dailyBudget"].as_i64(),data["hourlyBudget"].as_i64(),now])?;
             status = StatusCode::CREATED;
-            json!({"key":key,"keyId":id,"keyPrefix":&key[..12],"provider":provider,"accountId":account,"name":name,"expiresAt":expiry,"createdAt":now})
+            json!({"key":key,"keyId":id,"keyPrefix":&key[..12],"provider":provider,"accountId":account,"name":name,"expiresAt":expiry,"createdAt":now,"warning":"Store this key securely — it will not be shown again."})
         };
         tx.commit()?;
         Ok((status, Json(result)).into_response())

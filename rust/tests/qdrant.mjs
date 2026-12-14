@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -74,6 +75,7 @@ export async function checkQdrant({ api, base, cookie, dbs }) {
       b = await rs.json();
     assert.equal(ts.status, status, JSON.stringify(a));
     assert.equal(rs.status, status, JSON.stringify(b));
+    comparedResponses(ts, rs);
     assert(!JSON.stringify(b).includes(secret));
     if (suffix === "/health") {
       assert(Number.isFinite(b.latencyMs) && b.latencyMs >= 0);
@@ -93,6 +95,7 @@ export async function checkQdrant({ api, base, cookie, dbs }) {
     const rust = await api(cachePath, { headers: { cookie } });
     assert.equal(response.status, 200);
     assert.equal(rust.status, 200);
+    comparedResponses(response, rust);
     const a = await response.json(),
       b = await rust.json();
     assert.deepEqual(

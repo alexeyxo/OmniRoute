@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { validate, version } from "uuid";
 
@@ -23,6 +24,7 @@ export async function checkPresets({ base, api, cookie }) {
     const label = method + " " + path;
     assert.equal(want.status, status, "TypeScript " + label);
     assert.equal(got.status, status, "Rust " + label);
+    comparedResponses(want, got);
     for (const header of ["access-control-allow-methods", "access-control-allow-headers"])
       assert.equal(got.headers.get(header), want.headers.get(header), label);
     checks++;

@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { SignJWT } from "jose";
 export async function checkKeyQuota({ api, base, cookie, dbs }) {
@@ -25,6 +26,7 @@ export async function checkKeyQuota({ api, base, cookie, dbs }) {
       b = await rs.json();
     assert.equal(ts.status, status, JSON.stringify(a));
     assert.equal(rs.status, status, JSON.stringify(b));
+    comparedResponses(ts, rs);
     if (method === "GET" && status === 200) {
       assert.equal(Date.parse(b.windowResetAtIso) % 60000, 0);
       if (a.windowResetAtIso !== b.windowResetAtIso) return pair(method, body, status, query);

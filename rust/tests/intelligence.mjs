@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -95,6 +96,7 @@ export async function arenaFixture() {
         b = await rs.json();
       assert.equal(ts.status, status, JSON.stringify(a));
       assert.equal(rs.status, status, JSON.stringify(b));
+      comparedResponses(ts, rs);
       try {
         compareFields(a, b);
       } catch (e) {

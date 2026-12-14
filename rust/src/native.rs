@@ -7,7 +7,7 @@ pub(crate) mod services;
 mod specialty;
 pub(crate) use controls::{settings::count_discovery, suites};
 pub(crate) use specialty::wakeups::tick as wakeup_tick;
-pub(crate) use specialty::{FalSockets, SignIns};
+pub(crate) use specialty::{FalSockets, SignIns, tokens};
 mod discovery_results;
 mod events;
 mod leases;
@@ -213,7 +213,13 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     // public projection, even if the browser also supplies a session cookie.
     let summary =
         path == "/api/free-tier/summary" && matches!(method, Method::GET | Method::OPTIONS);
-    if summary && (cross || method == Method::OPTIONS) {
+    // Browser preflights are answered by the HTTP pipeline before the route handler.
+    // Cross-origin requests still go through the existing origin checks.
+    let browser_preflight = method == Method::OPTIONS
+        && !cross
+        && origin.is_some()
+        && headers.contains_key(header::ACCESS_CONTROL_REQUEST_METHOD);
+    if summary && !browser_preflight && (cross || method == Method::OPTIONS) {
         return next.run(req).await;
     }
     // These four handlers validate the WebAuthn origin and RP themselves.
@@ -265,6 +271,15 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         .get::<axum::extract::MatchedPath>()
         .map(|p| p.as_str())
         .unwrap_or_default();
+    if browser_preflight
+        && !template.is_empty()
+        && (path.starts_with("/api/")
+            || path == "/a2a"
+            || path.starts_with("/v1/")
+            || path.starts_with("/v1beta/"))
+    {
+        return preflight::browser(&path, headers);
+    }
     if method == Method::OPTIONS && preflight::matches(template) {
         let mut res = next.run(req).await;
         if cross
@@ -978,7 +993,7 @@ async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
     };
     let handle = move |db: &rusqlite::Connection| -> Result<Response> {
         let value = match uri.path() {
-            "/api/init" => return Ok("Initialized".into_response()),
+            "/api/init" => return Ok(Json(json!({"initialized":true})).into_response()),
             "/api/provider-metrics" => {
                 let mut metrics = json!({});
                 for row in rows(

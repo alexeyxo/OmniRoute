@@ -42,6 +42,36 @@ fn mask(mut v: Value) -> Value {
     });
     v
 }
+// Public registry projection. Do not include raw credentials or internal quality scores.
+fn registry_view(v: Value) -> Value {
+    let mut out = json!({});
+    for field in [
+        "id",
+        "name",
+        "type",
+        "host",
+        "port",
+        "region",
+        "notes",
+        "status",
+        "source",
+        "family",
+        "subscriptionId",
+        "createdAt",
+        "updatedAt",
+    ] {
+        out[field] = v[field].clone();
+    }
+    for field in ["username", "password"] {
+        out[field] = json!(if v[field].as_str().is_some_and(|s| !s.is_empty()) {
+            "***"
+        } else {
+            ""
+        });
+    }
+    out["rotatingEgress"] = json!(v["rotatingEgress"] == 1 || v["rotatingEgress"] == true);
+    out
+}
 fn address(v: &Value) -> Option<String> {
     let kind = v["type"].as_str()?;
     let host = v["host"].as_str()?;
@@ -278,7 +308,11 @@ async fn handle(
                         )?;
                     }
                 }
-                json!({"success":true,"scope":scope,"assignment":data,"requested":ids.len(),"updated":ids.len(),"failed":[]})
+                if path.ends_with("/bulk-assign") {
+                    json!({"success":true,"scope":scope,"requested":ids.len(),"updated":ids.len(),"failed":[]})
+                } else {
+                    json!({"success":true,"assignment":data})
+                }
             }
         } else if method == Method::GET {
             if let Some(id) = id {
@@ -292,7 +326,7 @@ async fn handle(
                 } else if let Some(v) =
                     rows(&tx, "SELECT * FROM proxy_registry WHERE id=?", [id])?.pop()
                 {
-                    mask(v)
+                    registry_view(v)
                 } else {
                     return Ok(admin::missing());
                 }
@@ -303,9 +337,15 @@ async fn handle(
                     [],
                 )?
                 .into_iter()
-                .map(mask)
+                .map(registry_view)
                 .collect::<Vec<_>>();
-                paged(items)
+                let mut page = paged(items);
+                if path == "/api/settings/proxies" {
+                    // This server supports HTTP(S) proxies and has no relay sidecar.
+                    page["socks5Enabled"] = json!(false);
+                    page["relayProbeStats"] = json!({"tested":0,"alive":0});
+                }
+                page
             }
         } else if method == Method::DELETE {
             let Some(id) = id else {
@@ -356,7 +396,21 @@ async fn handle(
                 return Ok(bad("Invalid HTTP(S) proxy"));
             }
             tx.execute("INSERT INTO proxy_registry(id,name,type,host,port,username,password,region,notes,status) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,type=excluded.type,host=excluded.host,port=excluded.port,username=excluded.username,password=excluded.password,region=excluded.region,notes=excluded.notes,status=excluded.status,updated_at=datetime('now')",params![v["id"].as_str(),v["name"].as_str(),v["type"].as_str(),v["host"].as_str(),v["port"].as_i64(),v["username"].as_str(),v["password"].as_str(),v["region"].as_str(),v["notes"].as_str(),v["status"].as_str()])?;
-            mask(v)
+            if let Some(rotating) = data.get("rotatingEgress") {
+                let Some(enabled) = rotating.as_bool() else {
+                    return Ok(bad("Invalid rotatingEgress"));
+                };
+                tx.execute(
+                    "UPDATE proxy_registry SET rotating_egress=? WHERE id=?",
+                    params![enabled, v["id"].as_str()],
+                )?;
+            }
+            let stored = tx.query_row(
+                "SELECT * FROM proxy_registry WHERE id=?",
+                [v["id"].as_str()],
+                |r| admin::row_value(r, false),
+            )?;
+            registry_view(stored)
         };
         tx.commit()?;
         Ok((status, Json(result)).into_response())

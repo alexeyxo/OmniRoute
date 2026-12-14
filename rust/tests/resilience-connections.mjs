@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkConnectionHealth({ api, base, cookie, dbs }) {
@@ -14,6 +15,7 @@ export async function checkConnectionHealth({ api, base, cookie, dbs }) {
     const [a, b] = await Promise.all([expected.json(), actual.json()]);
     assert.equal(expected.status, status);
     assert.equal(actual.status, status);
+    comparedResponses(expected, actual);
     assert.ok(!JSON.stringify(b).includes("private-fixture"));
     if (status === 200) {
       for (const obj of [a, b]) {

@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 export async function checkCatalog({ base, cookie, api }) {
@@ -14,6 +15,7 @@ export async function checkCatalog({ base, cookie, api }) {
     });
     const rust = await api(path, { headers: { cookie } });
     assert.equal(rust.status, ts.status, path);
+    comparedResponses(ts, rust);
     assert.equal(rust.headers.get("content-type"), ts.headers.get("content-type"), path);
     if (handler === raw && ts.ok) {
       assert.equal(rust.headers.get("x-skill-source"), "filesystem");
@@ -77,6 +79,7 @@ export async function checkCatalog({ base, cookie, api }) {
     const ts = await POST(new Request(base + "/api/" + path, options));
     const rust = await api(path, options);
     assert.equal(rust.status, ts.status, body);
+    comparedResponses(ts, rust);
     assert.deepEqual(await rust.json(), await ts.json(), body);
     compared++;
   }

@@ -1,3 +1,4 @@
+import { comparedResponses } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -32,6 +33,7 @@ export async function checkComboTrace({ base, api, cookie, jwt }) {
       );
     assert.equal(ref.status, status);
     assert.equal(got.status, status);
+    comparedResponses(ref, got);
     const actual = await got.json();
     assert.deepEqual(clean(actual), clean(await ref.json()));
     return actual;

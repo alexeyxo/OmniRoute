@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join, resolve } from "node:path";
@@ -16,6 +17,7 @@ export async function checkDatabase({ base, api, cookie, data, reference }) {
     const handlers = await import("../../src/app/api/" + route + "/route.ts");
     const want = await handlers[method](new Request(base + "/api/" + route, options));
     const got = await api(route, options);
+    comparedResponses(want, got);
     const pair = [await want.json(), await got.json()];
     for (const [i, response] of [want, got].entries()) {
       assert.equal(

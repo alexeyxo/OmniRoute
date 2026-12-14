@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 // Exercise every purge against fresh, isolated SQLite databases and log directories.
 import assert from "node:assert/strict";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
@@ -13,6 +14,7 @@ export async function checkPurge({ dbs, base, api, cookie, data, reference }) {
     assert.equal((await api(path, { method: "POST" })).status, 401);
     const ts = await POST(new Request(base + "/api/" + path, options));
     const rust = await api(path, options);
+    comparedResponses(ts, rust);
     for (const reply of [ts, rust]) {
       assert.equal(reply.status, 200, kind);
       assert.deepEqual(await reply.json(), expected, kind + (reply === ts ? " ts" : " rust"));
@@ -75,6 +77,7 @@ export async function checkPurge({ dbs, base, api, cookie, data, reference }) {
       b = await rust.json();
     assert.equal(ts.status, status, JSON.stringify(a));
     assert.equal(rust.status, status, JSON.stringify(b));
+    comparedResponses(ts, rust);
     assert.deepEqual(b, a);
     count++;
     return a;

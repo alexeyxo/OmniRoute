@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkModelLocks({
@@ -25,6 +26,7 @@ export async function checkModelLocks({
     const pair = [await want.json(), await got.json()];
     assert.equal(want.status, status, JSON.stringify(pair[0]));
     assert.equal(got.status, status, JSON.stringify(pair[1]));
+    comparedResponses(want, got);
     for (const response of pair) {
       for (const row of response.items ?? []) {
         assert(row.remainingMs > 110000 && row.remainingMs <= 120000);

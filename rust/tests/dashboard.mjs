@@ -399,7 +399,7 @@ try {
       true,
       "PUT"
     );
-    assert.equal(settings.prompt, "Answer briefly");
+    assert.deepEqual(settings, { enabled: true, prefixPrompt: "", suffixPrompt: "Answer briefly" });
     const body = { model: "test/model", messages: [{ role: "user", content: "hello" }] };
     const translated = await request("/api/translator/translate", {
       body,
@@ -521,16 +521,16 @@ try {
     assert.equal(denied.allowed, false);
     assert.equal(denied.errorCode, "MAX_ACTIVE_KEYS_EXCEEDED");
     assert.equal((await request(reg)).keys[0].key, undefined);
-    const useRegistered = () =>
+    const sendWithRegisteredKey = () =>
       fetch(root + "/v1/chat/completions", {
         method: "POST",
         headers: { authorization: "Bearer " + registered.key, "content-type": "application/json" },
         body: JSON.stringify(body),
       });
-    assert.equal((await useRegistered()).status, 200);
-    assert.equal((await useRegistered()).status, 429);
+    assert.equal((await sendWithRegisteredKey()).status, 200);
+    assert.equal((await sendWithRegisteredKey()).status, 429);
     await request(reg + "/" + registered.keyId + "/revoke", {});
-    assert.equal((await useRegistered()).status, 401);
+    assert.equal((await sendWithRegisteredKey()).status, 401);
     const gemini = await request("/v1beta/models/test/synced:generateContent", {
       contents: [{ parts: [{ text: "hey" }] }],
     });
@@ -703,7 +703,10 @@ try {
       handlerCode: "return 1",
       schema: { input: {}, output: {} },
     });
-    assert.equal((await request("/api/skills")).skills[0].id, skill.id);
+    const skills = await request("/api/skills");
+    assert.equal(skills.skills[0].id, skill.id);
+    assert.deepEqual(skills.data, skills.skills);
+    assert.equal((await request("/api/skills?mode=off")).total, 0);
     await request("/api/skills/" + skill.id, undefined, true, "DELETE");
     const beforeBackup = await request("/api/storage/health");
     const flagRoute = "/api/settings/feature-flags";

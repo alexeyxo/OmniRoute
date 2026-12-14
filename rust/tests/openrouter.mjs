@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -31,6 +32,7 @@ export async function checkOpenRouter({ base, api, cookie, dbs }) {
     const b = await api(path, { method, headers, body });
     assert.equal(a.status, status, "TS " + method + " " + JSON.stringify(input));
     assert.equal(b.status, status, "Rust " + method + " " + JSON.stringify(input));
+    comparedResponses(a, b);
     assert.deepEqual(await b.json(), await a.json());
     pairs++;
   }

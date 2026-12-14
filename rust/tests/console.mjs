@@ -1,3 +1,4 @@
+import { comparedResponses, nativeRequest } from "../../tests/integration/rust-evidence.mjs";
 // Exercise the real TypeScript handlers against an isolated reference database.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -41,7 +42,7 @@ try {
     }),
   ]);
   const base = new URL(first[0].toString().split(" ")[1]).origin;
-  const api = (path, options = {}) => fetch(base + "/api/" + path, options);
+  const api = (path, options = {}) => nativeRequest(base + "/api/" + path, options);
   const login = await api("auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -227,6 +228,7 @@ try {
       const rust = await api(path, opts);
       assert.equal(ts.status, 200);
       assert.equal(rust.status, ts.status);
+      comparedResponses(ts, rust);
       assert.deepEqual(await rust.json(), await ts.json());
     }
     await compare("GET");

@@ -39,8 +39,8 @@ async fn versions(State(app): State<App>) -> Response {
 async fn invalidate(State(app): State<App>) -> Response {
     app.store
         .run(|db| {
-            let n = db.execute("DELETE FROM key_value WHERE namespace='lkgp'", [])?;
-            Ok(Json(json!({"cleared":true,"count":n})).into_response())
+            db.execute("DELETE FROM key_value WHERE namespace='lkgp'", [])?;
+            Ok(Json(json!({"cleared":true})).into_response())
         })
         .await
         .unwrap_or_else(internal)
@@ -52,6 +52,14 @@ async fn install(
 ) -> Response {
     let market = uri.path().contains("marketplace");
     let action = move |db: &rusqlite::Connection| -> Result<Response> {
+        if market
+            && dashboard::values(db, "settings")?
+                .get("skillsProvider")
+                .and_then(Value::as_str)
+                != Some("skillsmp")
+        {
+            return Ok((StatusCode::CONFLICT,Json(json!({"error":"Active skills provider is not SkillsMP. Switch provider in Settings → Memory & Skills."}))).into_response());
+        }
         let Some(name) = data["name"]
             .as_str()
             .filter(|s| !s.trim().is_empty() && s.len() <= 100)
@@ -97,12 +105,46 @@ async fn install(
     };
     app.store.run(action).await.unwrap_or_else(internal)
 }
+pub(crate) fn popular_skills(
+    db: &rusqlite::Connection,
+) -> Result<(&'static str, [&'static str; 5])> {
+    Ok(
+        if dashboard::values(db, "settings")?
+            .get("skillsProvider")
+            .and_then(Value::as_str)
+            == Some("skillsmp")
+        {
+            (
+                "skillsmp",
+                [
+                    "web-search",
+                    "file-reader",
+                    "sql-assistant",
+                    "devops-helper",
+                    "docs-assistant",
+                ],
+            )
+        } else {
+            (
+                "skillssh",
+                ["git", "terminal", "postgres", "kubernetes", "playwright"],
+            )
+        },
+    )
+}
 async fn catalog(
     State(app): State<App>,
     uri: axum::http::Uri,
     Query(q): Query<BTreeMap<String, String>>,
 ) -> Response {
     let market = uri.path().ends_with("/marketplace");
+    if market && q.get("q").is_none_or(|s| s.trim().is_empty()) {
+        return app.store.run(|db|{
+            let (_,names)=popular_skills(db)?;
+            let skills=names.map(|name|json!({"name":name,"description":format!("Popular skill: {name}"),"installCount":0}));
+            Ok(Json(json!({"skills":skills})).into_response())
+        }).await.unwrap_or_else(internal);
+    }
     let refresh = q.get("refresh").is_some_and(|s| s == "true");
     let config = app
         .store

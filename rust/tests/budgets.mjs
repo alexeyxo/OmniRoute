@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkBudgets({ base, cookie, api, dbs }) {
@@ -30,6 +31,7 @@ export async function checkBudgets({ base, cookie, api, dbs }) {
       actual = await rs.json();
     assert.equal(ts.status, status, JSON.stringify(expected));
     assert.equal(rs.status, status, JSON.stringify(actual));
+    comparedResponses(ts, rs);
     assert.deepEqual(normalize(actual), normalize(expected));
     assert.ok(!JSON.stringify(actual).includes("fixture-private"));
     compared++;

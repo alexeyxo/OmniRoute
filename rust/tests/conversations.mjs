@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkConversations({ api, base, cookie, dbs }) {
@@ -42,6 +43,7 @@ export async function checkConversations({ api, base, cookie, dbs }) {
       expected = await ts.json();
     assert.equal(ts.status, code, JSON.stringify(expected).slice(0, 110));
     assert.equal(rs.status, code, JSON.stringify(actual).slice(0, 110));
+    comparedResponses(ts, rs);
     assert.deepEqual(actual, expected, path);
     checks++;
     return actual;

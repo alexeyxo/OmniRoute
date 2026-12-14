@@ -1,3 +1,4 @@
+import { paired as recordPair } from "./rust-evidence.mjs";
 // Compare real route handlers and outgoing requests. Only the ignored Rust
 // test binary supports FIXTURE_ORIGIN. The shipped server has no override.
 import assert from "node:assert/strict";
@@ -231,6 +232,7 @@ try {
       log.splice(0).sort((x, y) => x.path.localeCompare(y.path))
     );
     assert.deepEqual(left, right, desc + " upstream");
+    recordPair(method, "/api/v1/agents/" + (id ? "tasks/[id]" : name), status);
     pairs++;
     return { data: data[0], ids: data.map((x) => x.data?.id), requests: left };
   }

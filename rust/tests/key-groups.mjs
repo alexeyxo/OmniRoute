@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -43,6 +44,7 @@ export async function checkKeyGroups({ dbs, base, api, cookie }) {
       b = await rs.json();
     assert.equal(ts.status, status, "TS " + url + " " + JSON.stringify(a).slice(0, 160));
     assert.equal(rs.status, status, "Rust " + url + " " + JSON.stringify(b).slice(0, 160));
+    comparedResponses(ts, rs);
     if (status === 201 && (a.group || a.permission)) {
       const rid = (b.group ?? b.permission).id;
       assert.match(rid, /^[0-9a-f-]{36}$/);

@@ -19,7 +19,9 @@ export async function check({ root, cookie, request, provider }) {
       .filter((l) => l.startsWith("data:"))
       .map((l) => JSON.parse(l.slice(5)));
   };
+  await request("/api/settings", { a2aEnabled: true }, true, "PATCH");
   const status = await request("/api/a2a/status");
+  assert.equal(status.enabled, true);
   assert.equal(status.capabilities.streaming, true);
   const params = {
     message: { parts: [{ kind: "text", text: "A2A demo" }] },

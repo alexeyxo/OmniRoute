@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 export async function checkQuota({ api, base, cookie, dbs }) {
@@ -309,6 +310,7 @@ export async function checkResetHistory({ base, api, cookie, dbs }) {
     const rs = await api(file + suffix, { headers });
     assert.equal(ref.status, status);
     assert.equal(rs.status, status);
+    comparedResponses(ref, rs);
     const a = await ref.json();
     assert.deepEqual(await rs.json(), a);
     checks++;

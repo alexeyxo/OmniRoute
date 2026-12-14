@@ -494,6 +494,7 @@ pub fn write_combo(
         }
         tx.execute("INSERT INTO combos(id,name,data,sort_order,created_at,updated_at) VALUES(?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET name=excluded.name, data=excluded.data,updated_at=excluded.updated_at",params![key,name,value.to_string(),value["sortOrder"].as_i64().unwrap_or_default(),value["createdAt"].as_str(),now])?;
+        crate::admin::normalize_response(&tx, &mut value)?;
         value
     };
     tx.commit()?;

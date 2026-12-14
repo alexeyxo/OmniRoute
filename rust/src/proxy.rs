@@ -191,6 +191,12 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .split_once("/providers/")
         .and_then(|(_, s)| s.split_once('/'))
         .map(|(id, _)| id);
+    if path.starts_with("/api/v1/providers/")
+        && let Some(id) = pin
+        && !config::registered_name(id)
+    {
+        return bad(format!("Unknown provider: {id}"));
+    }
     let policy = req.extensions().get::<keys::Policy>().cloned();
     let principal = policy
         .as_ref()
@@ -276,27 +282,13 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         }
     };
     if *endpoint == "messages/count_tokens" {
-        let Some(messages) = body["messages"].as_array() else {
+        if !body["messages"].is_array() {
             return bad("Missing messages");
-        };
-        // Match JavaScript String.length (UTF-16 code units), including surrogate pairs.
-        let mut count = 0usize;
-        for message in messages {
-            match &message["content"] {
-                Value::String(s) => count += s.encode_utf16().count(),
-                Value::Array(parts) => {
-                    for part in parts.iter().filter(|p| p["type"] == "text") {
-                        count += part["text"]
-                            .as_str()
-                            .unwrap_or_default()
-                            .encode_utf16()
-                            .count();
-                    }
-                }
-                _ => {}
-            }
         }
-        return Json(json!({"input_tokens":count.div_ceil(4)})).into_response();
+        return match tokio::task::spawn_blocking(move || native::tokens::messages(&body)).await {
+            Ok(n) => Json(json!({"input_tokens":n,"source":"local"})).into_response(),
+            Err(e) => internal(e.into()),
+        };
     }
     let validation = normalize(endpoint, &mut body);
     if pin.is_some()

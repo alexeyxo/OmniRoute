@@ -403,7 +403,9 @@ async fn report(
                     let active:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM provider_connections WHERE provider=? AND is_active=1)",[id],|r|r.get(0))?;
                     p["status"] = json!(if active { "active" } else { "no_credentials" });
                 }
-                json!({"providers":search.into_values().collect::<Vec<_>>()})
+                let created = routing::timestamp();
+                let data=search.values().map(|p|json!({"id":p["id"],"object":"search_provider","created":created,"name":p["name"],"search_types":p["searchTypes"].as_array().cloned().unwrap_or_default()})).collect::<Vec<_>>();
+                json!({"providers":search.into_values().collect::<Vec<_>>(),"data":data})
             }
             "/api/search/stats" => {
                 let mut providers = json!({});
@@ -448,7 +450,7 @@ async fn report(
                 if path == "/api/cache" {
                     let settings = dashboard::values(db, "settings")?;
                     let hours = number("trendHours", 24).clamp(1, 720);
-                    json!({"semanticCache":stats,"promptCache":prompt,"idempotency":{"activeKeys":active,"windowMs":cache::window(&settings).as_millis()},"trend":rows(db,"SELECT strftime('%Y-%m-%dT%H:00:00Z',timestamp) hour,count(*) requests,count(*) FILTER(WHERE tokens_cache_read>0 OR tokens_cache_creation>0) cached_requests,sum(tokens_input) input_tokens,sum(tokens_cache_read) cached_tokens,sum(tokens_cache_creation) cache_creation_tokens FROM usage_history WHERE unixepoch(timestamp)>=unixepoch()-?*3600 GROUP BY hour ORDER BY hour DESC",[hours])?})
+                    json!({"config":{"semanticCacheEnabled":settings.get("semanticCacheEnabled")!=Some(&Value::Bool(false))},"semanticCache":stats,"promptCache":prompt,"idempotency":{"activeKeys":active,"windowMs":cache::window(&settings).as_millis()},"trend":rows(db,"SELECT strftime('%Y-%m-%dT%H:00:00Z',timestamp) hour,count(*) requests,count(*) FILTER(WHERE tokens_cache_read>0 OR tokens_cache_creation>0) cached_requests,sum(tokens_input) input_tokens,sum(tokens_cache_read) cached_tokens,sum(tokens_cache_creation) cache_creation_tokens FROM usage_history WHERE unixepoch(timestamp)>=unixepoch()-?*3600 GROUP BY hour ORDER BY hour DESC",[hours])?})
                 } else if path.ends_with("stats") {
                     cache::capacity_stats(db, &stats)?
                 } else {

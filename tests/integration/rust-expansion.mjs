@@ -1,3 +1,4 @@
+import { paired as recordPair } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -122,6 +123,7 @@ async function pair(route, method, status, body, params = {}, extra = {}) {
   const a = await normalize(rust),
     b = await normalize(reference);
   assert.deepEqual(a, b, label);
+  recordPair(method, "/api/" + route, status);
   pairs++;
   methods.add(label);
   return a;

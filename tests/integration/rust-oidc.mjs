@@ -1,3 +1,4 @@
+import { comparedResponses } from "./rust-evidence.mjs";
 // Exercise each runtime against a local identity provider and a fresh signing key.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -72,6 +73,7 @@ export async function checkFederation({
     const rs = await patch(body);
     assert.equal(ts.status, 400, "TS " + Object.keys(change));
     assert.equal(rs.status, 400, "Rust " + Object.keys(change));
+    comparedResponses(ts, rs);
     assert.deepEqual(await rs.json(), await ts.json());
   }
   console.log("Eight paired OIDC and Entra configuration refusals passed");

@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 export async function checkLogExport({ api, base, cookie, dbs }) {
   const { getJobRegistry } = await import("../../src/lib/jobRegistry/index.ts");
@@ -34,6 +35,7 @@ export async function checkLogExport({ api, base, cookie, dbs }) {
       params: Promise.resolve({ id }),
     });
     const rs = await api("log-export/" + section + (id ? "/" + (ids.get(id) ?? id) : ""), opts);
+    comparedResponses(ts, rs);
     const [a, b] = await Promise.all(
       [ts, rs].map(async (r) => {
         const text = await r.text();

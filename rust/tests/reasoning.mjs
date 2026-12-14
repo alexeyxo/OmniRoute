@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 const path = "settings/reasoning-routing-rules";
@@ -43,6 +44,7 @@ export async function checkReasoning({ base, api, cookie, dbs }) {
       { params: Promise.resolve({ id }) }
     );
     const rust = await api(path + (id ? "/" + (ids.get(id) ?? id) : ""), opts);
+    comparedResponses(ref, rust);
     const [a, b] = await Promise.all(
       [ref, rust].map(async (res) => {
         const text = await res.text();

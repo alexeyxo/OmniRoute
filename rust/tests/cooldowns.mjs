@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ export async function checkCooldowns({ api, base, cookie, data, refDb }) {
     const got = await api(path + q, options);
     assert.equal(ref.status, status, "TS " + method + q);
     assert.equal(got.status, status, "Rust " + method + q);
+    comparedResponses(ref, got);
     const expected = await ref.json(),
       actual = await got.json();
     for (const result of [expected, actual]) {

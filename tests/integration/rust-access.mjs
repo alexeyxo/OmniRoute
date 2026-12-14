@@ -1,3 +1,4 @@
+import { paired } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 
@@ -76,6 +77,8 @@ export async function checkAccess({
       }
     }
     assert.deepEqual(rs, ts, method + " " + path);
+    const [group, resource, item] = path.split("/");
+    paired(method, "/api/" + group + "/" + resource + (item ? "/[id]" : ""), status);
     pairs++;
     return rs;
   };

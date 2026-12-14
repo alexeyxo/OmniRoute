@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -21,6 +22,7 @@ export async function checkPayload({ base, api, cookie }) {
     const got = await actual.json();
     assert.equal(expected.status, status, JSON.stringify(want));
     assert.equal(actual.status, status, JSON.stringify(got));
+    comparedResponses(expected, actual);
     assert.deepEqual(got, want);
     count++;
     return got;

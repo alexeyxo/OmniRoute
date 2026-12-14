@@ -206,9 +206,16 @@ async fn read(
             .unwrap_or(0);
         let data = match path {
             "/api/a2a/status" => {
-                let agent = discovery::card(&format!("http://127.0.0.1:{port}"), false);
+                let enabled =
+                    dashboard::values(db, "settings")?.get("a2aEnabled") == Some(&json!(true));
                 let tasks = task_stats(db, active_streams)?;
-                json!({"status":"ok","agent":agent,"tasks":tasks,"skills":agent["skills"],"capabilities":agent["capabilities"]})
+                if enabled {
+                    let card = discovery::card(&format!("http://127.0.0.1:{port}"), false);
+                    let agent = json!({"name":card["name"],"description":card["description"],"version":card["version"],"url":card["url"]});
+                    json!({"status":"ok","enabled":true,"online":true,"agent":agent,"tasks":tasks,"skills":card["skills"],"capabilities":card["capabilities"]})
+                } else {
+                    json!({"status":"disabled","enabled":false,"online":false,"tasks":tasks,"agent":null,"skills":[],"capabilities":null})
+                }
             }
             "/api/a2a/tasks" => {
                 let state = q.get("state").map(|s| {
@@ -282,7 +289,7 @@ async fn read(
                 .unwrap_or_default();
                 activity["lastCallAt"] = last["createdAt"].clone();
                 activity["lastCallTool"] = last["toolName"].clone();
-                json!({"status":if online{"online"}else{"offline"},"online":online,"enabled":enabled,"transport":selected,"heartbeatPath":stdio::path(&data),"heartbeat":heartbeat,"activity":activity,"httpTransport":http})
+                json!({"status":if online{"online"}else{"offline"},"online":online,"enabled":enabled,"scopesEnforced":std::env::var("OMNIROUTE_MCP_ENFORCE_SCOPES").as_deref()==Ok("true"),"transport":selected,"heartbeatPath":stdio::path(&data),"heartbeat":heartbeat,"activity":activity,"httpTransport":http})
             }
             "/api/mcp/tools" => mcp::dashboard(),
             "/api/mcp/audit" => {
@@ -303,12 +310,7 @@ async fn read(
                 json!({"total":total,"entries":entries,"limit":limit,"offset":offset})
             }
             "/api/mcp/audit/stats" => mcp_stats(db)?,
-            "/api/skills" => {
-                json!({"skills":rows(db,"SELECT id,name,description,version,schema,enabled,created_at,updated_at FROM skills",[])?})
-            }
-            "/api/skills/executions" => {
-                json!({"executions":rows(db,"SELECT * FROM skill_executions ORDER BY created_at DESC LIMIT ?",[limit])?})
-            }
+            "/api/skills" | "/api/skills/executions" => skills::list(db, path, &q, limit)?,
             p if p.starts_with("/api/skills/") => {
                 let id = path.rsplit('/').next().unwrap();
                 let mut result = json!({"success":true});

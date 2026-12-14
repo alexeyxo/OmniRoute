@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ export async function checkDeprecated({ base, api, cookie, data, refDb }) {
       got = await actual.json();
     assert.equal(expected.status, code, JSON.stringify(want));
     assert.equal(actual.status, code, JSON.stringify(got));
+    comparedResponses(expected, actual);
     assert.deepEqual(got, want);
     checks++;
     return got;

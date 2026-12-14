@@ -6,7 +6,7 @@ use axum::{
     extract::{Path, Query},
     http::Method,
 };
-pub(crate) use combos::{rows as normalized_combos, step_id};
+pub(crate) use combos::{normalize_response, rows as normalized_combos, step_id};
 use rusqlite::{Connection, params, types::ValueRef};
 use std::collections::BTreeMap;
 use uuid::Uuid;
@@ -71,7 +71,7 @@ async fn usage(State(app): State<App>) -> Response {
 }
 async fn list(app: &App) -> Result<Vec<Value>> {
     if app.shared.is_some() {
-        return app.store.run(dashboard::combo_rows).await;
+        return app.store.run(normalized_combos).await;
     }
     Ok(app
         .snapshot
@@ -84,7 +84,7 @@ async fn list(app: &App) -> Result<Vec<Value>> {
 }
 async fn combos(State(app): State<App>) -> Response {
     match list(&app).await {
-        Ok(rows) => Json(json!({"combos":rows})).into_response(),
+        Ok(rows) => Json(json!({"combos":rows,"total":rows.len()})).into_response(),
         Err(e) => internal(e),
     }
 }
@@ -457,6 +457,12 @@ fn manage(
     if resource == "provider-nodes" {
         result["ccCompatibleProviderEnabled"] =
             json!(env::var("ENABLE_CC_COMPATIBLE_PROVIDER").as_deref() == Ok("true"))
+    }
+    if matches!(
+        resource,
+        "model-combo-mappings" | "webhooks" | "providers" | "provider-nodes"
+    ) {
+        result["total"] = json!(rows.len());
     }
     result[multiple] = rows.into();
     Ok(Json(result).into_response())

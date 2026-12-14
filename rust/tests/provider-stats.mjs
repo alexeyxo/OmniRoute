@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkProviderStats({ base, api, cookie, dbs }) {
@@ -16,6 +17,7 @@ export async function checkProviderStats({ base, api, cookie, dbs }) {
     const right = await api(path, options);
     assert.equal(left.status, status);
     assert.equal(right.status, status);
+    comparedResponses(left, right);
     assert.deepEqual(await right.json(), await left.json());
     compared++;
   }
@@ -85,6 +87,7 @@ export async function checkProviderStats({ base, api, cookie, dbs }) {
       const right = await api(suffix, { headers: { cookie } });
       assert.equal(left.status, 200);
       assert.equal(right.status, 200);
+      comparedResponses(left, right);
       for (const header of ["cache-control", "x-analytics-cache"])
         assert.equal(right.headers.get(header), left.headers.get(header), header);
       const a = await left.json(),

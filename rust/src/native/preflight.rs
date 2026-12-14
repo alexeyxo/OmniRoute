@@ -40,6 +40,31 @@ pub(super) fn routes() -> Router<App> {
     }
     router
 }
+pub(super) fn browser(path: &str, headers: &HeaderMap) -> Response {
+    const STANDARD: &str = "Content-Type, Authorization, x-api-key, anthropic-version, x-omniroute-connection, X-OmniRoute-Lease-Owner, X-OmniRoute-Lease-Generation, x-internal-test, accept";
+    let mut response = (StatusCode::NO_CONTENT, CORS, ()).into_response();
+    let h = response.headers_mut();
+    let requested = headers
+        .get(header::ACCESS_CONTROL_REQUEST_HEADERS)
+        .filter(|s| !s.is_empty())
+        .cloned()
+        .unwrap_or(HeaderValue::from_static(STANDARD));
+    h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, requested);
+    let client = path.strip_prefix("/api").unwrap_or(path);
+    if (matches!(client, "/v1" | "/v1beta" | "/a2a")
+        || client.starts_with("/v1/")
+        || client.starts_with("/v1beta/"))
+        && let Some(origin) = headers.get(header::ORIGIN)
+    {
+        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin.clone());
+        h.insert(header::VARY, HeaderValue::from_static("Origin"));
+        h.insert(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            HeaderValue::from_static("x-omniroute-modality-bridge, x-omniroute-video-drilldown"),
+        );
+    }
+    response
+}
 pub(super) fn matches(template: &str) -> bool {
     ROUTES.contains_key(template)
 }

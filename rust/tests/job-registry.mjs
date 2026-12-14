@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 export async function checkJobRegistry({ api, base, cookie, dbs }) {
@@ -20,6 +21,7 @@ export async function checkJobRegistry({ api, base, cookie, dbs }) {
     const expected = await ts.json();
     const actual = await rs.json();
     assert.equal(rs.status, ts.status, path + JSON.stringify(actual));
+    comparedResponses(ts, rs);
     assert.deepEqual(actual, expected);
     pairs++;
     return actual.data;

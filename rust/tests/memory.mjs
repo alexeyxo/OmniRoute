@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 export async function checkMemory({ api, cookie, base, dbs }) {
@@ -42,6 +43,7 @@ export async function checkMemory({ api, cookie, base, dbs }) {
     }
     try {
       assert.equal(rs.status, ts.status, JSON.stringify({ a, b }).slice(0, 380));
+      comparedResponses(ts, rs);
       assert.deepEqual(b, normalize(a, b));
     } catch (e) {
       console.error("memory", checks, method, suffix);
@@ -152,6 +154,7 @@ async function checkProviders({ api, base, cookie, dbs }) {
     const rs = await api(path, { headers });
     assert.equal(ts.status, 200);
     assert.equal(rs.status, ts.status);
+    comparedResponses(ts, rs);
     const text = await rs.text();
     assert(!text.includes("offline-memory-secret"));
     const actual = JSON.parse(text).providers;

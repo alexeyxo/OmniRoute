@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -49,6 +50,7 @@ export async function checkCacheConfig({ api, base, cookie, dbs }) {
       })
     );
     const rust = await api(url, options);
+    comparedResponses(ref, rust);
     const results = [];
     count++;
     for (const response of [ref, rust]) {

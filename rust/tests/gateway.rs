@@ -200,10 +200,13 @@ fn bad_configs() {
 }
 
 #[tokio::test]
-async fn token_estimate_uses_utf16() {
+async fn token_estimate_counts_each_text_block_with_cl100k() {
     let url = start().await;
     let response=client().post(format!("{url}/v1/messages/count_tokens")).json(&json!({"messages":[{"role":"user","content":"abc"},{"role":"assistant","content":[{"type":"text","text":"😀"},{"type":"image"}]}]})).send().await.unwrap();
-    assert_eq!(response.json::<Value>().await.unwrap()["input_tokens"], 2);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({"input_tokens":3,"source":"local"})
+    );
 }
 
 #[tokio::test]

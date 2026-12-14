@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { SignJWT } from "jose";
 
@@ -26,6 +27,7 @@ export async function checkUsageReceipts({ api, base, cookie, dbs }) {
       b = await rs.json();
     assert.equal(ts.status, status, JSON.stringify(a).slice(0, 120));
     assert.equal(rs.status, status, JSON.stringify(b).slice(0, 120));
+    comparedResponses(ts, rs);
     for (const k of ["to", "since"])
       if (a[k]) {
         assert(Math.abs(Date.parse(a[k]) - Date.parse(b[k])) < 5000);

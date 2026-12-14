@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { SignJWT } from "jose";
 
@@ -47,6 +48,7 @@ export async function checkTemplates({ api, base, cookie, dbs }) {
     const actual = await a.json(),
       expected = await b.json();
     const label = method + " " + path + " #" + ++count;
+    comparedResponses(b, a);
     for (const [res, data] of [
       [b, expected],
       [a, actual],

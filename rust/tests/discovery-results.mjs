@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 export async function checkFindings({ api, base, cookie, dbs }) {
   const root = "discovery/results";
@@ -18,6 +19,7 @@ export async function checkFindings({ api, base, cookie, dbs }) {
     const expected = await ts.json();
     assert.equal(ts.status, expectedStatus, JSON.stringify(expected));
     assert.equal(rs.status, ts.status, JSON.stringify(actual));
+    comparedResponses(ts, rs);
     for (const obj of [expected, actual]) {
       if (expectedStatus >= 400) {
         assert.match(obj.requestId, /^[0-9a-f-]{36}$/);

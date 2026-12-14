@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkHistory({ base, api, cookie, dbs }) {
@@ -31,6 +32,7 @@ export async function checkHistory({ base, api, cookie, dbs }) {
       got = await actual.json();
     assert.equal(expected.status, status, url + " TS " + JSON.stringify(want).slice(0, 110));
     assert.equal(actual.status, status, url + " Rust " + JSON.stringify(got).slice(0, 110));
+    comparedResponses(expected, actual);
     if (status === 200 && path === latency) {
       for (const report of [want, got]) {
         assert.ok(Math.abs(Date.now() - Date.parse(report.generatedAt)) < 60000);

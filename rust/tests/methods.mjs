@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 
-const preflights = JSON.parse(readFileSync("rust/preflights.json", "utf8"));
 const dir = await mkdtemp(join(tmpdir(), "omni-methods-"));
 const password = randomBytes(20).toString("hex");
 const child = spawn("target/debug/examples/routes", [], {
@@ -149,36 +148,10 @@ try {
             "access-control-request-method": requested,
           },
         });
-        const editor = route.startsWith("/api/v1/vscode/") || route === "/api/v1/combos";
-        const localPreflight =
-          ["standard", "callback"].includes(preflights[route]) ||
-          /^\/api\/v1\/(music(?!\/generations)|voices|sound-generation|speech-to-text|text-to-speech|providers\/\[provider\]\/voices)(\/|$)/.test(
-            route
-          ) ||
-          (editor && /\/(version|tags|show|completions)$/.test(route)) ||
-          route === "/a2a" ||
-          route === "/api/v1/relay/chat/completions" ||
-          route === "/api/v1/relay/chat/completions/bifrost" ||
-          route === "/api/free-provider-rankings" ||
-          route === "/api/free-tier/summary" ||
-          route.startsWith("/api/radar/") ||
-          route.startsWith("/api/gamification/") ||
-          /^\/api\/v1\/(files|batches)(\/|$)/.test(route);
+        const client = route === "/a2a" || /^\/api\/v1(?:beta)?(?:\/|$)/.test(route);
         if (
-          pre.status === (localPreflight ? 204 : 200) &&
-          pre.headers.get("access-control-allow-origin") ===
-            (route === "/api/free-tier/summary"
-              ? "*"
-              : route in preflights ||
-                  editor ||
-                  localPreflight ||
-                  route.startsWith("/api/playground/presets") ||
-                  route.includes("omnirouteApiCatchAll") ||
-                  route.includes("omnirouteCatchAll") ||
-                  route === "/api/v1/provider-plugin-manifest" ||
-                  route.startsWith("/api/v1/agents/")
-                ? null
-                : origin) &&
+          pre.status === 204 &&
+          pre.headers.get("access-control-allow-origin") === (client ? origin : null) &&
           (pre.headers.get("access-control-allow-methods") ?? "").split(/,\s*/).includes(requested)
         )
           allow.push("OPTIONS");

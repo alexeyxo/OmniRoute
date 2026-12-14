@@ -50,7 +50,7 @@ async fn export(State(app): State<App>, Query(q): Query<BTreeMap<String, String>
                 "content-disposition",
                 format!("attachment; filename=omniroute-{table}-{hours}h.json"),
             )],
-            Json(json!({"count":logs.len(),"logs":logs,"hours":hours,"type":kind})),
+            Json(json!({"count":logs.len(),"estimatedCount":logs.len(),"logs":logs,"hours":hours,"type":kind})),
         )
             .into_response())
     };
@@ -97,7 +97,13 @@ pub(crate) async fn clear(
             } else {
                 return Ok(bad("Invalid cache filter"));
             };
-            Ok(Json(json!({"ok":true,"deleted":n,"invalidated":n,"scope":scope})).into_response())
+            let result=if uri.path()=="/api/cache/entries" {json!({"ok":true,"deleted":n})} else {match scope{
+                "all"=>json!({"ok":true,"cleared":n,"scope":scope}),
+                "model"=>json!({"ok":true,"invalidated":n,"scope":scope,"model":q["model"]}),
+                "stale"=>json!({"ok":true,"invalidated":n,"scope":scope,"maxAgeMs":q["staleMs"].parse::<i64>()?}),
+                _=>json!({"ok":true,"invalidated":n,"scope":scope}),
+            }};
+            Ok(Json(result).into_response())
         })
         .await
         .unwrap_or_else(internal)
@@ -161,7 +167,7 @@ async fn combo(State(app): State<App>, Json(v): Json<Value>) -> Response {
         return bad("Empty combo");
     }
     let mut results = vec![];
-    for entry in &c.models {
+    for (index, entry) in c.models.iter().enumerate() {
         let model = entry.pair().0;
         let data = json!({"model":model,"messages":[{"role":"user","content":"Reply with OK"}],"max_tokens":32,"stream":false});
         let req = Request::post("/v1/chat/completions")
@@ -181,13 +187,17 @@ async fn combo(State(app): State<App>, Json(v): Json<Value>) -> Response {
         let text = value["choices"][0]["message"]["content"]
             .as_str()
             .filter(|s| !s.trim().is_empty());
-        results.push(json!({"model":model,"status":if text.is_some(){"ok"}else{"error"},"latencyMs":start.elapsed().as_millis(),"responseText":text,"error":value["error"]["message"]}));
+        let step = entry.step_id(
+            &c.name,
+            index,
+            s.combos.iter().any(|item| item.name == model),
+        );
+        let provider = model.split_once('/').map(|(p, _)| p).unwrap_or("unknown");
+        results.push(json!({"model":model,"provider":provider,"stepId":step,"executionKey":step,"connectionId":null,"label":null,"status":if text.is_some(){"ok"}else{"error"},"latencyMs":start.elapsed().as_millis(),"responseText":text,"error":value["error"]["message"]}));
     }
-    let resolved = results
-        .iter()
-        .find(|v| v["status"] == "ok")
-        .map(|v| &v["model"]);
-    Json(json!({"comboName":c.name,"strategy":json!(c)["strategy"],"results":results,"testedAt":chrono::Utc::now(),"resolvedBy":resolved})).into_response()
+    let resolved = results.iter().find(|v| v["status"] == "ok");
+    let target=resolved.map(|row|json!({"model":row["model"],"stepId":row["stepId"],"provider":row["provider"],"executionKey":row["executionKey"],"connectionId":row["connectionId"],"label":row["label"]}));
+    Json(json!({"comboName":c.name,"strategy":json!(c)["strategy"],"results":results,"testedAt":chrono::Utc::now(),"testMode":"target-health-check","resolvedBy":resolved.map(|v|&v["model"]),"resolvedByTarget":target,"resolvedByExecutionKey":resolved.map(|v|&v["executionKey"])} )).into_response()
 }
 fn provider_group(id: &str) -> &'static str {
     static GROUPS: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {

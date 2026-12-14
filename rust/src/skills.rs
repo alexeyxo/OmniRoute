@@ -152,3 +152,75 @@ pub(crate) async fn run(app: App, data: Value) -> Response {
     }
     Json(json!({"execution":{"id":id,"skillId":skill,"apiKeyId":owner,"sessionId":session,"status":status,"input":input,"output":output,"durationMs":ms,"errorMessage":message,"createdAt":chrono::Utc::now()}})).into_response()
 }
+
+pub(crate) fn list(
+    db: &rusqlite::Connection,
+    path: &str,
+    q: &std::collections::BTreeMap<String, String>,
+    limit: u32,
+) -> Result<Value> {
+    let page = q
+        .get("page")
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(1)
+        .max(1);
+    let offset = u64::from(page - 1) * u64::from(limit);
+    if path.ends_with("/executions") {
+        let key = q.get("apiKeyId").filter(|s| !s.is_empty());
+        let total: u64 = db.query_row(
+            "SELECT count(*) FROM skill_executions WHERE ?1 IS NULL OR api_key_id=?1",
+            [key],
+            |r| r.get(0),
+        )?;
+        let data = native::rows(
+            db,
+            "SELECT * FROM skill_executions WHERE ?1 IS NULL OR api_key_id=?1 ORDER BY created_at DESC,rowid DESC LIMIT ?2 OFFSET ?3",
+            params![key, limit, offset],
+        )?;
+        return Ok(
+            json!({"data":data,"page":page,"limit":limit,"total":total,"totalPages":total.div_ceil(limit.into())}),
+        );
+    }
+    let (provider, defaults) = catalog::popular_skills(db)?;
+    let query = q
+        .get("q")
+        .map(|s| s.trim().to_lowercase())
+        .unwrap_or_default();
+    let mode = q
+        .get("mode")
+        .map(String::as_str)
+        .filter(|s| matches!(*s, "on" | "off" | "auto"));
+    let source = q
+        .get("source")
+        .map(String::as_str)
+        .filter(|s| matches!(*s, "skillsmp" | "skillssh" | "local"));
+    let mut items = native::rows(
+        db,
+        "SELECT id,name,description,version,schema,enabled,created_at,updated_at,CASE WHEN api_key_id IN ('skillsmp','skillssh') THEN api_key_id ELSE 'local' END source_provider FROM skills ORDER BY rowid",
+        [],
+    )?;
+    items.retain(|row| {
+        let state = if row["enabled"] == true || row["enabled"] == 1 {
+            "on"
+        } else {
+            "off"
+        };
+        mode.is_none_or(|v| v == state)
+            && source.is_none_or(|s| row["sourceProvider"] == s)
+            && (query.is_empty()
+                || ["name", "description"].iter().any(|k| {
+                    row[k]
+                        .as_str()
+                        .is_some_and(|s| s.to_lowercase().contains(&query))
+                }))
+    });
+    let total = items.len();
+    let data = items
+        .into_iter()
+        .skip(offset as usize)
+        .take(limit as usize)
+        .collect::<Vec<_>>();
+    Ok(
+        json!({"data":data,"skills":data,"provider":provider,"popularDefaults":defaults,"page":page,"limit":limit,"total":total,"totalPages":total.div_ceil(limit as usize)}),
+    )
+}

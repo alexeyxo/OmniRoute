@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkRankings({ base, api, cookie, dbs }) {
@@ -11,6 +12,7 @@ export async function checkRankings({ base, api, cookie, dbs }) {
     const rs = await api(path + query, { method, headers });
     assert.equal(ts.status, status);
     assert.equal(rs.status, status, query);
+    comparedResponses(ts, rs);
     for (const k of ["access-control-allow-methods", "access-control-allow-headers"])
       assert.equal(rs.headers.get(k), ts.headers.get(k));
     if (status === 204) {

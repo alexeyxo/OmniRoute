@@ -254,7 +254,12 @@ export async function contracts({ request, root, cookie, provider, data: dir }) 
     input.content
   );
   assert.equal((await run("file_read", { path: "../local.txt" })).execution.status, "error");
-  assert.equal((await request("/api/skills/executions")).executions.length, 4);
+  const history = await request("/api/skills/executions");
+  assert.equal(history.data.length, 4);
+  const page = await request("/api/skills/executions?limit=2&page=2&apiKeyId=" + owner.id);
+  assert.equal(page.totalPages, 2);
+  assert.deepEqual(page.data, history.data.slice(2));
+  assert.equal((await request("/api/skills/executions?apiKeyId=absent")).total, 0);
   for (const id of skills) await del("/api/skills/" + id);
   await del("/api/keys/" + owner.id);
   await request("/api/settings", { skillsEnabled: false }, true, "PATCH");

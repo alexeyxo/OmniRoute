@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { SignJWT } from "jose";
 
@@ -46,6 +47,7 @@ export async function checkProviderHealth({ api, cookie, base, dbs }) {
       b = await rs.json();
     assert.equal(ts.status, status, "TS " + url);
     assert.equal(rs.status, status, "Rust " + url);
+    comparedResponses(ts, rs);
     assert(!JSON.stringify(b).includes("secret-marker"));
     try {
       compare(a, b);

@@ -61,18 +61,34 @@ pub fn routes() -> Router<App> {
 }
 fn storage_key<'a>(group: &str, field: &'a str) -> &'a str {
     match (group, field) {
+        ("memory", "embeddingSource") => "memoryEmbeddingSource",
+        ("memory", "embeddingProviderModel") => "memoryEmbeddingProviderModel",
+        ("memory", "customBaseUrl") => "memoryEmbeddingCustomBaseUrl",
+        ("memory", "customModelId") => "memoryEmbeddingCustomModelId",
+        ("memory", "transformersEnabled") => "memoryTransformersEnabled",
+        ("memory", "staticEnabled") => "memoryStaticEnabled",
+        ("memory", "rerankEnabled") => "memoryRerankEnabled",
+        ("memory", "rerankProviderModel") => "memoryRerankProviderModel",
+        ("memory", "vectorStore") => "memoryVectorStore",
+        ("memory", "primaryBackend") => "memoryPrimaryBackend",
+        ("memory", "fallbackBackends") => "memoryFallbackBackends",
+        ("memory", "backendConfigs") => "memoryBackendConfigs",
         ("memory", "enabled") => "memoryEnabled",
         ("memory", "maxTokens") => "memoryMaxTokens",
         ("memory", "retentionDays") => "memoryRetentionDays",
         ("memory", "strategy") => "memoryStrategy",
         ("auto-disable-accounts", "enabled") => "autoDisableBannedAccounts",
+        ("auto-disable-accounts", "scope") => "autoDisableBannedScope",
         ("auto-disable-accounts", "threshold") => "autoDisableBannedThreshold",
         _ => field,
     }
 }
 fn defaults(group: &str) -> (&'static str, Value) {
     match group {
-        "system-prompt" => ("systemPrompt", json!({"enabled":false,"prompt":""})),
+        "system-prompt" => (
+            "systemPrompt",
+            json!({"enabled":false,"prefixPrompt":"","suffixPrompt":""}),
+        ),
         "thinking-budget" => (
             "thinkingBudget",
             json!({"mode":"passthrough","customBudget":10240,"effortLevel":"medium"}),
@@ -80,13 +96,13 @@ fn defaults(group: &str) -> (&'static str, Value) {
         "codex-service-tier" => ("codexServiceTier", json!({"enabled":false})),
         "memory" => (
             "",
-            json!({"enabled":true,"maxTokens":2000,"retentionDays":30,"strategy":"hybrid","skillsEnabled":false}),
+            json!({"enabled":false,"maxTokens":2000,"retentionDays":30,"strategy":"hybrid","skillsEnabled":true,"embeddingSource":"auto","embeddingProviderModel":null,"customBaseUrl":null,"customModelId":null,"transformersEnabled":false,"staticEnabled":false,"rerankEnabled":false,"rerankProviderModel":null,"vectorStore":"auto","primaryBackend":"sqlite","fallbackBackends":[],"backendConfigs":{}}),
         ),
         "combo-defaults" => (
             "",
             json!({"comboDefaults":{"strategy":"priority","maxRetries":1,"retryDelayMs":2000,"timeoutMs":120000,"healthCheckEnabled":true,"healthCheckTimeoutMs":3000,"handoffThreshold":0.85,"handoffModel":"","maxMessagesForSummary":30,"maxComboDepth":3,"trackMetrics":true},"providerOverrides":{}}),
         ),
-        "auto-disable-accounts" => ("", json!({"enabled":false,"threshold":3})),
+        "auto-disable-accounts" => ("", json!({"enabled":false,"threshold":3,"scope":"all"})),
         "proxy" => (
             "",
             json!({"global":null,"providers":{},"combos":{},"keys":{}}),
@@ -210,6 +226,14 @@ async fn preferences(
             {
                 view.as_object_mut().unwrap().extend(fields);
             }
+            if group == "system-prompt" {
+                let legacy = view.as_object_mut().unwrap().remove("prompt");
+                if view["suffixPrompt"] == ""
+                    && let Some(text) = legacy.filter(Value::is_string)
+                {
+                    view["suffixPrompt"] = text;
+                }
+            }
             if group == "proxy" && method != Method::GET {
                 if let Err(e) = egress::update_legacy(&mut view, &secrets, method, &q, data) {
                     return Ok(bad(e));
@@ -218,9 +242,31 @@ async fn preferences(
                     native::put(&tx, ns, k, v)?;
                 }
             } else if method != Method::GET {
-                for (field, v) in data {
+                let mut data = data;
+                if group == "system-prompt"
+                    && let Some(legacy) = data.remove("prompt")
+                    && view["suffixPrompt"] == ""
+                {
+                    data.entry("suffixPrompt".to_owned()).or_insert(legacy);
+                }
+                for (field, mut v) in data {
+                    if group == "memory"
+                        && matches!(field.as_str(), "customBaseUrl" | "customModelId")
+                        && let Some(s) = v.as_str()
+                    {
+                        let trimmed = s.trim();
+                        v = if trimmed.is_empty() {
+                            Value::Null
+                        } else if field == "customBaseUrl" {
+                            json!(trimmed.trim_end_matches('/'))
+                        } else {
+                            json!(trimmed)
+                        };
+                    }
                     if let Some(d) = view.get(&field) {
-                        if std::mem::discriminant(&v) != std::mem::discriminant(d) {
+                        if group != "memory"
+                            && std::mem::discriminant(&v) != std::mem::discriminant(d)
+                        {
                             return Ok(bad(format!("Invalid {field}")));
                         }
                     } else if key.is_empty() {
@@ -250,31 +296,51 @@ pub fn apply(settings: &Settings, body: &mut Value, endpoint: &str) {
     }
     if let Some(prompt) = settings.get("systemPrompt")
         && prompt["enabled"] == true
-        && let Some(text) = prompt["prompt"].as_str().filter(|s| !s.is_empty())
     {
-        if endpoint == "chat/completions" {
-            if let Some(messages) = body["messages"].as_array_mut() {
-                if let Some(msg) = messages
-                    .iter_mut()
-                    .find(|m| m["role"] == "system" || m["role"] == "developer")
-                    && let Some(content) = msg["content"].as_str()
-                {
-                    msg["content"] = format!("{text}\n\n{content}").into();
-                } else {
-                    messages.insert(0, json!({"role":"system","content":text}));
+        let prefix = prompt["prefixPrompt"].as_str().unwrap_or_default();
+        let suffix = prompt["suffixPrompt"]
+            .as_str()
+            .or_else(|| prompt["prompt"].as_str())
+            .unwrap_or_default();
+        let wrap = |content: &mut Value| {
+            if let Some(parts) = content.as_array_mut() {
+                if !prefix.is_empty() {
+                    parts.insert(0, json!({"type":"text","text":prefix}));
                 }
+                if !suffix.is_empty() {
+                    parts.push(json!({"type":"text","text":suffix}));
+                }
+            } else {
+                *content = json!(
+                    [prefix, content.as_str().unwrap_or_default(), suffix]
+                        .into_iter()
+                        .filter(|v| !v.is_empty())
+                        .collect::<Vec<_>>()
+                        .join("\n\n")
+                );
             }
-        } else {
-            let field = if endpoint == "messages" {
-                "system"
+        };
+        if !prefix.is_empty() || !suffix.is_empty() {
+            if endpoint == "chat/completions" {
+                if let Some(messages) = body["messages"].as_array_mut() {
+                    if let Some(msg) = messages
+                        .iter_mut()
+                        .find(|m| m["role"] == "system" || m["role"] == "developer")
+                    {
+                        wrap(&mut msg["content"]);
+                    } else {
+                        let mut content = Value::Null;
+                        wrap(&mut content);
+                        messages.insert(0, json!({"role":"system","content":content}));
+                    }
+                }
             } else {
-                "instructions"
-            };
-            if let Some(a) = body[field].as_array_mut() {
-                a.insert(0, json!({"type":"text","text":text}));
-            } else {
-                body[field] =
-                    format!("{text}\n\n{}", body[field].as_str().unwrap_or_default()).into();
+                let key = if endpoint == "messages" {
+                    "system"
+                } else {
+                    "instructions"
+                };
+                wrap(&mut body[key]);
             }
         }
     }

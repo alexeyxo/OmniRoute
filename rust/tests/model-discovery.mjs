@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 export async function checkModelDiscovery({ api, base, cookie, dbs }) {
   const byProvider = await import("../../src/app/api/v1/providers/[provider]/models/route.ts");
@@ -36,6 +37,7 @@ export async function checkModelDiscovery({ api, base, cookie, dbs }) {
     normalize(expectedData);
     normalize(actual);
     assert.equal(rust.status, expected.status, JSON.stringify(actual).slice(0, 180));
+    comparedResponses(expected, rust);
     assert.deepEqual(actual, expectedData);
     count++;
     return actual;

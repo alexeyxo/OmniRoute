@@ -460,6 +460,7 @@ pub async fn manage(
     if path.is_empty() && method == Method::POST && data.get("policy").is_some() {
         return templates::issue(app, headers, data).await;
     }
+    let explicit_access_mode = data.get("modelAccessMode").is_some();
     if method == Method::PATCH || method == Method::POST {
         if data["modelAccessMode"] == "all" {
             if data["allowedModels"]
@@ -578,8 +579,9 @@ pub async fn manage(
                 }
                 tx.execute("DELETE FROM native_requests WHERE key_id=?", [&id])?;
                 tx.commit()?;
-                return Ok(Json(json!({"success":true})).into_response());
+                return Ok(Json(json!({"message":"Key deleted successfully"})).into_response());
             }
+            let mut changed = Vec::new();
             if create || method == Method::PATCH {
                 for (field, col) in [
                     ("name", "name"),
@@ -607,6 +609,7 @@ pub async fn manage(
                     let Some(value) = data.get(field) else {
                         continue;
                     };
+                    if field!="modelAccessMode" || explicit_access_mode {changed.push(field);}
                     use rusqlite::types::Value as Sql;
                     let sql = match field {
                         "name" if value.as_str().is_some_and(|s| !s.trim().is_empty()) => {
@@ -654,6 +657,13 @@ pub async fn manage(
             if let Some(token)=token {
                 view["key"] = token.into();
                 return Ok((StatusCode::CREATED,[(axum::http::header::CACHE_CONTROL,"no-store")],Json(view)).into_response());
+            }
+            if method==Method::PATCH {
+                let mut response=json!({"message":"API key settings updated successfully"});
+                for field in changed {
+                    response[field]=view[field].clone();
+                }
+                return Ok(Json(response).into_response())
             }
             Ok(Json(view).into_response())
         })

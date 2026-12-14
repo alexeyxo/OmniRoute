@@ -120,6 +120,11 @@ async fn process(
     let wrapper = &data["body"];
     let input = wrapper.get("body").unwrap_or(wrapper);
     if !input.is_object() {
+        if uri.path().ends_with("/send") {
+            let mut details = validation::string_issues(&data, &["provider"]);
+            details.push(json!({"field":"body","message":"Invalid input: expected object"}));
+            return (StatusCode::BAD_REQUEST,Json(json!({"success":false,"error":{"message":"Invalid request","details":details}}))).into_response();
+        }
         return bad("Missing request body");
     }
     let source = data["sourceFormat"]

@@ -273,6 +273,10 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             ][..],
         ),
         (
+            "proxy_registry",
+            &["rotating_egress INTEGER NOT NULL DEFAULT 0"][..],
+        ),
+        (
             "api_keys",
             &[
                 "key_hash TEXT",

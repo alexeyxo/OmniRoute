@@ -1,3 +1,4 @@
+import { comparedResponses } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -17,6 +18,7 @@ export async function structuralChecks({ base, cookie, jwt, preview }) {
     const rust = await fetch(request(cookie));
     assert.equal(ts.status, 200);
     assert.equal(rust.status, 200);
+    comparedResponses(ts, rust);
     assert.deepEqual(await rust.json(), await ts.json());
   }
   const run = (command, text, config = {}) =>

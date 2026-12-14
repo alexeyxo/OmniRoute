@@ -391,9 +391,6 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
     };
     let cloud = path == "/api/v1/antigravity";
     let google = cloud || path.contains("/v1beta/");
-    // The original dashboard API translates the input only, returning the
-    // OpenAI chat envelope. The public Gemini endpoint translates both ways.
-    let dashboard_google = path.starts_with("/api/v1beta/");
     let mut body = if cloud {
         let Some(model) = input["model"].as_str().filter(|s| !s.is_empty()) else {
             return bad("Missing model");
@@ -403,20 +400,31 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
             Err(e) => return bad(e),
         }
     } else if google {
-        let Some((model, action)) = path
-            .split_once("/models/")
-            .and_then(|(_, s)| s.rsplit_once(':'))
-        else {
+        let Some((_, suffix)) = path.split_once("/models/") else {
             return bad("Missing Gemini method");
         };
-        if !matches!(action, "generateContent" | "streamGenerateContent") {
-            return bad("Unsupported Gemini action");
+        let (model, action) = suffix
+            .rsplit_once(':')
+            .filter(|(_, a)| {
+                matches!(
+                    *a,
+                    "generateContent" | "streamGenerateContent" | "countTokens"
+                )
+            })
+            .unwrap_or((suffix, "generateContent"));
+        if model.is_empty() {
+            return bad("Missing Gemini model");
         }
-        let stream = if dashboard_google {
-            input["generationConfig"]["stream"] != false
-        } else {
-            action == "streamGenerateContent"
-        };
+        if action == "countTokens" {
+            let model = model.to_owned();
+            return match tokio::task::spawn_blocking(move || native::tokens::gemini(&model, &input))
+                .await
+            {
+                Ok(n) => Json(json!({"totalTokens":n})).into_response(),
+                Err(e) => internal(e.into()),
+            };
+        }
+        let stream = action == "streamGenerateContent";
         match gemini(&input, model, stream) {
             Ok(b) => b,
             Err(e) => return bad(e),
@@ -440,7 +448,7 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
         req.extensions_mut().insert(p);
     }
     let r = proxy::forward(State(app), req).await;
-    if dashboard_google || !r.status().is_success() {
+    if path == "/api/v1/api/chat" || !r.status().is_success() {
         return r;
     }
     if !stream {

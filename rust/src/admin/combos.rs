@@ -52,6 +52,14 @@ pub(super) fn routes() -> Router<App> {
         .route("/api/combos/import", post(handle))
         .route("/api/combos/presets", post(handle))
 }
+pub(crate) fn normalize_response(db: &Connection, combo: &mut Value) -> Result<()> {
+    let mut stmt = db.prepare("SELECT name FROM combos")?;
+    let names = stmt
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<HashSet<String>>>()?;
+    steps::normalize(combo, &names);
+    Ok(())
+}
 pub(crate) fn rows(db: &Connection) -> Result<Vec<Value>> {
     let mut all = dashboard::combo_rows(db)?;
     let names = all
