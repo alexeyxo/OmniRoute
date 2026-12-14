@@ -1,6 +1,6 @@
 //! Authenticated relay routes share accounting, model grants and request guards.
 mod bifrost;
-mod guard;
+pub(super) mod guard;
 mod manifest;
 mod usage;
 use super::*;

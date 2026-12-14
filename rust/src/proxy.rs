@@ -118,6 +118,9 @@ fn normalize(endpoint: &str, body: &mut Value) -> Result<()> {
 #[derive(Clone, Copy)]
 pub(crate) struct TranslatorPreview;
 
+#[derive(Clone)]
+pub(crate) struct TestConnection(pub String);
+
 pub fn forward(
     state: State<App>,
     req: Request,
@@ -141,6 +144,7 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         .unwrap_or_default()
         .trim()
         .to_ascii_lowercase();
+    let test_connection = req.extensions().get::<TestConnection>().cloned();
     let summary = req.extensions().get::<handoff::SummaryRequest>().cloned();
     let path = req.uri().path().to_owned();
     let suffix = path.split_once("/responses/").map(|(_, v)| v);
@@ -503,6 +507,12 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
         });
         if targets.is_empty() {
             return error(StatusCode::FORBIDDEN, "Connection not allowed");
+        }
+    }
+    if let Some(TestConnection(id)) = test_connection {
+        targets.retain(|t| providers[t.index].connection.as_ref() == Some(&id));
+        if targets.is_empty() {
+            return bad("Test connection unavailable");
         }
     }
     if let Some(ref internal) = summary {

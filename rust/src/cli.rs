@@ -1,4 +1,5 @@
 mod editors;
+mod generator;
 mod managed;
 mod profiles;
 mod reset;
@@ -59,7 +60,7 @@ pub fn routes() -> Router<App> {
             get(handle).post(handle).delete(handle),
         );
     }
-    router
+    router.merge(generator::routes())
 }
 // The dashboard stores a separate model mapping for each tool.
 async fn aliases(
@@ -146,6 +147,13 @@ async fn order(State(app): State<App>) -> Response {
 }
 fn names(tool: &str) -> &'static [&'static str] {
     match tool {
+        "hermes-agent" => &[
+            ".hermes/config.yaml",
+            ".hermes/.env",
+            ".hermes/.first-setup.json",
+        ],
+        "hermes" => &[".hermes/config.yaml"],
+        "omp" => &[".omp/agent/models.yml", ".omp/agent/config.yml"],
         "codewhale" => &[".codewhale/config.toml", ".deepseek/config.toml"],
         "deepseek-tui" => &[".config/deepseek-tui/config.toml"],
         "forge" => &[".forge/config.toml"],

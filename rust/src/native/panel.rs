@@ -8,18 +8,26 @@ use axum::{
 use std::{collections::BTreeSet, sync::LazyLock};
 mod account;
 mod catalogue;
+mod conductor;
 mod config;
 mod history;
 mod hooks;
 mod integrations;
+mod launch;
 mod metrics;
+mod network;
 mod operations;
+mod operator;
 mod plugins;
 mod pools;
+mod preview;
 mod providers;
+mod recall;
+mod reprice;
+mod self_service;
 mod subscriptions;
 mod windows;
-static CATALOG: LazyLock<Value> =
+pub(super) static CATALOG: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../schema/panel.json")).unwrap());
 type Params = BTreeMap<String, String>;
 type Action = fn(&Connection, &Input) -> Result<Response>;
@@ -60,7 +68,7 @@ fn status(n: u16, v: Value) -> Result<Response> {
 fn fail(n: u16, msg: impl AsRef<str>) -> Result<Response> {
     status(n, json!({"error":msg.as_ref()}))
 }
-fn getv(db: &Connection, ns: &str, k: &str) -> Result<Value> {
+pub(super) fn getv(db: &Connection, ns: &str, k: &str) -> Result<Value> {
     let s: Option<String> = db
         .query_row(
             "SELECT value FROM key_value WHERE namespace=? AND key=?",
@@ -73,7 +81,7 @@ fn getv(db: &Connection, ns: &str, k: &str) -> Result<Value> {
             .unwrap_or_default(),
     )
 }
-fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
+pub(super) fn put(db: &Connection, ns: &str, key: &str, v: &Value) -> Result<()> {
     if v.is_null() {
         db.execute(
             "DELETE FROM key_value WHERE namespace=? AND key=?",
@@ -267,8 +275,64 @@ pub(super) fn routes() -> Router<App> {
         ],
         account::handle,
     );
+    let r = add(
+        r,
+        &[
+            ("settings/obsidian/webdav", "GET POST DELETE"),
+            ("plugins/{name}/activate", "POST"),
+            ("plugins/{name}/deactivate", "POST"),
+            ("providers/codex-cooldown", "POST"),
+            ("routing/decisions/{requestId}", "GET"),
+            ("usage/route-explain/{id}", "GET"),
+            ("modality-bridge/video/runtime", "GET"),
+            ("modality-bridge/stats", "GET"),
+        ],
+        operator::handle,
+    );
+
+    let r = add(
+        r,
+        &[
+            ("settings/proxies/traffic", "GET"),
+            ("settings/proxies/pool/member-egress", "GET"),
+            ("settings/proxies/pool/uniform-egress", "GET"),
+            ("settings/proxies/pool/egress-observation", "GET"),
+            ("settings/proxies/egress", "GET"),
+            ("webhooks/validate-url", "POST"),
+        ],
+        network::handle,
+    );
+    let r = r.merge(network::routes());
+    let r = add(
+        r,
+        &[
+            ("memory/summarize", "POST"),
+            ("memory/engine-status", "GET"),
+            ("memory/retrieve-preview", "POST"),
+            ("memory/reindex", "POST"),
+        ],
+        recall::handle,
+    );
+
+    let r = add(
+        r,
+        &[
+            ("guardrails/test", "POST"),
+            ("omniroute/route/preview", "POST"),
+            ("translator/transform-stream", "POST"),
+            ("compression/preview", "POST"),
+            ("compression/compare", "POST"),
+        ],
+        preview::handle,
+    );
+
+    let r = add(r, &[("usage/reprice", "GET POST")], reprice::handle);
+
     let r = add(r, &[("system/metrics", "GET")], metrics::system);
     r.merge(integrations::routes())
+        .merge(conductor::routes())
+        .merge(launch::routes())
+        .merge(self_service::routes())
         .route("/metrics", get(metrics::scrape))
         .route("/api/v1/me/status", get(account::mine))
         .route("/api/docs", get(catalogue::docs))

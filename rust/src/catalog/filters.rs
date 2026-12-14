@@ -233,10 +233,33 @@ pub(crate) async fn get_list(
         Ok(f) => f,
         Err(msg) => return invalid(&msg),
     };
+    // The parent grant is always applied first. A launch view can only narrow it.
+    let view = if let Some(token) = headers
+        .get("authorization")
+        .and_then(|h| h.to_str().ok())
+        .and_then(|h| h.strip_prefix("Bearer "))
+        .or_else(|| headers.get("x-api-key")?.to_str().ok())
+        .or_else(|| headers.get("x-goog-api-key")?.to_str().ok())
+        .filter(|t| t.starts_with("olx_"))
+    {
+        let hash = keys::secret::fingerprint(token);
+        match app.store.run(move|db|{
+          let raw:Option<String>=db.query_row("SELECT view_json FROM launch_sessions WHERE secret_hash=? AND revoked_at IS NULL AND julianday(expires_at)>julianday('now')",[hash],|row|row.get(0))?;
+          raw.map(|s|->Result<HashSet<String>>{
+            let v:Value=serde_json::from_str(&s)?;
+            Ok(serde_json::from_value(v["ids"].clone())?)
+          }).transpose()
+        }).await {Ok(v)=>v,Err(_)=>return error(StatusCode::UNAUTHORIZED,"Invalid launch session")}
+    } else {
+        None
+    };
     let mut rows = match filtered(app, policy, &f).await {
         Ok(rows) => rows,
         Err(e) => return internal(e),
     };
+    if let Some(allowed) = view {
+        rows.retain(|r| r["id"].as_str().is_some_and(|id| allowed.contains(id)))
+    }
     let after = first(&q, "after").map(str::trim).filter(|s| !s.is_empty());
     let limit = first(&q, "limit")
         .and_then(|s| {

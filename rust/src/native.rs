@@ -4,6 +4,7 @@ mod controls;
 mod panel;
 mod preflight;
 pub(crate) mod services;
+mod specialty;
 pub(crate) use controls::{settings::count_discovery, suites};
 mod discovery_results;
 pub(crate) mod management;
@@ -33,6 +34,7 @@ pub fn routes() -> Router<App> {
         .merge(panel::routes())
         .merge(vscode::routes())
         .merge(audio::routes())
+        .merge(specialty::routes())
         .merge(controls::missing_routes())
         .route(
             "/api/admin/concurrency",
@@ -181,6 +183,8 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         && (!path.starts_with("/api/")
             || matches!(path.as_str(), "/api/v1" | "/api/chat" | "/api/tags")
             || path.starts_with("/api/v1/")
+            || path.starts_with("/api/launch/")
+            || (path == "/api/a2a/tasks" && method == Method::POST)
             || jobs::matches(&path)
             || path.starts_with("/api/v1beta/"));
     let origin = headers.get(header::ORIGIN).cloned();
@@ -610,7 +614,7 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         path.as_str(),
         "/api/system/metrics" | "/api/health" | "/api/cli-tools/logs" | "/api/docs"
     ) || (path.starts_with("/api/v1/vscode/") && method == Method::GET);
-    let admin_concurrency = path == "/api/admin/concurrency";
+    let admin_concurrency = path == "/api/admin/concurrency" || path == "/api/v1/muse-code/models";
     let analytics_cache = path == "/api/provider-stats";
     let compression_stats = path == "/api/monitoring/compression";
     let catalog_raw =

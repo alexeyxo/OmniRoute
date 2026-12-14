@@ -1,4 +1,359 @@
 {
+  "upscale": {
+    "object": "list",
+    "data": [
+      {
+        "id": "adobe-firefly/topaz",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale (standard)."
+      },
+      {
+        "id": "firefly/topaz",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale (standard)."
+      },
+      {
+        "id": "adobe-firefly/topaz-standard",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale (Standard)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale — no invented detail."
+      },
+      {
+        "id": "firefly/topaz-standard",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale (Standard)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale — no invented detail."
+      },
+      {
+        "id": "adobe-firefly/topaz-bloom",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Bloom (Creative)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": true,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Bloom generative upscale — creativity adds synthesized detail."
+      },
+      {
+        "id": "firefly/topaz-bloom",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Bloom (Creative)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": true,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Bloom generative upscale — creativity adds synthesized detail."
+      },
+      {
+        "id": "stability-ai/fast",
+        "object": "model",
+        "owned_by": "stability-ai",
+        "name": "Stability Fast Upscale (4x)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Lightweight 4x upscale, no prompt."
+      },
+      {
+        "id": "stability-ai/conservative",
+        "object": "model",
+        "owned_by": "stability-ai",
+        "name": "Stability Conservative Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": true,
+        "description": "Up to ~4 MP while preserving every detail. Prompt required upstream."
+      },
+      {
+        "id": "stability-ai/creative",
+        "object": "model",
+        "owned_by": "stability-ai",
+        "name": "Stability Creative Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          4
+        ],
+        "supports_creativity": true,
+        "supports_prompt": true,
+        "prompt_required": true,
+        "description": "Heavily reimagines low-quality inputs (async job). Prompt required upstream."
+      },
+      {
+        "id": "topaz/topaz-enhance",
+        "object": "model",
+        "owned_by": "topaz",
+        "name": "Topaz Labs Enhance",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs Image Enhance (auto model selection)."
+      },
+      {
+        "id": "syntx/magnific/magnific",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Magnific Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Magnific Upscale"
+      },
+      {
+        "id": "stx/magnific/magnific",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Magnific Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Magnific Upscale"
+      },
+      {
+        "id": "syntx/topaz_ai/topaz",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Topaz AI Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz AI Upscale"
+      },
+      {
+        "id": "stx/topaz_ai/topaz",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Topaz AI Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz AI Upscale"
+      },
+      {
+        "id": "syntx/ideogram/upscale",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Ideogram Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Ideogram Upscale"
+      },
+      {
+        "id": "stx/ideogram/upscale",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Ideogram Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Ideogram Upscale"
+      }
+    ]
+  },
+  "prompt": "You are an expert prompt engineer. Rewrite the user-supplied prompts to be:\n- Clear, specific, and unambiguous\n- Free of redundancy and filler\n- Structured (numbered steps, bullets) only when it materially helps the model\n- Preserving the user's original intent — never invent new constraints\n\nReturn ONLY the rewritten text. No explanations, no markdown wrappers.\nIf you receive both a system message and a user prompt, output them on separate\nlines prefixed with \"<<SYSTEM>>\" and \"<<PROMPT>>\" respectively.",
   "tools": [
     {
       "id": "claude",

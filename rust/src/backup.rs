@@ -554,7 +554,24 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
     db.execute("ATTACH DATABASE ? AS incoming", [uri.as_str()])?;
     let check: String = db.query_row("PRAGMA incoming.quick_check", [], |r| r.get(0))?;
     ensure!(check == "ok", "Invalid SQLite image");
-    ensure!(!db.query_row("SELECT EXISTS(SELECT 1 FROM incoming.sqlite_schema AS s WHERE s.type='view' OR (s.type='trigger' AND NOT EXISTS(SELECT 1 FROM main.sqlite_schema m WHERE m.type=s.type AND m.name=s.name AND m.sql=s.sql)) OR upper(s.sql) LIKE '%VIRTUAL TABLE%')",[],|r|r.get::<_,bool>(0))?,"Unsupported database schema");
+    // A native backup includes the external-content FTS index. Its shadow
+    // tables are deliberately absent from the copy list. Only the local
+    // triggers can populate the index from the restored memories.
+    let unsupported: bool = db.query_row(
+        "SELECT EXISTS(
+           SELECT 1 FROM incoming.sqlite_schema s
+           WHERE s.type = 'view'
+              OR ((s.type = 'trigger' OR upper(s.sql) LIKE '%VIRTUAL TABLE%')
+                AND NOT EXISTS(
+                   SELECT 1 FROM main.sqlite_schema m
+                   WHERE m.type = s.type AND m.name = s.name AND m.sql = s.sql
+                     AND (m.type = 'trigger' OR (m.type = 'table' AND m.name = 'memory_fts'))
+                ))
+         )",
+        [],
+        |r| r.get(0),
+    )?;
+    ensure!(!unsupported, "Unsupported database schema");
     let tables = [
         "provider_nodes",
         "provider_connections",

@@ -48,6 +48,8 @@ try {
   ).GET(new Request("http://localhost/api/settings/authz-inventory"));
   assert.equal(inventory.status, 200);
   const catalog = {
+    upscale: await (await (await import("../src/app/api/v1/images/upscale/route.ts")).GET()).json(),
+    prompt: (await import("../src/lib/playground/promptImprover.ts")).META_SYSTEM_PROMPT,
     tools,
     inventory: await inventory.json(),
     docs: await (await import("../src/app/api/docs/route.ts")).GET().text(),

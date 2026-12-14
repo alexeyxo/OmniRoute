@@ -424,7 +424,7 @@ async fn migrate(State(app): State<App>, Json(data): Json<Value>) -> Response {
     }).await.unwrap_or_else(internal)
 }
 
-async fn test_proxy(State(app): State<App>, Json(data): Json<Value>) -> Response {
+pub(crate) async fn test_proxy(State(app): State<App>, Json(data): Json<Value>) -> Response {
     // Always use the stored endpoint with stored credentials.
     let proxy = if let Some(id) = data["proxyId"].as_str().filter(|s| !s.is_empty()) {
         let id = id.to_owned();

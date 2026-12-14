@@ -50,11 +50,11 @@ fn valid_voice(s: &str) -> bool {
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
-struct Account {
-    id: String,
-    secret: String,
+pub(super) struct Account {
+    pub(super) id: String,
+    pub(super) secret: String,
 }
-fn account(
+pub(super) fn account(
     db: &Connection,
     secrets: &Secrets,
     provider: &str,

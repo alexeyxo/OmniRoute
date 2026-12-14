@@ -163,3 +163,7 @@ pub(super) fn settings_input(body: &[u8], rtk_only: bool) -> std::result::Result
     validation::parse(patch, rules)
         .map_err(|e| validation::invalid(vec![json!({"field":"body","message":e.to_string()})]))
 }
+pub(crate) fn inspect(dir: &std::path::Path, text: &str) -> Value {
+    let settings = normalize(&Value::Null);
+    engine::Engine::new(dir, &settings, false).process(text, None, structural::Input::Shell)
+}

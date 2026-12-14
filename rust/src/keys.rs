@@ -215,6 +215,27 @@ fn authorize_identity(
             tx.commit()?;
             return Ok(result);
         }
+        Identity::Secret(key) if key.starts_with("olx_") => {
+            // Use the live parent policy only for launch and inference, never management.
+            let Some((_, endpoint)) = client else {
+                return Ok(Err(StatusCode::UNAUTHORIZED));
+            };
+            if !endpoint.starts_with("/api/launch/")
+                && ![
+                    "/chat/completions",
+                    "/messages",
+                    "/completions",
+                    "/responses",
+                    "/models",
+                    "/embeddings",
+                ]
+                .iter()
+                .any(|p| endpoint == format!("/v1{p}") || endpoint == format!("/api/v1{p}"))
+            {
+                return Ok(Err(StatusCode::FORBIDDEN));
+            }
+            tx.query_row("SELECT k.* FROM launch_sessions s JOIN api_keys k ON k.id=s.parent_key_id AND k.key_hash=s.parent_credential_hash WHERE k.is_active=1 AND s.secret_hash=? AND s.revoked_at IS NULL AND julianday(s.expires_at)>julianday('now') AND julianday(s.created_at)+1>julianday('now')",[secret::fingerprint(key)],row).optional()?
+        }
         Identity::Secret(key) => tx
             .query_row(
                 "SELECT * FROM api_keys WHERE is_active=1 AND

@@ -1,5 +1,6 @@
 mod catalog;
 mod summary;
+mod sync;
 #[derive(Clone)]
 pub(super) struct PrivateUsage;
 mod feeds;
@@ -11,6 +12,7 @@ use rusqlite::{Connection, params};
 use std::collections::BTreeMap;
 pub fn routes() -> Router<App> {
     Router::new()
+        .merge(sync::routes())
         .route(
             "/api/free-tier/summary",
             get(summary::get).options(summary::options),

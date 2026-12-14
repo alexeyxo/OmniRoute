@@ -12,7 +12,7 @@ fn identity(row: &Value) -> (&str, &str) {
     )
 }
 
-fn valid_model(row: &Value, v1: bool) -> bool {
+pub(super) fn valid_model(row: &Value, v1: bool) -> bool {
     let https = |s: &Value, port: bool| {
         s.as_str()
             .and_then(|s| reqwest::Url::parse(s).ok())

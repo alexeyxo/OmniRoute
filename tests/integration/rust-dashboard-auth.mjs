@@ -255,11 +255,33 @@ try {
   assert.equal(rejected.headers.get("set-cookie"), null);
   db.exec("DROP TRIGGER block_revocation");
   await checkSession(session, true);
+  db.exec(
+    "INSERT INTO memories(id,api_key_id,type,content,created_at) VALUES ('restore-test','test','factual','indextest',datetime('now'))"
+  );
+  const matches = () =>
+    db.prepare("SELECT count(*) n FROM memory_fts WHERE memory_fts MATCH 'indextest'").get().n;
+  assert.equal(matches(), 1);
   const snapshot = await nativeFetch(origin + "/api/db-backups/export", {
     headers: { cookie: session },
   });
   assert.equal(snapshot.status, 200);
   const sqlite = await snapshot.arrayBuffer();
+  db.exec("DELETE FROM memories WHERE id='restore-test'");
+  assert.equal(matches(), 0);
+  db.exec("CREATE VIRTUAL TABLE other_fts USING fts5(content)");
+  const other = await nativeFetch(origin + "/api/db-backups/export", {
+    headers: { cookie: session },
+  });
+  assert.equal(other.status, 200);
+  const unsupported = await other.arrayBuffer();
+  db.exec("DROP TABLE other_fts");
+  const refused = await nativeFetch(origin + "/api/db-backups/import", {
+    method: "POST",
+    headers: { cookie: session, "content-type": "application/octet-stream" },
+    body: unsupported,
+  });
+  assert.equal(refused.status, 400);
+  assert.equal(matches(), 0);
   const disposable = cookie(await login(), "auth_token");
   const signedOut = await request("logout", "POST", {}, disposable);
   assert.equal(signedOut.status, 200);
@@ -318,6 +340,7 @@ try {
     body: sqlite,
   });
   assert.equal(restoreDb.status, 200);
+  assert.equal(matches(), 1);
   await checkSession(disposable, false);
   assert.ok(readState()?.secret === state.secret);
   assert.ok(state.backupCodeHashes.every((hash) => hash.startsWith("$2")));

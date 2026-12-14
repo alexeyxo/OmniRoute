@@ -15,7 +15,7 @@ mod analytics;
 pub(crate) mod ccr;
 pub(crate) mod memo;
 mod retrieve;
-mod rtk;
+pub(crate) mod rtk;
 pub(crate) use rtk::apply as apply_chat;
 pub fn routes() -> Router<App> {
     let mut router = Router::new()

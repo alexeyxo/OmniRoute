@@ -119,7 +119,7 @@ fn validated(raw: &[u8], create: bool) -> Result<Value, Box<Response>> {
         Err(Box::new(invalid(issues)))
     }
 }
-fn view(mut v: Value) -> Value {
+pub(crate) fn view(mut v: Value) -> Value {
     for key in ["key", "sessionId"] {
         if !v[key].is_string() {
             v[key] = json!("");
@@ -157,7 +157,7 @@ fn find(db: &Connection, id: &str) -> Result<Option<Value>> {
         .pop()
         .map(view))
 }
-fn save(db: &Connection, v: &Value) -> Result<Value> {
+pub(crate) fn save(db: &Connection, v: &Value) -> Result<Value> {
     let scope = v["apiKeyId"].as_str();
     let key = v["key"].as_str();
     let old=native::rows(db,"SELECT id,metadata FROM memories WHERE api_key_id=? AND key=? ORDER BY created_at DESC LIMIT 1",params![scope,key])?.pop();

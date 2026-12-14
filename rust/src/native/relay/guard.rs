@@ -125,7 +125,7 @@ fn decoded(source: &str) -> Vec<String> {
     out
 }
 
-pub(super) fn detections(body: &Value) -> Option<usize> {
+pub(crate) fn detections(body: &Value) -> Option<usize> {
     static RULES: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
         let mut rules: Vec<(String, String)> =
             serde_json::from_str(include_str!("../../../schema/relay-rules.json")).unwrap();

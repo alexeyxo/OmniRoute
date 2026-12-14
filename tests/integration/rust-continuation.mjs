@@ -47,10 +47,15 @@ async function stop() {
 }
 async function start(vars = {}) {
   await stop();
-  server = spawn("target/debug/omniroute", ["--server"], {
-    env: { ...env, ...vars },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  const example = vars.MEDIA_FIXTURE_PORT;
+  server = spawn(
+    example ? "target/debug/examples/routes" : "target/debug/omniroute",
+    example ? [] : ["--server"],
+    {
+      env: { ...env, ...vars },
+      stdio: ["ignore", "pipe", "inherit"],
+    }
+  );
   exit = once(server, "exit");
   const [msg] = await Promise.race([
     once(server.stdout, "data"),
@@ -168,6 +173,28 @@ try {
   core.getDbInstance();
   closeDb = core.closeDbInstance;
   await (await import("../../src/lib/db/settings.ts")).updateSettings({ requireLogin: false });
+  if (process.argv[2] === "batch") {
+    if (process.env.RUST_BATCH_BASE) {
+      const { coverage } = await import("./rust-wave-coverage.mjs");
+      trace = coverage(process.env.RUST_BATCH_BASE);
+    }
+    await (
+      await import("./rust-batch.mjs")
+    ).default({
+      home,
+      bin,
+      data,
+      call,
+      pair,
+      start: async (vars) => {
+        await start(vars);
+        await auth();
+        return { db, cookie, origin };
+      },
+    });
+    trace?.report();
+    trace = undefined;
+  }
   if (!process.argv[2] || process.argv[2] === "cors") {
     const routes = JSON.parse(readFileSync("rust/preflights.json"));
     const failures = [];

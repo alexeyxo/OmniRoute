@@ -54,3 +54,6 @@ png = "0.18"
 webauthn-rs-core = "=0.6.3"
 serde_cbor_2 = "0.13"
 url = "2"
+serde_yaml_ng = "0.10.0"
+tiktoken-rs = "0.9.1"
+tokio-util = { version = "0.7.20", features = ["io"] }
