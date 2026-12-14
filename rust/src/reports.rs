@@ -532,24 +532,35 @@ async fn console(State(app): State<App>, Query(q): Query<QueryMap>) -> Response 
     let limit = q
         .get("limit")
         .and_then(|v| v.parse::<u32>().ok())
+        .filter(|n| *n > 0)
         .unwrap_or(500)
         .min(2000);
+    let range = match q.get("range").map(String::as_str) {
+        Some("1h") => 3600_i64,
+        Some("24h") => 86400,
+        Some("7d") => 604800,
+        None | Some("all") => i64::MAX,
+        _ => return bad("Invalid log history query."),
+    };
     let minimum = match q.get("level").map(String::as_str) {
         Some("fatal") => 600,
         Some("error") => 500,
         Some("warn") => 400,
-        _ => 0,
+        None | Some("all" | "trace" | "debug" | "info") => 0,
+        _ => return bad("Invalid log history query."),
     };
     let component = q
         .get("component")
         .map(|s| s.to_lowercase())
         .unwrap_or_default();
     app.store.run(move|db|{
-        let entries=rows(db,"SELECT timestamp,component,CASE WHEN status>=500 THEN 'error' WHEN status>=400 THEN 'warn' ELSE 'info' END AS level,printf('%s %s %d (%dms)',method,path,status,elapsed) AS msg FROM (
+        let mut entries=rows(db,"SELECT timestamp,component,CASE WHEN status>=500 THEN 'error' WHEN status>=400 THEN 'warn' ELSE 'info' END AS level,printf('%s %s %d (%dms)',method,path,status,elapsed) AS msg FROM (
           SELECT created AS timestamp, 'dashboard' AS component,method,path,status,elapsed FROM native_audit
           UNION ALL SELECT timestamp,'gateway',method,path,status,duration FROM call_logs
-        ) WHERE unixepoch(timestamp)>=unixepoch('now','-1 hour') AND status>=? AND instr(component,?)>0 ORDER BY timestamp DESC LIMIT ?",params![minimum,component,limit])?;
-        Ok(Json(entries).into_response())
+        ) WHERE unixepoch(timestamp)>=unixepoch('now')-? AND status>=? AND instr(component,?)>0 ORDER BY timestamp DESC LIMIT ?",params![range,minimum,component,limit])?;
+        entries.reverse();
+        for entry in &mut entries{entry["message"]=entry["msg"].clone();}
+        Ok(([("cache-control","no-store, no-cache, must-revalidate")],Json(entries)).into_response())
     }).await.unwrap_or_else(internal)
 }
 

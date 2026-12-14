@@ -95,26 +95,64 @@ async fn cloud(
     }).await.unwrap_or_else(internal)
 }
 
+fn model_interval() -> Option<Duration> {
+    let hours = env::var("MODEL_SYNC_INTERVAL_HOURS")
+        .ok()
+        .and_then(|s| s.trim().parse::<f64>().ok())
+        .filter(|n| n.is_finite())
+        .unwrap_or(6.);
+    if hours <= 0. {
+        return None;
+    }
+    let ms = (hours * 3_600_000.).round();
+    Some(Duration::from_millis(if ms < 1000. {
+        21_600_000
+    } else {
+        ms.min(i32::MAX as f64) as u64
+    }))
+}
+
 async fn initialize(State(app): State<App>, method: Method) -> Response {
     let state = app.server.as_ref().unwrap();
+    let models = model_interval().is_some();
     if method == Method::GET {
-        let enabled = state.scheduler.load(Ordering::Acquire);
-        return Json(json!({"initialized":enabled,"modelSyncInitialized":enabled,"message":if enabled{"Local model sync active"}else{"Model sync not initialized"}})).into_response();
+        return Json(json!({"initialized":true,"modelSyncInitialized":models,"message":"Cloud sync is running"})).into_response();
     }
-    let start = !state.scheduler.swap(true, Ordering::AcqRel);
-    if start {
-        let weak = Arc::downgrade(&app);
+    let already = state.sync_requested.swap(true, Ordering::AcqRel);
+    Json(json!({"success":true,"modelSyncEnabled":models,"message":if already{"Cloud sync already initialized"}else{"Cloud sync initialized successfully"}})).into_response()
+}
+
+// Both workers are armed once on boot. A timer never opts a user into cloud sync.
+pub(super) fn start(app: &App) {
+    let state = app.server.as_ref().unwrap();
+    let weak = Arc::downgrade(app);
+    let mut stop = state.shutdown.subscribe();
+    tokio::spawn(async move {
+        let mut ticks = tokio::time::interval_at(
+            tokio::time::Instant::now() + Duration::from_secs(30),
+            Duration::from_secs(15 * 60),
+        );
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                _=stop.changed()=>break,
+                _=ticks.tick()=>{}
+            }
+            let Some(app) = weak.upgrade() else { break };
+            tokio::select! {
+                _=stop.changed()=>break,
+                _=cloud_sync::scheduled(&app)=>{}
+            }
+        }
+    });
+    if let Some(interval) = model_interval() {
+        let weak = Arc::downgrade(app);
         let mut stop = state.shutdown.subscribe();
-        let hours = env::var("MODEL_SYNC_INTERVAL_HOURS")
-            .ok()
-            .and_then(|s| s.parse::<u64>().ok())
-            .unwrap_or(24)
-            .clamp(1, 8760);
         tokio::spawn(async move {
             loop {
                 tokio::select! {
                     _=stop.changed()=>break,
-                    _=tokio::time::sleep(Duration::from_secs(hours*3600))=>{}
+                    _=tokio::time::sleep(interval)=>{}
                 }
                 let Some(app) = weak.upgrade() else { break };
                 let ids=app.store.run(|db|native::rows(db,"SELECT id FROM provider_connections WHERE is_active=1 AND json_valid(provider_specific_data) AND json_extract(provider_specific_data,'$.autoSync')=1",[])).await;
@@ -132,8 +170,6 @@ async fn initialize(State(app): State<App>, method: Method) -> Response {
             }
         });
     }
-    let enabled = state.scheduler.load(Ordering::Acquire);
-    Json(json!({"success":true,"initialized":enabled,"modelSyncInitialized":enabled,"modelSyncEnabled":enabled,"cloudEnabled":false,"message":if enabled{"Local model sync active"}else{"Model sync not initialized"}})).into_response()
 }
 
 async fn report(State(app): State<App>, headers: HeaderMap, Json(data): Json<Value>) -> Response {
@@ -263,7 +299,13 @@ pub async fn usage(State(app): State<App>, Path(id): Path<String>) -> Response {
         .await;
     let (provider, token) = match result {
         Ok(Some(pair)) => pair,
-        Ok(None) => return admin::missing(),
+        Ok(None) => {
+            return (
+                StatusCode::NOT_FOUND,
+                Json(json!({"error":"Connection not found"})),
+            )
+                .into_response();
+        }
         Err(e) => return internal(e),
     };
     let req = match provider.as_str() {

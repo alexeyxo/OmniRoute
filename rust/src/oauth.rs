@@ -28,8 +28,8 @@ fn configured(name: String) -> Option<Client> {
     let (auth, token, scope, redirect) = match name.as_str() {
         "claude" => (
             "https://claude.ai/oauth/authorize",
-            "https://console.anthropic.com/v1/oauth/token",
-            "user:profile user:inference user:sessions:claude_code",
+            "https://api.anthropic.com/v1/oauth/token",
+            "org:create_api_key user:profile user:inference user:sessions:claude_code user:mcp_servers",
             env::var("CLAUDE_CODE_REDIRECT_URI")
                 .unwrap_or_else(|_| "https://platform.claude.com/oauth/code/callback".into()),
         ),
@@ -190,7 +190,9 @@ async fn flow(
             ("code_challenge_method", "S256"),
         ]);
         if c.name == "claude" {
-            url.query_pairs_mut().append_pair("code", "true");
+            url.query_pairs_mut()
+                .append_pair("code", "true")
+                .append_pair("prompt", "login");
         }
         let pending = (state.clone(), c.name.clone(), challenge.clone());
         if let Err(e) = app
@@ -218,7 +220,7 @@ async fn flow(
         } else {
             &c.redirect
         };
-        return Json(json!({"authUrl":url.as_str(),"state":state,"codeVerifier":verifier,"codeChallenge":challenge,"redirectUri":callback,"flowType":"authorization_code_pkce","callbackPath":if c.name=="codex"{"/auth/callback"}else{"/callback"}})).into_response();
+        return Json(json!({"authUrl":url.as_str(),"state":state,"codeVerifier":verifier,"codeChallenge":challenge,"redirectUri":callback,"flowType":"authorization_code_pkce","callbackHost":"localhost","callbackPath":if c.name=="codex"{"/auth/callback"}else{"/callback"}})).into_response();
     }
     if action != "exchange" || method != Method::POST {
         return bad("Use manual authorization code flow");
@@ -417,66 +419,140 @@ fn save_grant(
 }
 
 const KIRO_BASE: &str = "https://prod.us-east-1.auth.desktop.kiro.dev";
-const KIRO_CALLBACK: &str = "kiro://kiro.kiroAgent/authenticate-success";
+type Fixture = Option<axum::Extension<AudioFixturePort>>;
+
+async fn kiro_device(
+    app: &App,
+    fixture: Fixture,
+    action: &str,
+    mut input: Value,
+) -> Result<(StatusCode, Value)> {
+    let base = fixture
+        .map(|f| {
+            format!(
+                "http://127.0.0.1:{}/prod.us-east-1.auth.desktop.kiro.dev",
+                f.0.0
+            )
+        })
+        .unwrap_or_else(|| KIRO_BASE.into());
+    input["clientId"] =
+        json!(env::var("KIRO_OAUTH_CLIENT_ID").unwrap_or_else(|_| "kiro-cli".into()));
+    let response = app
+        .client
+        .post(crate::endpoint(&format!("{base}/oauth/device/{action}")))
+        .timeout(Duration::from_secs(20))
+        .json(&input)
+        .send()
+        .await?;
+    Ok((response.status(), response.json().await?))
+}
+
 async fn kiro_authorize(
     State(app): State<App>,
+    headers: axum::http::HeaderMap,
+    fixture: Fixture,
     axum::extract::Query(query): axum::extract::Query<BTreeMap<String, String>>,
 ) -> Response {
+    if !auth::valid(&app, &headers) {
+        return error(StatusCode::UNAUTHORIZED, "Administrator session required");
+    }
     let provider = match query.get("provider").map(String::as_str) {
         Some("google") => "Google",
         Some("github") => "Github",
-        _ => return bad("Expected google or github"),
-    };
-    let verifier = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 48]>());
-    let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier));
-    let state = hex::encode(rand::random::<[u8; 32]>());
-    let mut url = reqwest::Url::parse(&format!("{KIRO_BASE}/login")).unwrap();
-    url.query_pairs_mut().extend_pairs([
-        ("idp", provider),
-        ("redirect_uri", KIRO_CALLBACK),
-        ("code_challenge", &challenge),
-        ("code_challenge_method", "S256"),
-        ("state", &state),
-        ("prompt", "select_account"),
-    ]);
-    let provider = provider.to_lowercase();
-    app.store.run(move|db|{
-        db.execute("DELETE FROM native_oauth WHERE expires<=unixepoch()",[])?;
-        db.execute("INSERT INTO native_oauth VALUES(?,?,?,unixepoch()+600)",params![state,format!("kiro-{provider}"),challenge])?;
-        Ok(Json(json!({"authUrl":url.as_str(),"state":state,"codeVerifier":verifier,"codeChallenge":challenge,"provider":provider})).into_response())
-    }).await.unwrap_or_else(internal)
-}
-async fn kiro_exchange(State(app): State<App>, Json(data): Json<Value>) -> Response {
-    let (Some(provider @ ("github" | "google")), Some(verifier), Some(state), Some(code)) = (
-        data["provider"].as_str(),
-        data["codeVerifier"].as_str(),
-        data["state"].as_str(),
-        data["code"].as_str().filter(|s| !s.is_empty()),
-    ) else {
-        let mut issues = validation::string_issues(&data, &["code", "codeVerifier"]);
-        if !matches!(data["provider"].as_str(), Some("google" | "github")) {
-            issues.push(validation::choice("provider", &["google", "github"]));
+        _ => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error":"Invalid provider. Use 'google' or 'github'"})),
+            )
+                .into_response();
         }
-        if !issues.is_empty() {
-            return validation::invalid(issues);
-        }
-        return bad("Incomplete Kiro authorization");
     };
-    let lookup = (
-        format!("kiro-{provider}"),
-        state.to_string(),
-        URL_SAFE_NO_PAD.encode(Sha256::digest(verifier)),
-    );
-    match app.store.run(move|db|Ok(db.execute("DELETE FROM native_oauth WHERE provider=? AND state=? AND challenge=? AND expires>unixepoch()",params![lookup.0,lookup.1,lookup.2])?)).await{
-        Ok(1)=>{},Ok(_)=>return bad("Invalid or expired authorization"),Err(e)=>return internal(e)
-    }
-    kiro_tokens(
-        app,
-        None,
-        json!({"code":code,"code_verifier":verifier,"redirect_uri":KIRO_CALLBACK}),
-        provider.into(),
+    let Ok((status, v)) = kiro_device(
+        &app,
+        fixture,
+        "authorization",
+        json!({"loginProvider":provider}),
     )
     .await
+    else {
+        return error(StatusCode::BAD_GATEWAY, "Kiro service unavailable");
+    };
+    if !status.is_success()
+        || !v["verificationUriComplete"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("https://"))
+        || !v["deviceCode"].is_string()
+    {
+        return error(StatusCode::BAD_GATEWAY, "Device authorization failed");
+    }
+    let seconds =
+        |k: &str, default: u64| v[k].as_u64().filter(|n| *n > 0).unwrap_or(default) / 1000;
+    Json(json!({"authUrl":v["verificationUriComplete"],"deviceCode":v["deviceCode"],"userCode":v["userCode"],"expiresIn":seconds("expiresInMilliseconds",300000),"interval":seconds("intervalInMilliseconds",5000),"provider":provider.to_lowercase()})).into_response()
+}
+
+async fn kiro_exchange(
+    State(app): State<App>,
+    headers: axum::http::HeaderMap,
+    fixture: Fixture,
+    bytes: axum::body::Bytes,
+) -> Response {
+    if !auth::valid(&app, &headers) {
+        return error(StatusCode::UNAUTHORIZED, "Administrator session required");
+    }
+    let Ok(data) = serde_json::from_slice::<Value>(&bytes) else {
+        return validation::invalid(vec![json!({"field":"body","message":"Invalid JSON body"})]);
+    };
+    let mut issues = validation::string_issues(&data, &["deviceCode"]);
+    if data["deviceCode"] == "" {
+        issues.push(json!({"field":"deviceCode","message":"Missing deviceCode or provider"}));
+    }
+    if !matches!(data["provider"].as_str(), Some("google" | "github")) {
+        issues.push(validation::choice("provider", &["google", "github"]));
+    }
+    if data.get("targetProvider").is_some()
+        && !matches!(data["targetProvider"].as_str(), Some("kiro" | "amazon-q"))
+    {
+        issues.push(validation::choice("targetProvider", &["kiro", "amazon-q"]));
+    }
+    if !issues.is_empty() {
+        return validation::invalid(issues);
+    }
+    let Ok((status, v)) = kiro_device(
+        &app,
+        fixture,
+        "poll",
+        json!({"deviceCode":data["deviceCode"]}),
+    )
+    .await
+    else {
+        return error(StatusCode::BAD_GATEWAY, "Kiro service unavailable");
+    };
+    let progress = v["error"].as_str().or(v["status"].as_str());
+    if matches!(progress, Some("authorization_pending" | "slow_down")) {
+        return Json(json!({"success":false,"pending":true,"error":progress})).into_response();
+    }
+    if !status.is_success() || v["error"].is_string() {
+        let code = if status.is_client_error() || status.is_server_error() {
+            status
+        } else {
+            StatusCode::BAD_REQUEST
+        };
+        return (code,Json(json!({"success":false,"pending":false,"error":v["error"].as_str().filter(|s|!s.is_empty()).unwrap_or("authorization_failed")}))).into_response();
+    }
+    if !v["accessToken"].as_str().is_some_and(|s| !s.is_empty()) {
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({"success":false,"pending":false,"error":"invalid_token_response"})),
+        )
+            .into_response();
+    }
+    let provider = data["targetProvider"].as_str().unwrap_or("kiro").to_owned();
+    let metadata = json!({"authMethod":"imported","provider":if data["provider"]=="google"{"Google"}else{"Github"},"profileArn":v["profileArn"]});
+    let secret = app.shared.clone().unwrap();
+    app.store
+        .run(move |db| save_grant(db, &secret, &provider, None, &v, Some(metadata)))
+        .await
+        .unwrap_or_else(internal)
 }
 // Accept only a grant explicitly submitted by an authenticated administrator.
 // No local account discovery. The provider validates the grant before storage.

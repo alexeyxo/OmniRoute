@@ -1,4 +1,4 @@
-import { comparedResponses } from "./rust-evidence.mjs";
+import { comparedResponses, nativeRequest } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -15,7 +15,7 @@ export async function checkRetrieve({ base, cookie, jwt, data }) {
         body: typeof body === "string" ? body : JSON.stringify(body),
       });
     const ts = await POST(req("auth_token=" + jwt));
-    const rust = await fetch(req(cookie));
+    const rust = await nativeRequest(req(cookie));
     const expected = await ts.json();
     const actual = await rust.json();
     const label = "CCR #" + ++checks + " " + JSON.stringify(body).slice(0, 108);

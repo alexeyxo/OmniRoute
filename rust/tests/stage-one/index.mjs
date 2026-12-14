@@ -7,7 +7,7 @@ import { services } from "./services.mjs";
 const sides = [[], []];
 export async function prepare({ env, tmp, ts, dir, upstream }) {
   await mkdir(join(tmp, "scripts"));
-  await copyFile(join(dir, "scripts/sync-env.mjs"), join(tmp, "scripts/sync-env.mjs"));
+  await copyFile(join(dir, "scripts/dev/sync-env.mjs"), join(tmp, "scripts/sync-env.mjs"));
   await writeFile(
     join(tmp, ".env.example"),
     "# OAUTH PROVIDER CREDENTIALS\nFIXTURE_OAUTH_CLIENT_ID=example\n"

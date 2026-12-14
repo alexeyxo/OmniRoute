@@ -141,8 +141,16 @@ fn normalize(payload: &Value, limit: usize, provider: &str) -> Vec<Value> {
 pub async fn search(
     State(app): State<App>,
     policy: Option<axum::Extension<keys::Policy>>,
+    fixture: Option<axum::Extension<AudioFixturePort>>,
     Json(body): Json<Value>,
 ) -> Response {
+    if let Some(axum::Extension(AudioFixturePort(port))) = fixture {
+        let mut registry = PROVIDERS.clone();
+        for entry in registry.values_mut() {
+            entry["baseUrl"] = json!(format!("http://127.0.0.1:{port}/fixture/search"));
+        }
+        return run(app, policy.map(|p| p.0), body, &registry).await;
+    }
     run(app, policy.map(|p| p.0), body, &PROVIDERS).await
 }
 // The registry is compiled into the server. Tests use a separate loopback registry.

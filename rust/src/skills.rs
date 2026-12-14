@@ -122,6 +122,7 @@ pub(crate) async fn run(app: App, data: Value) -> Response {
             let response = search::search(
                 State(app.clone()),
                 Some(axum::Extension(policy)),
+                None,
                 Json(input.clone()),
             )
             .await;

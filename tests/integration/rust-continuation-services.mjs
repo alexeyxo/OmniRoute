@@ -1,5 +1,6 @@
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { paired } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { join, dirname } from "node:path";
 import { mkdir, writeFile, appendFile } from "node:fs/promises";
@@ -40,6 +41,39 @@ async function referenceCycle(name, file, port, install) {
       const result = await response.json();
       assert.equal(response.status, 200, name + " " + method + " " + JSON.stringify(result));
       expected[method] = normalize(result);
+      if (name === "mux" && method === "restart") {
+        const logs = await import("../../src/app/api/services/[name]/logs/route.ts");
+        for (
+          let n = 0;
+          n < 50 &&
+          !supervisor
+            .getRingBuffer()
+            .snapshot()
+            .some((row) => row.line.includes("fixture ready " + result.pid));
+          n++
+        )
+          await delay(100);
+        const ac = new AbortController();
+        try {
+          const res = await logs.GET(
+            new Request("http://localhost/api/services/mux/logs?tail=1&filter=READY", {
+              signal: ac.signal,
+            }),
+            { params: Promise.resolve({ name }) }
+          );
+          assert.equal(res.status, 200);
+          assert.match(res.headers.get("content-type"), /event-stream/);
+          const reader = res.body.getReader();
+          const first = new TextDecoder().decode((await reader.read()).value);
+          const next = new TextDecoder().decode((await reader.read()).value);
+          assert.match(first, /event: snapshot/);
+          assert.match(first, /fixture ready/);
+          assert.match(next, /event: log/);
+          await reader.cancel();
+        } finally {
+          ac.abort();
+        }
+      }
     }
   } finally {
     await supervisor.stop();
@@ -169,12 +203,15 @@ export default async function services({ call, pair, restart, home, data, sessio
         assert.match(first, /event: snapshot/);
         assert.match(first, /fixture ready/);
         assert.doesNotMatch(first, /mx_/);
+        paired("GET", "/api/services/[name]/logs", stream.status);
       }
     } finally {
       const stopped = await post("stop");
       assert.deepEqual(stopped, expected.stop, name + " stop");
       assert.equal(stopped.state, "stopped");
       assert.equal((await read(prefix + "status")).pid, null);
+      for (const action of ["start", "restart", "stop"])
+        paired("POST", "/api/services/" + prefix + action, 200);
     }
   }
   const crashing = join(data, "services", programs.dario);

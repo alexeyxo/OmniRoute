@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { registry } from "./rust-evidence.mjs";
 
 const suites = {
+  media: "tests/integration/rust-server-media.mjs",
   actions: "tests/integration/rust-server-actions.mjs",
   remaining: "tests/integration/rust-continuation.mjs remaining",
   stage: "tests/integration/rust-continuation.mjs stage",
@@ -41,6 +42,7 @@ for (const { route, verbs } of registry())
 const output = resolve("target/matrix");
 await mkdir(output, { recursive: true });
 const queue = Object.entries(suites);
+const failed = [];
 async function run() {
   while (queue.length) {
     const [name, args] = queue.shift();
@@ -56,10 +58,11 @@ async function run() {
       }
     );
     const [code] = await once(child, "exit");
-    assert.equal(code, 0, name + " failed");
+    if (code !== 0) failed.push(name);
   }
 }
 if (!process.argv.includes("--collect")) await Promise.all([run(), run()]);
+assert.deepEqual(failed, [], "Integration suites failed");
 for (const name of Object.keys(suites)) {
   const file = await readFile(resolve(output, name + ".csv"), "utf8");
   for (const line of file.trim().split("\n")) {

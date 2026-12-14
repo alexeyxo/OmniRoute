@@ -308,7 +308,11 @@ impl Routes {
             .iter()
             .filter(|c| c.is_active && !c.is_hidden)
             .map(|c| &c.name)
-            .chain(self.aliases.keys())
+            .chain(self.aliases.keys().filter(|name| {
+                // Defaults may refer to providers that have never been connected.
+                self.resolve(name, None, combos, &mut Counters::default())
+                    .is_ok()
+            }))
         {
             rows.push(json!({"id":name,"object":"model","created":created,"owned_by":"combo","root":name,"parent":null,"permission":[]}));
         }

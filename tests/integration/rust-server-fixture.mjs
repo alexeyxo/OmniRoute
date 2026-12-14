@@ -3,7 +3,16 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, realpath, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  readdir,
+  symlink,
+  mkdir,
+  mkdtemp,
+  rm,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -41,6 +50,48 @@ const fixture = createServer(async (req, res) => {
       task.id = null;
     return res.end(JSON.stringify(req.url === "/v1/tasks" && req.method === "GET" ? [task] : task));
   }
+  const endpoint = req.url.split("?")[0].replace(/^\/fixture\//, "/");
+  const samples = {
+    "/global/health": { healthy: true, version: "1.4.0" },
+    "/prod.us-east-1.auth.desktop.kiro.dev/oauth/device/authorization": {
+      verificationUriComplete: "https://example.org/verify",
+      deviceCode: "local-code",
+      userCode: "fixture",
+      expiresInMilliseconds: 240000,
+      intervalInMilliseconds: 6000,
+    },
+    "/prod.us-east-1.auth.desktop.kiro.dev/oauth/device/poll": { status: "authorization_pending" },
+    "/huggingface.co/api/models": [
+      { id: "demo/a", downloads: 8, likes: 1 },
+      { id: "demo/b", downloads: 2, likes: 10 },
+    ],
+    "/skills.sh/api/search": {
+      skills: [
+        {
+          id: "fixture/demo/test",
+          skillId: "test",
+          name: "test",
+          installs: 9,
+          source: "fixture/demo",
+        },
+      ],
+    },
+    "/inference.dahl.global/tokens": { available_tokens: 17, token: "fixture-only" },
+    "/api.github.com/search/repositories": { items: [], total_count: 0 },
+    "/api.firecrawl.dev/v2/scrape": {
+      success: true,
+      data: {
+        markdown: "fixture page",
+        links: ["https://example.org/"],
+        metadata: { title: "Test" },
+      },
+    },
+  };
+  if (Object.hasOwn(samples, endpoint)) {
+    req.resume();
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(samples[endpoint]));
+  }
   if (req.url.endsWith("/models")) modelReads++;
   if (req.url === "/v1/chat/completions") {
     let raw = "";
@@ -71,6 +122,29 @@ const fixture = createServer(async (req, res) => {
         model: request.model,
         choices: [{ index: 0, message, finish_reason: request.tools ? "tool_calls" : "stop" }],
       });
+    }
+    if (raw.includes("usage-stream-test")) {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (const [choices, usage] of [
+        [[{ index: 0, delta: { role: "assistant", content: "fixture" }, finish_reason: null }]],
+        [[{ index: 0, delta: {}, finish_reason: "stop" }]],
+        [[], { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 }],
+      ]) {
+        const line =
+          "data: " +
+          JSON.stringify({
+            object: "chat.completion.chunk",
+            id: "chatcmpl-stream",
+            created: 1700000000,
+            model: "synthetic",
+            choices,
+            usage,
+          }) +
+          "\n\n";
+        res.write(line.slice(0, 16));
+        res.write(line.slice(16));
+      }
+      return res.end("data: [DONE]\n\n");
     }
     if (raw.includes("stream-split-test")) {
       res.writeHead(200, { "Content-Type": "text/event-stream" });
@@ -116,9 +190,8 @@ const fixture = createServer(async (req, res) => {
   await upstream(req, res);
 });
 const local = "http://127.0.0.1:" + (await listen(fixture));
-async function start(native, commands = []) {
-  const dir = join(temp, native ? "native" : "reference");
-  await mkdir(dir);
+async function start(native, commands = [], { media = false, setup } = {}) {
+  const dir = await mkdtemp(join(temp, native ? "native-" : "reference-"));
   const bin = join(dir, "bin");
   await mkdir(bin);
   for (const command of commands)
@@ -164,9 +237,30 @@ async function start(native, commands = []) {
     OMNIROUTE_BASE_URL: origin,
   };
   if (!native) env.NODE_OPTIONS = '--require="' + resolve("rust/tests/stage-one/fixture.cjs") + '"';
-  const cmd = native
-    ? [resolve(process.env.RUST_BINARY || "target/debug/omniroute"), "--server"]
-    : [process.execPath, resolve(".build/next/standalone/server-ws.mjs")];
+  if (setup) await setup(env, dir);
+  if (native && media) {
+    env.MEDIA_FIXTURE_PORT = new URL(local).port;
+    env.ROUTE_FIXTURE_PORT = port;
+  }
+  let entry = resolve(".build/next/standalone/server-ws.mjs");
+  if (!native && media) {
+    // Next changes cwd to the entrypoint directory. Keep .env and its backups isolated.
+    const root = resolve(process.env.REFERENCE_BUNDLE || ".build/next/standalone");
+    for (const name of await readdir(root)) {
+      if (name === "bin" || name.startsWith(".env")) continue;
+      const src = join(root, name),
+        dst = join(dir, name);
+      if (["server.js", "server-ws.mjs"].includes(name)) await copyFile(src, dst);
+      else await symlink(src, dst);
+    }
+    entry = join(dir, "server-ws.mjs");
+  }
+  const cmd =
+    native && media
+      ? [resolve("target/debug/examples/routes")]
+      : native
+        ? [resolve(process.env.RUST_BINARY || "target/debug/omniroute"), "--server"]
+        : [process.execPath, entry];
   if (process.platform === "darwin")
     cmd.unshift("/usr/bin/sandbox-exec", "-f", resolve("rust/tests/stage-one/network.sb"));
   const child = spawn(cmd[0], cmd.slice(1), { env, cwd: dir, stdio: "ignore" });

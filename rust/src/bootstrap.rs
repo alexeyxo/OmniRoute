@@ -40,7 +40,7 @@ pub struct Server {
     pub services: crate::native::services::Registry,
     pub video: crate::native::video::Cache,
     pub managed: tokio::sync::Mutex<Option<tokio::process::Child>>,
-    pub scheduler: std::sync::atomic::AtomicBool,
+    pub sync_requested: std::sync::atomic::AtomicBool,
     pub prices: crate::price_sync::Timers,
     pub shutdown: tokio::sync::watch::Sender<Option<crate::Shutdown>>,
     pub filter: tokio::sync::RwLock<crate::ip_filter::Filter>,
@@ -416,6 +416,17 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     CREATE INDEX IF NOT EXISTS native_requests_by_key ON native_requests(key_id,at);
     CREATE TABLE IF NOT EXISTS native_audit(id INTEGER PRIMARY KEY,method TEXT,path TEXT,status INTEGER,elapsed INTEGER,created TEXT DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')));
     INSERT OR IGNORE INTO db_meta(key,value) VALUES('machineId',lower(hex(randomblob(16))));")?;
+    if fresh {
+        for (alias, target) in [
+            (
+                "gemini-3.1-flash-lite-preview",
+                "gemini/gemini-3.1-flash-lite",
+            ),
+            ("gemini-3.6-flash-low", "agy/gemini-3.6-flash-low"),
+        ] {
+            tx.execute("INSERT OR IGNORE INTO key_value(namespace,key,value) VALUES ('modelAliases',?1,json_quote(?2))",rusqlite::params![alias,target])?;
+        }
+    }
     if env::var("INITIAL_PASSWORD").is_ok_and(|s| !s.is_empty()) {
         tx.execute_batch("INSERT OR IGNORE INTO key_value(namespace,key,value) VALUES('settings','setupComplete','true'),('settings','requireLogin','true');")?;
     }
@@ -465,7 +476,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         cli: Default::default(),
         managed: Default::default(),
         services: Default::default(),
-        scheduler: Default::default(),
+        sync_requested: Default::default(),
         prices: Default::default(),
         shutdown: tokio::sync::watch::channel(None).0,
         filter: Default::default(),

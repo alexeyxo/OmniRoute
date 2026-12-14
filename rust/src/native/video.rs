@@ -10,6 +10,7 @@ use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
 };
 use services::local::{command, find};
+use sha2::{Digest, Sha256};
 use std::{
     collections::VecDeque,
     process::Stdio,
@@ -257,6 +258,9 @@ async fn run(
             .as_f64()
             .is_some_and(|t| (start..=end).contains(&t))
     });
+    if frames.is_empty() && !remote {
+        return Ok(issue(404, "Video Bridge drill-down result was not found"));
+    }
     let more = frames.len() > (page + 1) * count;
     let offset = (page * count).min(frames.len());
     frames.drain(..offset);
@@ -341,6 +345,23 @@ async fn probe(bytes: Bytes, jpeg: bool) -> Result<Value> {
         json!({"width":stream["width"],"height":stream["height"],"duration":v["format"]["duration"].as_str().or(stream["duration"].as_str())}),
     )
 }
+fn hash_part(hash: &mut Sha256, data: impl AsRef<[u8]>) {
+    let bytes = data.as_ref();
+    hash.update(bytes.len().to_string());
+    hash.update(b":");
+    hash.update(bytes);
+}
+fn derivation_token(value: &str) -> bool {
+    value.len() <= 64
+        && value
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'/' | b'-'))
+}
+
 async fn store(cache: &Cache, owner: String, v: Value) -> Result<Response> {
     let session = text(&v["sessionId"]);
     let video = text(&v["videoRef"]);
@@ -352,10 +373,11 @@ async fn store(cache: &Cache, owner: String, v: Value) -> Result<Response> {
             && valid(video, 4096)
             && duration > 0.
             && duration <= 600.
-            && parent.len() == 64
-            && parent.bytes().all(|b| b.is_ascii_hexdigit())
-            && valid(text(&d["policy"]), 128)
-            && valid(text(&d["version"]), 128),
+            && parent.strip_prefix("sha256:").is_some_and(|s| s.len() == 64
+                && s.bytes()
+                    .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()))
+            && derivation_token(text(&d["policy"]))
+            && derivation_token(text(&d["version"])),
         "Invalid payload"
     );
     let input = v["frames"]
@@ -364,7 +386,24 @@ async fn store(cache: &Cache, owner: String, v: Value) -> Result<Response> {
     anyhow::ensure!((1..=16).contains(&input.len()), "Invalid count");
     let mut frames = vec![];
     let mut size = 0;
-    for f in input {
+    let mut hash = Sha256::new();
+    for part in [
+        "video-drilldown/v1",
+        parent,
+        text(&d["policy"]),
+        text(&d["version"]),
+        &duration.to_string(),
+    ] {
+        hash_part(&mut hash, part);
+    }
+    let mut ordered: Vec<_> = input.iter().collect();
+    ordered.sort_by(|a, b| {
+        a["timestampSeconds"]
+            .as_f64()
+            .partial_cmp(&b["timestampSeconds"].as_f64())
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for f in ordered {
         let t = f["timestampSeconds"].as_f64().unwrap_or(-1.);
         let encoded = text(&f["dataUri"])
             .strip_prefix("data:image/jpeg;base64,")
@@ -382,11 +421,14 @@ async fn store(cache: &Cache, owner: String, v: Value) -> Result<Response> {
                 && bytes.ends_with(&[255, 217]),
             "invalid frame"
         );
-        let meta = probe(bytes, true).await?;
+        let meta = probe(bytes.clone(), true).await?;
+        hash_part(&mut hash, t.to_string());
+        hash_part(&mut hash, format!("{}x{}", meta["width"], meta["height"]));
+        hash_part(&mut hash, &bytes);
         frames.push(json!({"dataUri":f["dataUri"],"timestampSeconds":t,"width":meta["width"],"height":meta["height"]}))
     }
     let handle = format!("v1.{}", URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>()));
-    let derivation = json!({"contentHash":keys::secret::fingerprint(&json!(frames).to_string()),"createdAt":chrono::Utc::now().timestamp_millis(),"format":"image/jpeg","parent":{"contentHash":parent,"referenceHash":keys::secret::fingerprint(video)},"policy":d["policy"],"resolution":{"width":frames[0]["width"],"height":frames[0]["height"]},"version":d["version"]});
+    let derivation = json!({"contentHash":format!("sha256:{}",hex::encode(hash.finalize())),"createdAt":chrono::Utc::now().timestamp_millis(),"format":"image/jpeg","parent":{"contentHash":parent,"referenceHash":format!("sha256:{}",keys::secret::fingerprint(video))},"policy":d["policy"],"resolution":{"width":frames[0]["width"],"height":frames[0]["height"]},"version":d["version"]});
     let data = json!({"derivation":derivation,"durationSeconds":duration,"frames":frames});
     cache.insert(Entry {
         owner,

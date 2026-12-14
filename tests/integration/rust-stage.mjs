@@ -742,6 +742,8 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
       "x-omniroute-video-bridge-principal": imported.id,
     };
     const vd = "modality-bridge/video/drilldown";
+    const { compareVideoStore } = await import("./rust-video-store.mjs");
+    await compareVideoStore({ call, broker, origin });
     await get(vd, "GET", 403);
     const extraction = await nativeFetch(origin + "/api/modality-bridge/video/extract?frames=1", {
       method: "POST",
@@ -766,7 +768,7 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
         derivation: {
           policy: "uniform",
           version: "1",
-          parentContentHash: createHash("sha256").update(video).digest("hex"),
+          parentContentHash: "sha256:" + createHash("sha256").update(video).digest("hex"),
         },
         durationSeconds,
         frames,

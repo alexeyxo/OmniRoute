@@ -22,6 +22,7 @@ let hits = 0;
 let offered = [{ id: "synced" }];
 import * as cloudSync from "./cloud.mjs";
 const native = process.argv.includes("--native");
+let responseRouteRequest;
 const mock = createServer(async (req, res) => {
   if (req.url.startsWith("/cloud/"))
     return cloudSync.serve(req, res).catch((e) => {
@@ -43,6 +44,7 @@ const mock = createServer(async (req, res) => {
     return res.end();
   }
   const parsed = JSON.parse(body);
+  if (parsed.model === "response-route") responseRouteRequest = { path: req.url, ...parsed };
   if (parsed.model === "relay") {
     const isSummary = parsed.messages.at(-1).content.startsWith("Summarize this conversation");
     const resumed = parsed.messages.some(
@@ -136,7 +138,13 @@ const mock = createServer(async (req, res) => {
         ? { echo: { temperature: parsed.temperature, top_p: parsed.top_p } }
         : {}),
       ...(parsed.model === "response-route"
-        ? { echoInput: parsed.input, echoMessages: parsed.messages }
+        ? parsed.messages
+          ? {
+              choices: [
+                { message: { role: "assistant", content: "compact reply" }, finish_reason: "stop" },
+              ],
+            }
+          : { echoInput: parsed.input, echoMessages: parsed.messages }
         : {}),
       ...(parsed.model === "with-headers"
         ? {
@@ -268,7 +276,17 @@ try {
   });
   assert.deepEqual(completion, {
     usage: native
-      ? { prompt_tokens: 2010, completion_tokens: 3, total_tokens: 2013 }
+      ? {
+          prompt_tokens: 10,
+          completion_tokens: 3,
+          total_tokens: 13,
+          usage_evidence: {
+            input: { source: "reported" },
+            output: { source: "reported" },
+            cacheRead: { source: "unknown" },
+            cacheCreation: { source: "unknown" },
+          },
+        }
       : { prompt_tokens: 10, completion_tokens: 3 },
     model: "model",
     path: "/v1/chat/completions",
@@ -431,6 +449,8 @@ try {
     const consoleLog = await request("/api/logs/console?limit=1&component=dashboard");
     assert.equal(consoleLog.length, 1);
     assert.equal(consoleLog[0].component, "dashboard");
+    assert.ok(consoleLog[0].message);
+    assert.equal(consoleLog[0].message, consoleLog[0].msg);
     await (
       await import("./contracts.mjs")
     ).contracts({ request, root, cookie, provider: node.id, data });
@@ -585,7 +605,7 @@ try {
             name,
             args: { n: 2 },
           });
-          assert.equal(v.usageMetadata.totalTokenCount, 2014);
+          assert.equal(v.usageMetadata.totalTokenCount, 14);
         } else {
           assert.deepEqual(v.message.tool_calls[0].function, {
             index: 0,
@@ -799,11 +819,16 @@ try {
     });
     assert.equal(alias.path, "/v1/embeddings");
     assert.equal(alias.model, embedding.model);
+    await request("/api/provider-models", {
+      provider: node.id,
+      modelId: "local-embedding",
+      supportedEndpoints: ["embeddings"],
+    });
     async function catalog(path) {
       const start = Math.floor(Date.now() / 1000);
       const { data } = await request(path);
       const end = Math.floor(Date.now() / 1000);
-      assert.ok(data.length > 0);
+      assert.ok(data.some((m) => m.id === node.id + "/local-embedding"));
       return data.map(({ created, ...model }) => {
         assert.ok(Number.isInteger(created) && created >= start && created <= end, path);
         return model;
@@ -874,9 +899,11 @@ try {
         temperature: 0.7,
       });
       if (apiType === "chat") {
-        assert.equal(result.path, "/v1/chat/completions");
-        assert.equal(result.echoInput, undefined);
-        assert.deepEqual(result.echoMessages.at(-1), {
+        assert.equal(result.object, "response");
+        assert.equal(result.output_text, "compact reply");
+        assert.equal(responseRouteRequest.path, "/v1/chat/completions");
+        assert.equal(responseRouteRequest.input, undefined);
+        assert.deepEqual(responseRouteRequest.messages.at(-1), {
           role: "user",
           content: [{ type: "text", text: "example" }],
         });

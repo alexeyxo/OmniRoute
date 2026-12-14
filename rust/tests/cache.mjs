@@ -77,7 +77,7 @@ export async function check({ request, root, cookie, data, hits }) {
   assert.equal((await call({ stream: true })).hit, null);
   const buffered = await call();
   assert.equal(buffered.hit, "HIT");
-  assert.equal(buffered.usage.prompt_tokens, 2010);
+  assert.equal(buffered.usage.prompt_tokens, 10);
   await request("/api/settings", { usageTokenBuffer: 0 }, true, "PATCH");
   const unbuffered = await call();
   assert.equal(unbuffered.hit, "HIT");

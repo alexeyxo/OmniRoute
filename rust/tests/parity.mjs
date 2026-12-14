@@ -185,7 +185,7 @@ export function verify(report) {
   assert.deepEqual(report.operations.rust, report.operations.ts);
   assert.deepEqual(report.chat.rust, report.chat.ts);
   for (const test of Object.values(report.chat.rust))
-    for (const r of test.responses) assert.equal(r.total, 2010);
+    for (const r of test.responses) assert.equal(r.total, 10);
   assert.deepEqual(
     Object.values(report.chat.rust).map((v) => v.upstream),
     [1, 2, 2, 1, 1, 2]

@@ -1,3 +1,4 @@
+import { paired } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { writeFile, readFile, mkdir, rm } from "node:fs/promises";
@@ -395,7 +396,8 @@ export default async function wave(ctx) {
   console.log("Dashboard transactions and embedded services passed");
 }
 
-async function services({ bin, data, db, cookie, origin, nativeFetch, pair }, read) {
+async function services(ctx, read) {
+  const { bin, data, db, origin, nativeFetch, pair } = ctx;
   const programs = {
     "9router": ["9router", "app/server.js"],
     mux: ["mux", "dist/cli/index.js"],
@@ -413,8 +415,12 @@ async function services({ bin, data, db, cookie, origin, nativeFetch, pair }, re
         "const packages=" + JSON.stringify(Object.fromEntries(Object.values(programs))) + ";",
         "const args=process.argv.slice(2);",
         'if(args[0]==="view"){console.log("2.0.0");process.exit()}',
-        'if(!args.includes("--ignore-scripts"))process.exit(4);',
-        'const pkg=args[args.indexOf("--")+1],idx=pkg.lastIndexOf("@"),name=pkg.slice(0,idx),version=pkg.slice(idx+1);',
+        "const reference=process.cwd().startsWith(" +
+          JSON.stringify(process.env.DATA_DIR + "/") +
+          ");",
+        'if(!reference&&!args.includes("--ignore-scripts"))process.exit(4);',
+        'const pkg=args[reference?1:args.indexOf("--")+1],idx=pkg.lastIndexOf("@"),name=pkg.slice(0,idx),version=pkg.endsWith("@latest")?"2.0.0":pkg.slice(idx+1);',
+        "if(!Object.hasOwn(packages,name))process.exit(5);",
         'const dir=path.join("node_modules",name);fs.mkdirSync(dir,{recursive:true});',
         'fs.writeFileSync(path.join(dir,"package.json"),JSON.stringify({name,version}));',
         'if(version==="fail")process.exit(1);',
@@ -441,14 +447,43 @@ async function services({ bin, data, db, cookie, origin, nativeFetch, pair }, re
       assert.equal(r.status, 401);
       continue;
     }
+    assert.equal(process.env.PATH.split(":")[0], bin);
+    const route = await import("../../src/app/api/" + path + "install/route.ts");
+    const response = await route.POST(
+      new Request(origin + "/api/" + path + "install", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ version: "1.0.0" }),
+      })
+    );
+    assert.equal(response.status, 200, name + " reference install");
+    const reference = await response.json();
     const installed = await read(path + "install", "POST", 200, { version: "1.0.0" });
+    for (const [result, root] of [
+      [reference, process.env.DATA_DIR],
+      [installed, data],
+    ]) {
+      assert.equal(result.installPath, join(root, "services", name));
+      assert.ok(Number.isInteger(result.durationMs) && result.durationMs >= 0);
+      assert.equal(result.ok, true);
+    }
+    assert.equal(reference.installedVersion, installed.installedVersion);
+    paired("POST", "/api/" + path + "install", response.status);
     assert.equal(installed.installedVersion, "1.0.0");
     const pkg = join(installed.installPath, "node_modules", programs[name][0], "package.json");
     await read(path + "install", "POST", 500, { version: "fail" });
     assert.equal(JSON.parse(await readFile(pkg, "utf8")).version, "1.0.0");
-    const updated = await read(path + "update", "POST");
+    const updated = await pair(path + "update", "POST", 200);
     assert.deepEqual(updated, { updated: true, newVersion: "2.0.0", oldVersion: "1.0.0" });
-    assert.equal((await read(path + "update", "POST")).updated, false);
+    assert.equal((await pair(path + "update", "POST", 200)).updated, false);
+    for (const root of [reference.installPath, installed.installPath]) {
+      assert.equal(
+        JSON.parse(
+          await readFile(join(root, "node_modules", programs[name][0], "package.json"), "utf8")
+        ).version,
+        "2.0.0"
+      );
+    }
   }
   await rm(fixture);
   const file = join(data, "services/dario/node_modules/@askalf/dario/dist/cli.js");
@@ -459,32 +494,8 @@ async function services({ bin, data, db, cookie, origin, nativeFetch, pair }, re
   );
   await read("services/dario/start", "POST");
   try {
-    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) {
-      const r = await nativeFetch(
-        origin + "/dashboard/providers/services/dario/embed/fixture/foo?x=1",
-        { method, headers: { cookie } }
-      );
-      assert.equal(r.status, 200, method);
-      assert.equal(r.headers.get("set-cookie"), null);
-      if (method !== "HEAD")
-        assert.deepEqual(await r.json(), {
-          method,
-          path: "/fixture/foo?x=1",
-          cookie: false,
-          auth: true,
-        });
-    }
-    const admin = "services/dario/admin/";
-    assert.equal((await read(admin + "accounts")).path, "/admin/accounts");
-    assert.equal(
-      (await read(admin + "accounts?alias=demo", "DELETE")).path,
-      "/admin/accounts/demo"
-    );
-    for (const op of ["login-start", "login-complete"])
-      assert.equal(
-        (await read(admin + op, "POST", 200, { alias: "test", code: "synthetic" })).path,
-        "/admin/" + op.replace("-", "/")
-      );
+    const { compareService } = await import("./rust-embedded-service.mjs");
+    await compareService(ctx);
   } finally {
     await read("services/dario/stop", "POST");
   }

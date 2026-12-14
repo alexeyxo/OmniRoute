@@ -1,0 +1,5026 @@
+{
+  "embedding": {
+    "bedrock/amazon.titan-embed-text-v2:0": {
+      "name": "Amazon.titan Embed Text V2:0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bedrock/amazon.titan-embed-text-v1": {
+      "name": "Amazon.titan Embed Text V1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bedrock/amazon.titan-embed-image-v1": {
+      "name": "Amazon.titan Embed Image V1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bedrock/cohere.embed-v4:0": {
+      "name": "Cohere.embed V4:0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bedrock/cohere.embed-english-v3": {
+      "name": "Cohere.embed English V3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bedrock/cohere.embed-multilingual-v3": {
+      "name": "Cohere.embed Multilingual V3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cohere/embed-v4.0": {
+      "name": "Embed V4.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cohere/embed-multilingual-v3.0": {
+      "name": "Embed Multilingual V3.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cohere/embed-multilingual-v3.0-images": {
+      "name": "Embed Multilingual V3.0 Images",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cohere/embed-multilingual-light-v3.0": {
+      "name": "Embed Multilingual Light V3.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cohere/embed-multilingual-light-v3.0-images": {
+      "name": "Embed Multilingual Light V3.0 Images",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "nebius/Qwen/Qwen3-Embedding-8B": {
+      "name": "Qwen/Qwen3-Embedding-8B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "hcnsec/Qwen3-Embedding-8B": {
+      "name": "Qwen 3 Embedding 8B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openai/text-embedding-3-small": {
+      "name": "Text Embedding 3 Small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openai/text-embedding-3-large": {
+      "name": "Text Embedding 3 Large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openai/text-embedding-ada-002": {
+      "name": "Text Embedding Ada 002",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "github/text-embedding-3-small": {
+      "name": "Text Embedding 3 Small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "github/text-embedding-ada-002": {
+      "name": "Text Embedding Ada 002",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "vercel-ai-gateway/text-embedding-3-small": {
+      "name": "Text Embedding 3 Small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "vercel-ai-gateway/text-embedding-3-large": {
+      "name": "Text Embedding 3 Large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "upstage/embedding-query": {
+      "name": "Embedding Query",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "upstage/embedding-passage": {
+      "name": "Embedding Passage",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "mistral/mistral-embed": {
+      "name": "Mistral Embed",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cloudflare-ai/@cf/baai/bge-base-en-v1.5": {
+      "name": "@cf/baai/bge-base-en-v1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cloudflare-ai/@cf/baai/bge-large-en-v1.5": {
+      "name": "@cf/baai/bge-large-en-v1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "cloudflare-ai/@cf/baai/bge-m3": {
+      "name": "@cf/baai/bge-m3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deapi/Bge_M3_FP16": {
+      "name": "Bge M3 FP16",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "together/BAAI/bge-large-en-v1.5": {
+      "name": "BAAI/bge-large-en-v1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "together/togethercomputer/m2-bert-80M-8k-retrieval": {
+      "name": "togethercomputer/m2-bert-80M-8k-retrieval",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "fireworks/nomic-ai/nomic-embed-text-v1.5": {
+      "name": "nomic-ai/nomic-embed-text-v1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "fireworks/accounts/fireworks/models/qwen3-embedding-8b": {
+      "name": "accounts/fireworks/models/qwen3-embedding-8b",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "nvidia/nv-embedqa-e5-v5": {
+      "name": "Nv Embedqa E5 V5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/Qwen/Qwen3-Embedding-8B": {
+      "name": "Qwen/Qwen3-Embedding-8B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "deepinfra/Qwen/Qwen3-Embedding-4B": {
+      "name": "Qwen/Qwen3-Embedding-4B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "deepinfra/Qwen/Qwen3-Embedding-0.6B": {
+      "name": "Qwen/Qwen3-Embedding-0.6B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "deepinfra/BAAI/bge-large-en-v1.5": {
+      "name": "BAAI/bge-large-en-v1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/BAAI/bge-base-en-v1.5": {
+      "name": "BAAI/bge-base-en-v1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/BAAI/bge-m3": {
+      "name": "BAAI/bge-m3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/intfloat/e5-large-v2": {
+      "name": "intfloat/e5-large-v2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/thenlper/gte-large": {
+      "name": "thenlper/gte-large",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/openai/text-embedding-3-small": {
+      "name": "openai/text-embedding-3-small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/openai/text-embedding-3-large": {
+      "name": "openai/text-embedding-3-large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/qwen/qwen3-embedding-8b": {
+      "name": "qwen/qwen3-embedding-8b",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/qwen/qwen3-embedding-4b": {
+      "name": "qwen/qwen3-embedding-4b",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/baai/bge-m3": {
+      "name": "baai/bge-m3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/mistralai/mistral-embed-2312": {
+      "name": "mistralai/mistral-embed-2312",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/google/gemini-embedding-001": {
+      "name": "google/gemini-embedding-001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/google/gemini-embedding-2": {
+      "name": "google/gemini-embedding-2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/google/gemini-embedding-2-preview": {
+      "name": "google/gemini-embedding-2-preview",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "gemini/gemini-embedding-2": {
+      "name": "Gemini Embedding 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "gemini/gemini-embedding-2-preview": {
+      "name": "Gemini Embedding 2 Preview",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "gemini/gemini-embedding-001": {
+      "name": "Gemini Embedding 001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "voyage-ai/voyage-4-large": {
+      "name": "Voyage 4 Large",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-4": {
+      "name": "Voyage 4",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-4-lite": {
+      "name": "Voyage 4 Lite",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-3-large": {
+      "name": "Voyage 3 Large",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-3.5": {
+      "name": "Voyage 3.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-3.5-lite": {
+      "name": "Voyage 3.5 Lite",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-multilingual-2": {
+      "name": "Voyage Multilingual 2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-code-3": {
+      "name": "Voyage Code 3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-code-2": {
+      "name": "Voyage Code 2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-finance-2": {
+      "name": "Voyage Finance 2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "voyage-ai/voyage-law-2": {
+      "name": "Voyage Law 2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "clova-studio/clova-embedding-v2": {
+      "name": "Clova Embedding V2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-embeddings-v5-text-small": {
+      "name": "Jina Embeddings V5 Text Small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-embeddings-v5-text-nano": {
+      "name": "Jina Embeddings V5 Text Nano",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-embeddings-v5-omni-small": {
+      "name": "Jina Embeddings V5 Omni Small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-embeddings-v5-omni-nano": {
+      "name": "Jina Embeddings V5 Omni Nano",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-code-embeddings-1.5b": {
+      "name": "Jina Code Embeddings 1.5B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-code-embeddings-0.5b": {
+      "name": "Jina Code Embeddings 0.5B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-embeddings-v4": {
+      "name": "Jina Embeddings V4",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "jina-ai/jina-clip-v2": {
+      "name": "Jina Clip V2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "jina-ai/jina-colbert-v2": {
+      "name": "Jina Colbert V2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "lemonade/harrier-oss-v1-0.6b": {
+      "name": "Harrier OSS V1 0.6B",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ollama-local/embeddinggemma": {
+      "name": "Embeddinggemma",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "ollama-local/nomic-embed-text": {
+      "name": "Nomic Embed Text",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ollama-local/bge-m3": {
+      "name": "Bge M3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "mixedbread/mixedbread-ai/mxbai-embed-large-v1": {
+      "name": "mixedbread-ai/mxbai-embed-large-v1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "mixedbread/mixedbread-ai/mxbai-embed-2d-large-v1": {
+      "name": "mixedbread-ai/mxbai-embed-2d-large-v1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "nanogpt/text-embedding-3-small": {
+      "name": "Text Embedding 3 Small",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "nanogpt/text-embedding-3-large": {
+      "name": "Text Embedding 3 Large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "nan/qwen3-embedding": {
+      "name": "Qwen 3 Embedding",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "digitalocean/qwen3-embedding-0.6b": {
+      "name": "Qwen 3 Embedding 0.6B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "paraloncloud/multilingual-e5-small": {
+      "name": "Multilingual E5 Small",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    }
+  },
+  "image": {
+    "qoder/imagegen": {
+      "name": "Imagegen",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "zenmux/inclusionai/ming-image-0.1-design": {
+      "name": "inclusionai/ming-image-0.1-design",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "zenmux/z-ai/glm-image": {
+      "name": "z-ai/glm-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "zenmux/x-ai/grok-imagine-image-2.0": {
+      "name": "x-ai/grok-imagine-image-2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "zenmux/meta/muse-image-1.0": {
+      "name": "meta/muse-image-1.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "zenmux/openai/gpt-image-2": {
+      "name": "openai/gpt-image-2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "zenmux/openai/gpt-image-1.5": {
+      "name": "openai/gpt-image-1.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "muse-code/muse-image-1.0": {
+      "name": "Muse Image 1.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "copilot-m365-web/m365-copilot-image": {
+      "name": "M365 Copilot Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "agnes/agnes-image-2.0-flash": {
+      "name": "Agnes Image 2.0 Flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "agnes/agnes-image-2.1-flash": {
+      "name": "Agnes Image 2.1 Flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "agnes/agnes-image-2.5-flash": {
+      "name": "Agnes Image 2.5 Flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud-token-plan/wan2.7-image": {
+      "name": "Wan2.7 Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud-token-plan/wan2.7-image-pro": {
+      "name": "Wan2.7 Image Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openai/dall-e-3": {
+      "name": "Dall E 3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openai/gpt-image-2": {
+      "name": "GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openai/gpt-image-1.5": {
+      "name": "GPT Image 1.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openai/gpt-image-1-mini": {
+      "name": "GPT Image 1 Mini",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "digitalocean/openai-gpt-image-2": {
+      "name": "Openai GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "digitalocean/openai-gpt-image-1.5": {
+      "name": "Openai GPT Image 1.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "codex/gpt-6.1-sol-image": {
+      "name": "GPT-6.1 Sol Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "codex/gpt-5.6-sol-image": {
+      "name": "GPT-5.6 Sol Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "codex/gpt-5.6-terra-image": {
+      "name": "GPT-5.6 Terra Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "codex/gpt-5.6-luna-image": {
+      "name": "GPT-5.6 Luna Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "codex/gpt-image-2.5-flare": {
+      "name": "GPT Image 2.5 Flare",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "codex/gpt-image-2.5-sunburst": {
+      "name": "GPT Image 2.5 Sunburst",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "codex/gpt-image-2.6-sunburst": {
+      "name": "GPT Image 2.6 Sunburst",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "codex/gpt-image-2": {
+      "name": "GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cursor/auto": {
+      "name": "Auto (current, default)",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cursor/composer-2": {
+      "name": "Composer 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cursor/composer-2.5": {
+      "name": "Composer 2.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "maxai/gpt-image-1": {
+      "name": "GPT Image 1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "maxai/dall-e-3": {
+      "name": "Dall E 3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "maxai/flux-1-schnell": {
+      "name": "Flux 1 Schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "maxai/flux-1-dev": {
+      "name": "Flux 1 Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "maxai/flux-1-pro": {
+      "name": "Flux 1 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "maxai/sd3-medium": {
+      "name": "Sd3 Medium",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "xai/grok-imagine-image-quality": {
+      "name": "Grok Imagine Image Quality",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "xai/grok-imagine-image": {
+      "name": "Grok Imagine Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "vercel-ai-gateway/gpt-image-1": {
+      "name": "GPT Image 1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "vercel-ai-gateway/black-forest-labs/flux-1.1-pro": {
+      "name": "black-forest-labs/flux-1.1-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/black-forest-labs/FLUX.2-max": {
+      "name": "black-forest-labs/FLUX.2-max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/black-forest-labs/FLUX.2-pro": {
+      "name": "black-forest-labs/FLUX.2-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/black-forest-labs/FLUX.2-flex": {
+      "name": "black-forest-labs/FLUX.2-flex",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/black-forest-labs/FLUX.2-dev": {
+      "name": "black-forest-labs/FLUX.2-dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/openai/gpt-image-1.5": {
+      "name": "openai/gpt-image-1.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/Wan-AI/Wan2.6-image": {
+      "name": "Wan-AI/Wan2.6-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/Qwen/Qwen-Image-2.0-Pro": {
+      "name": "Qwen/Qwen-Image-2.0-Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/Qwen/Qwen-Image-2.0": {
+      "name": "Qwen/Qwen-Image-2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/google/flash-image-3.1": {
+      "name": "google/flash-image-3.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "together/google/gemini-3-pro-image": {
+      "name": "google/gemini-3-pro-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "fireworks/accounts/fireworks/flux-kontext-max": {
+      "name": "accounts/fireworks/flux-kontext-max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fireworks/accounts/fireworks/flux-kontext-pro": {
+      "name": "accounts/fireworks/flux-kontext-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fireworks/accounts/fireworks/flux-1-schnell-fp8": {
+      "name": "accounts/fireworks/flux-1-schnell-fp8",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fireworks/accounts/fireworks/models/flux-1-dev-fp8": {
+      "name": "accounts/fireworks/models/flux-1-dev-fp8",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fireworks/accounts/fireworks/models/stable-diffusion-xl-1024-v1-0": {
+      "name": "accounts/fireworks/models/stable-diffusion-xl-1024-v1-0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "antigravity/gemini-3.1-flash-image": {
+      "name": "Gemini 3.1 Flash Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "gemini/gemini-3-pro-image-preview": {
+      "name": "Gemini 3 Pro Image Preview",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "gemini/gemini-3.1-flash-image-preview": {
+      "name": "Gemini 3.1 Flash Image Preview",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "nebius/black-forest-labs/flux-schnell": {
+      "name": "black-forest-labs/flux-schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "hyperbolic/SDXL1.0-base": {
+      "name": "SDXL1.0 Base",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nanobanana/nanobanana-flash": {
+      "name": "Nanobanana Flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nanobanana/nanobanana-pro": {
+      "name": "Nanobanana Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/gpt4o-image": {
+      "name": "Gpt4o Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/seedream/4.5-text-to-image": {
+      "name": "seedream/4.5-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/seedream/4.5-edit": {
+      "name": "seedream/4.5-edit",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/seedream/5.0-lite-text-to-image": {
+      "name": "seedream/5.0-lite-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/seedream/5.0-lite-image-to-image": {
+      "name": "seedream/5.0-lite-image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/z-image": {
+      "name": "Z Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/z-image/4.0-text-to-image": {
+      "name": "z-image/4.0-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/z-image/4.5-text-to-image": {
+      "name": "z-image/4.5-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/google-imagen/nano-banana-2": {
+      "name": "google-imagen/nano-banana-2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/google-imagen/nano-banana": {
+      "name": "google-imagen/nano-banana",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/google-imagen/nano-banana-pro": {
+      "name": "google-imagen/nano-banana-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/google-imagen/nano-banana-edit": {
+      "name": "google-imagen/nano-banana-edit",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/flux/2-pro-image-to-image": {
+      "name": "flux/2-pro-image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/flux/2-pro-text-to-image": {
+      "name": "flux/2-pro-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/flux/2-image-to-image": {
+      "name": "flux/2-image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/flux/2-text-to-image": {
+      "name": "flux/2-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/flux/kontext": {
+      "name": "flux/kontext",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/flux/kontext-max": {
+      "name": "flux/kontext-max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/grok-imagine/text-to-image": {
+      "name": "grok-imagine/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/grok-imagine/image-to-image": {
+      "name": "grok-imagine/image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/gpt/gpt-image-1.5-text-to-image": {
+      "name": "gpt/gpt-image-1.5-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/gpt/gpt-image-1.5-image-to-image": {
+      "name": "gpt/gpt-image-1.5-image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/gpt/gpt-image-2-text-to-image": {
+      "name": "gpt/gpt-image-2-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/gpt/gpt-image-2-image-to-image": {
+      "name": "gpt/gpt-image-2-image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/ideogram/v3-text-to-image": {
+      "name": "ideogram/v3-text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/ideogram/v3-edit": {
+      "name": "ideogram/v3-edit",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/ideogram/v3-remix": {
+      "name": "ideogram/v3-remix",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/ideogram/v3-reframe": {
+      "name": "ideogram/v3-reframe",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/qwen/text-to-image": {
+      "name": "qwen/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/qwen/image-to-image": {
+      "name": "qwen/image-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/qwen/image-edit": {
+      "name": "qwen/image-edit",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/qwen2/image-edit": {
+      "name": "qwen2/image-edit",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/qwen2/text-to-image": {
+      "name": "qwen2/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/wan/2.7-image": {
+      "name": "wan/2.7-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "kie/wan/2.7-image-pro": {
+      "name": "wan/2.7-image-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "haiper/gen2": {
+      "name": "Gen 2 Video",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "minimax/image-01": {
+      "name": "Image 01",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "minimax/image-01-live": {
+      "name": "Image 01 Live",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "leonardo/phoenix": {
+      "name": "Phoenix",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "leonardo/sdxl": {
+      "name": "SDXL",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "ideogram/V_3": {
+      "name": "Ideogram V3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "ideogram/V_2A": {
+      "name": "Ideogram V2A",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "magnific/realism": {
+      "name": "Realism",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "magnific/fluid": {
+      "name": "Fluid",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "magnific/zen": {
+      "name": "Zen",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "magnific/flexible": {
+      "name": "Flexible",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "magnific/super_real": {
+      "name": "Super Real",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "magnific/editorial_portraits": {
+      "name": "Editorial Portraits",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "sdwebui/stable-diffusion-v1-5": {
+      "name": "Stable Diffusion V1 5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "sdwebui/sdxl-base-1.0": {
+      "name": "Sdxl Base 1.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "comfyui/flux-dev": {
+      "name": "Flux Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "comfyui/sdxl": {
+      "name": "Sdxl",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/openai/gpt-5.4-image-2": {
+      "name": "openai/gpt-5.4-image-2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "openrouter/openai/gpt-5-image-mini": {
+      "name": "openai/gpt-5-image-mini",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "openrouter/google/gemini-3.1-flash-image-preview": {
+      "name": "google/gemini-3.1-flash-image-preview",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "openrouter/google/gemini-nano-banana-2.1": {
+      "name": "google/gemini-nano-banana-2.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/google/gemini-3-pro-image-preview": {
+      "name": "google/gemini-3-pro-image-preview",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "openrouter/krea/k3-edit": {
+      "name": "krea/k3-edit",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/black-forest-labs/flux.2-max": {
+      "name": "black-forest-labs/flux.2-max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/black-forest-labs/flux.2-pro": {
+      "name": "black-forest-labs/flux.2-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/black-forest-labs/flux.2-flex": {
+      "name": "black-forest-labs/flux.2-flex",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/openai/gpt-image-2.5-sunburst": {
+      "name": "openai/gpt-image-2.5-sunburst",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/openai/gpt-image-2.5-flare": {
+      "name": "openai/gpt-image-2.5-flare",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/microsoft/mai-image-2.6": {
+      "name": "microsoft/mai-image-2.6",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "openrouter/microsoft/mai-image-2.6-flash": {
+      "name": "microsoft/mai-image-2.6-flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/klein": {
+      "name": "Klein",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/flux": {
+      "name": "Flux",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/zimage": {
+      "name": "Zimage",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/qwen-image": {
+      "name": "Qwen Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/wan-image": {
+      "name": "Wan Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/gpt-image-2": {
+      "name": "GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/gptimage-large": {
+      "name": "Gptimage Large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "pollinations/gptimage": {
+      "name": "Gptimage",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/flux-2-max": {
+      "name": "Flux 2 Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/flux-2-pro": {
+      "name": "Flux 2 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/flux-2-flex": {
+      "name": "Flux 2 Flex",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/bria/text-to-image/3.2": {
+      "name": "bria/text-to-image/3.2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/bytedance/seedream/v4.5/text-to-image": {
+      "name": "bytedance/seedream/v4.5/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/bytedance/dreamina/v3.1/text-to-image": {
+      "name": "bytedance/dreamina/v3.1/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/ideogram/v3": {
+      "name": "ideogram/v3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/fal-ai/nano-banana-pro": {
+      "name": "Nano Banana Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/fal-ai/nano-banana-2": {
+      "name": "Nano Banana 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/recraft/v4/pro/text-to-image": {
+      "name": "recraft/v4/pro/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/recraft/v4/text-to-image": {
+      "name": "recraft/v4/text-to-image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "fal-ai/stable-diffusion-v35-medium": {
+      "name": "Stable Diffusion V35 Medium",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/stable-image-ultra": {
+      "name": "Stable Image Ultra",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/stable-image-core": {
+      "name": "Stable Image Core",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/sd3.5-large-turbo": {
+      "name": "Sd3.5 Large Turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/sd3.5-large": {
+      "name": "Sd3.5 Large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/sd3.5-medium": {
+      "name": "Sd3.5 Medium",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/sd3.5-flash": {
+      "name": "Sd3.5 Flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/erase": {
+      "name": "Erase",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/inpaint": {
+      "name": "Inpaint",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/outpaint": {
+      "name": "Outpaint",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/remove-background": {
+      "name": "Remove Background",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/search-and-replace": {
+      "name": "Search And Replace",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/search-and-recolor": {
+      "name": "Search And Recolor",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/replace-background-and-relight": {
+      "name": "Replace Background And Relight",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/creative": {
+      "name": "Creative",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/fast": {
+      "name": "Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/conservative": {
+      "name": "Conservative",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/sketch": {
+      "name": "Sketch",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/structure": {
+      "name": "Structure",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/style": {
+      "name": "Style",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "stability-ai/style-transfer": {
+      "name": "Style Transfer",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-2-max": {
+      "name": "Flux 2 Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-2-pro": {
+      "name": "Flux 2 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-2-flex": {
+      "name": "Flux 2 Flex",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-pro-1.1-ultra": {
+      "name": "Flux Pro 1.1 Ultra",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-pro-1.1": {
+      "name": "Flux Pro 1.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-2-klein-9b": {
+      "name": "Flux 2 Klein 9B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-2-klein-4b": {
+      "name": "Flux 2 Klein 4B",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-kontext-max": {
+      "name": "Flux Kontext Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-kontext-pro": {
+      "name": "Flux Kontext Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-dev": {
+      "name": "Flux Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "black-forest-labs/flux-pro": {
+      "name": "Flux Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "recraft/recraftv4_pro": {
+      "name": "Recraftv4 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "recraft/recraftv4": {
+      "name": "Recraftv4",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "recraft/recraftv3": {
+      "name": "Recraftv3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "recraft/recraftv2": {
+      "name": "Recraftv2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "topaz/topaz-enhance": {
+      "name": "Topaz Enhance",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "segmind/flux-schnell": {
+      "name": "Flux Schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "segmind/flux-dev": {
+      "name": "Flux Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "segmind/flux-1.1-pro": {
+      "name": "Flux 1.1 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "segmind/sdxl1.0-txt2img": {
+      "name": "Sdxl1.0 Txt2img",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "segmind/sd3.5-large-txt2img": {
+      "name": "Sd3.5 Large Txt2img",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "segmind/kandinsky2.2-txt2img": {
+      "name": "Kandinsky2.2 Txt2img",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "deapi/ZImageTurbo_INT8": {
+      "name": "ZImageTurbo INT8",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "deapi/Flux_2_Klein_4B_BF16": {
+      "name": "Flux 2 Klein 4B BF16",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "deapi/Flux1schnell": {
+      "name": "Flux1schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "deapi/ZAnimeDistill_8Step_INT8": {
+      "name": "ZAnimeDistill 8STEP INT8",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nanogpt/qwen-image": {
+      "name": "Qwen Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nanogpt/z-image-turbo": {
+      "name": "Z Image Turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nanogpt/chroma": {
+      "name": "Chroma",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nanogpt/hidream": {
+      "name": "Hidream",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nan/flux-2-klein": {
+      "name": "Flux 2 Klein",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nan/qwen-image-2.1": {
+      "name": "Qwen Image 2.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nvidia/black-forest-labs/flux.1-dev": {
+      "name": "black-forest-labs/flux.1-dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nvidia/black-forest-labs/flux.1-schnell": {
+      "name": "black-forest-labs/flux.1-schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nvidia/black-forest-labs/flux.1-kontext-dev": {
+      "name": "black-forest-labs/flux.1-kontext-dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "nvidia/black-forest-labs/flux.2-klein-4b": {
+      "name": "black-forest-labs/flux.2-klein-4b",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "sensenova/sensenova-u1-fast": {
+      "name": "Sensenova U1 Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "huggingface/black-forest-labs/FLUX.1-dev": {
+      "name": "black-forest-labs/FLUX.1-dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "huggingface/black-forest-labs/FLUX.1-schnell": {
+      "name": "black-forest-labs/FLUX.1-schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "huggingface/stabilityai/stable-diffusion-xl-base-1.0": {
+      "name": "stabilityai/stable-diffusion-xl-base-1.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/cosmos3-super": {
+      "name": "Cosmos3 Super",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/cosmos3-super-agentic": {
+      "name": "Cosmos3 Super Agentic",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/flux-2-dev": {
+      "name": "Flux 2 Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/flux-2-pro": {
+      "name": "Flux 2 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/gemini-2.5-flash-image-preview (nano-banana)": {
+      "name": "Gemini 2.5 Flash Image Preview (nano Banana)",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "lmarena/instant-ramen": {
+      "name": "Instant Ramen",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/gpt-image-1": {
+      "name": "GPT Image 1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/blue-crab": {
+      "name": "Blue Crab",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/hidream-o1-image": {
+      "name": "Hidream O1 Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/sungod": {
+      "name": "Sungod",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/ideogram-v3-quality": {
+      "name": "Ideogram V3 Quality",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/krea-2-large": {
+      "name": "Krea 2 Large",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/krea-2-turbo": {
+      "name": "Krea 2 Turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/lucid-origin": {
+      "name": "Lucid Origin",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/kakarot-v2": {
+      "name": "Kakarot V2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/baryonyx": {
+      "name": "Baryonyx",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/iron-bloom": {
+      "name": "Iron Bloom",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/photon": {
+      "name": "Photon",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/qwen-image-2.0": {
+      "name": "Qwen Image 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/qwen-image-2.0-pro": {
+      "name": "Qwen Image 2.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/recraft-v4": {
+      "name": "Recraft V4",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/avalon": {
+      "name": "Avalon",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/babylon": {
+      "name": "Babylon",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/seedream-5.0-pro": {
+      "name": "Seedream 5.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/uni-1.1-max": {
+      "name": "Uni 1.1 Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/wan2.7-image-pro": {
+      "name": "Wan2.7 Image Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "lmarena/zen-bear-v3": {
+      "name": "Zen Bear V3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-2": {
+      "name": "Flux 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-fluxpro": {
+      "name": "Flux Fluxpro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-fluxultra": {
+      "name": "Flux Fluxultra",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-fluxkontextpro": {
+      "name": "Flux Fluxkontextpro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-flex-2": {
+      "name": "Flux Flex 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-fluxpro-2": {
+      "name": "Flux Fluxpro 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-fluxkontextmax": {
+      "name": "Flux Fluxkontextmax",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/flux-fluxfillpro": {
+      "name": "Flux Fluxfillpro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/seedream-seedream-v4": {
+      "name": "Seedream Seedream V4",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/seedream-seedream-v5-lite": {
+      "name": "Seedream Seedream V5 Lite",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/gemini-flash-nano-banana": {
+      "name": "Gemini Flash Nano Banana",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/gemini-flash-nano-banana-2": {
+      "name": "Gemini Flash Nano Banana 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/gemini-flash-nano-banana-3": {
+      "name": "Gemini Flash Nano Banana 3",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/gpt-4o-image": {
+      "name": "GPT-4O Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "audio_input": false,
+        "video_input": false,
+        "file_input": false
+      }
+    },
+    "adobe-firefly/gpt-image-2": {
+      "name": "GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/gpt-image-1.5": {
+      "name": "GPT Image 1.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/runway-gen4-image": {
+      "name": "Runway Gen4 Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/topaz-standard": {
+      "name": "Topaz Standard",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "adobe-firefly/topaz-bloom": {
+      "name": "Topaz Bloom",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cheaperinference/grok-imagine": {
+      "name": "Grok Imagine",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cheaperinference/nano-banana-pro": {
+      "name": "Nano Banana Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cheaperinference/nano-banana-2": {
+      "name": "Nano Banana 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "bailian-coding-plan/wan2.7-image": {
+      "name": "Wan2.7 Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "bailian-coding-plan/wan2.7-image-pro": {
+      "name": "Wan2.7 Image Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "bailian-coding-plan/qwen-image-2.0": {
+      "name": "Qwen Image 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "bailian-coding-plan/qwen-image-2.0-pro": {
+      "name": "Qwen Image 2.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "alibaba/qwen-image-3.0-pro": {
+      "name": "Qwen Image 3.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "alibaba/qwen-image-2.0-pro-2026-06-22": {
+      "name": "Qwen Image 2.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "alibaba/qwen-image-2.0": {
+      "name": "Qwen Image 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "alibaba/z-image-turbo": {
+      "name": "Z Image Turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "alibaba/wan2.6-t2i": {
+      "name": "Wan2.6 T2i",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud/wan2.7-image-pro": {
+      "name": "Wan2.7 Image Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud/wan2.7-image": {
+      "name": "Wan2.7 Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud/qwen-image-3.0-pro": {
+      "name": "Qwen Image 3.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud/qwen-image-2.0-pro-2026-06-22": {
+      "name": "Qwen Image 2.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud/qwen-image-2.0-2026-03-03": {
+      "name": "Qwen Image 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "qwen-cloud/z-image-turbo": {
+      "name": "Z Image Turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/model-dev": {
+      "name": "Model Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/model-pro": {
+      "name": "Model Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/model-1.1": {
+      "name": "Model 1.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/model-1.2": {
+      "name": "Model 1.2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/seedream-v4.5": {
+      "name": "Seedream V4.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/seedream-v5": {
+      "name": "Seedream V5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/flux-2": {
+      "name": "Flux 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/flux-2-pro": {
+      "name": "Flux 2 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/lustify-v7": {
+      "name": "Lustify V7",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/nano-banana": {
+      "name": "Nano Banana",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/nano-banana-2": {
+      "name": "Nano Banana 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/nano-banana-pro": {
+      "name": "Nano Banana Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/nano-banana-ultra": {
+      "name": "Nano Banana Ultra",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/gpt-image": {
+      "name": "GPT Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/gpt-image-2": {
+      "name": "GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/realism": {
+      "name": "Realism",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/realism-2": {
+      "name": "Realism 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/z-image-turbo": {
+      "name": "Z Image Turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/prefect-pony-xl": {
+      "name": "Prefect Pony Xl",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/wan-2.6": {
+      "name": "Wan 2.6",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/wan-2.7-text-to-image": {
+      "name": "Wan 2.7 Text To Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "uc/wan-2.7-text-to-image-pro": {
+      "name": "Wan 2.7 Text To Image Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/sora-images/gpt-image-2": {
+      "name": "sora-images/gpt-image-2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/sora-images/gpt-image-1": {
+      "name": "sora-images/gpt-image-1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/flux/flux-pro": {
+      "name": "flux/flux-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/flux/flux-dev": {
+      "name": "flux/flux-dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/midjourney/midjourney": {
+      "name": "midjourney/midjourney",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/banana/nano-banana": {
+      "name": "banana/nano-banana",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/ideogram/ideogram": {
+      "name": "ideogram/ideogram",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/seedream/seedream-4.5": {
+      "name": "seedream/seedream-4.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/seedream/seedream-5": {
+      "name": "seedream/seedream-5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/grok_image/grok_i2i": {
+      "name": "grok_image/grok_i2i",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/grok_image/grok_i2i_pro": {
+      "name": "grok_image/grok_i2i_pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/wan_image/wan-2.7": {
+      "name": "wan_image/wan-2.7",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/wan_image/wan-2.7-pro": {
+      "name": "wan_image/wan-2.7-pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/recraft/recraft": {
+      "name": "recraft/recraft",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/runway-frames/runway-frames": {
+      "name": "runway-frames/runway-frames",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/luma_image/luma": {
+      "name": "luma_image/luma",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/stable-diffusion/sdxl": {
+      "name": "stable-diffusion/sdxl",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/higgsfield/higgsfield": {
+      "name": "higgsfield/higgsfield",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "syntx/kling-kolors/kling-kolors": {
+      "name": "kling-kolors/kling-kolors",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "cloudflare-ai/@cf/black-forest-labs/flux-1-schnell": {
+      "name": "@cf/black-forest-labs/flux-1-schnell",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/nano-banana-pro": {
+      "name": "Nano Banana Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/nano-banana-2.1": {
+      "name": "Nano Banana 2.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/nano-banana-2": {
+      "name": "Nano Banana 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/gpt-image-2": {
+      "name": "GPT Image 2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/seedream-5.0-pro": {
+      "name": "Seedream 5.0 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/seedream-5.0-flash": {
+      "name": "Seedream 5.0 Flash",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/flux-3-image": {
+      "name": "Flux 3 Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/flux-2-pro": {
+      "name": "Flux 2 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/grok-imagine-image-2.0": {
+      "name": "Grok Imagine Image 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/z-image": {
+      "name": "Z Image",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "renderhour/recraft-v4.1": {
+      "name": "Recraft V4.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "martllm/black-forest-labs/flux.2-klein-4b": {
+      "name": "black-forest-labs/flux.2-klein-4b",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "martllm/bytedance/seedream-4.5": {
+      "name": "bytedance/seedream-4.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "martllm/venice/z-image-turbo": {
+      "name": "venice/z-image-turbo",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "flux-kontext": {
+      "name": "Flux Kontext",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "flux-kontext-max": {
+      "name": "Flux Kontext Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "flux-2-max": {
+      "name": "Flux 2 Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "flux-2-pro": {
+      "name": "Flux 2 Pro",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "flux-2-flex": {
+      "name": "Flux 2 Flex",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    },
+    "flux-2-dev": {
+      "name": "Flux 2 Dev",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false
+      }
+    }
+  },
+  "music": {
+    "elevenlabs/music_v1": {
+      "name": "Music V1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "elevenlabs/music_v2": {
+      "name": "Music V2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "elevenlabs/music_v2_5": {
+      "name": "Music V2 5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "vertex/lyria-002": {
+      "name": "Lyria 002",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "fal-ai/ace-step": {
+      "name": "Ace Step",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/suno-v4.0": {
+      "name": "Suno V4.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/suno-v3.5": {
+      "name": "Suno V3.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "udio/udio-default": {
+      "name": "Udio Default",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/music-3.0": {
+      "name": "Music 3.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/music-2.6": {
+      "name": "Music 2.6",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/music-3.0-free": {
+      "name": "Music 3.0 Free",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/music-2.6-free": {
+      "name": "Music 2.6 Free",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/music-cover": {
+      "name": "Music Cover",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/music-cover-free": {
+      "name": "Music Cover Free",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "comfyui/stable-audio-open": {
+      "name": "Stable Audio Open",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "comfyui/musicgen-medium": {
+      "name": "Musicgen Medium",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/suno/chirp-v4": {
+      "name": "suno/chirp-v4",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/suno/chirp-v4": {
+      "name": "suno/chirp-v4",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/suno/chirp-v3-5": {
+      "name": "suno/chirp-v3-5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/suno/chirp-v3-5": {
+      "name": "suno/chirp-v3-5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/suno-music/suno": {
+      "name": "suno-music/suno",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/suno-music/suno": {
+      "name": "suno-music/suno",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "gemini/lyria-3-pro-preview": {
+      "name": "Lyria 3 Pro Preview",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "gemini/lyria-3-clip-preview": {
+      "name": "Lyria 3 Clip Preview",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "gemini/lyria-3.5": {
+      "name": "Lyria 3.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    }
+  },
+  "video": {
+    "agnes/agnes-video-v2.0": {
+      "name": "Agnes Video V2.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "agnes/agnes-video-2.5-flash": {
+      "name": "Agnes Video 2.5 Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "agnes/agnes-video-2.5": {
+      "name": "Agnes Video 2.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud-token-plan/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud-token-plan/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud-token-plan/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qct/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qct/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qct/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bailian-coding-plan/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bailian-coding-plan/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bailian-coding-plan/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bcp/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bcp/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "bcp/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "vertex/veo-3.1-generate-001": {
+      "name": "Veo 3.1 Generate 001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "vertex/veo-3.1-fast-generate-001": {
+      "name": "Veo 3.1 Fast Generate 001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "vertex/veo-3.0-generate-001": {
+      "name": "Veo 3.0 Generate 001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "vertex/veo-3.0-fast-generate-001": {
+      "name": "Veo 3.0 Fast Generate 001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "vertex/veo-2.0-generate-001": {
+      "name": "Veo 2.0 Generate 001",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "fal-ai/veo3.1/lite": {
+      "name": "veo3.1/lite",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "fal-ai/google/gemini-omni-flash": {
+      "name": "google/gemini-omni-flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "fal-ai/xai/grok-imagine-video/text-to-video": {
+      "name": "xai/grok-imagine-video/text-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/veo/veo-3-1": {
+      "name": "veo/veo-3-1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "kie/veo/veo-3-1-fast": {
+      "name": "veo/veo-3-1-fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "kie/kling-3.0/video": {
+      "name": "kling-3.0/video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/bytedance/seedance-2": {
+      "name": "bytedance/seedance-2",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "kie/wan/2-7-text-to-video": {
+      "name": "wan/2-7-text-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/wan/2-7-image-to-video": {
+      "name": "wan/2-7-image-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/hailuo/02-text-to-video-pro": {
+      "name": "hailuo/02-text-to-video-pro",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/hailuo/2-3-image-to-video-pro": {
+      "name": "hailuo/2-3-image-to-video-pro",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/grok-imagine/text-to-video": {
+      "name": "grok-imagine/text-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/grok-imagine/image-to-video": {
+      "name": "grok-imagine/image-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/happyhorse/text-to-video": {
+      "name": "happyhorse/text-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/happyhorse/image-to-video": {
+      "name": "happyhorse/image-to-video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/sora-2-text-to-video": {
+      "name": "Sora 2 Text To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/sora-2-image-to-video": {
+      "name": "Sora 2 Image To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/sora-2-pro-text-to-video": {
+      "name": "Sora 2 Pro Text To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "kie/sora-2-pro-image-to-video": {
+      "name": "Sora 2 Pro Image To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "haiper/gen2": {
+      "name": "Gen 2 Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "leonardo/motion-2.0": {
+      "name": "Motion 2.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "leonardo/motion-2.0-fast": {
+      "name": "Motion 2.0 Fast",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/MiniMax-Hailuo-2.3": {
+      "name": "MiniMax Hailuo 2.3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/MiniMax-Hailuo-02": {
+      "name": "MiniMax Hailuo 02",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "minimax/T2V-01-Director": {
+      "name": "T2V 01 Director",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "comfyui/animatediff": {
+      "name": "Animatediff",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "comfyui/svd-xt": {
+      "name": "Svd Xt",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "sdwebui/animatediff-webui": {
+      "name": "Animatediff Webui",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "veoaifree-web/veo": {
+      "name": "VEO 3.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "veoaifree-web/seedance": {
+      "name": "Seedance",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "veo-free/veo": {
+      "name": "VEO 3.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "veo-free/seedance": {
+      "name": "Seedance",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "runwayml/gen4.5": {
+      "name": "Gen4.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "runwayml/gen4_turbo": {
+      "name": "Gen4 Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "runwayml/gen3a_turbo": {
+      "name": "Gen3a Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "runwayml/veo3.1": {
+      "name": "Veo3.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "runwayml/veo3.1_fast": {
+      "name": "Veo3.1 Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "deepinfra/Wan-AI/Wan2.2-T2V-A14B": {
+      "name": "Wan-AI/Wan2.2-T2V-A14B",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/Wan-AI/Wan2.2-TI2V-5B": {
+      "name": "Wan-AI/Wan2.2-TI2V-5B",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/Wan-AI/Wan2.7-T2V": {
+      "name": "Wan-AI/Wan2.7-T2V",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deepinfra/Lightricks/LTX-2.3-Distilled": {
+      "name": "Lightricks/LTX-2.3-Distilled",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/happyhorse-1.0-video-edit": {
+      "name": "Happyhorse 1.0 Video Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/wan2.7-i2v-2026-04-25": {
+      "name": "Wan2.7 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/wan2.6-i2v-flash": {
+      "name": "Wan2.6 I2v Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/wan2.7-t2v-2026-06-12": {
+      "name": "Wan2.7 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/wan2.7-r2v-2026-06-12": {
+      "name": "Wan2.7 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "alibaba/wan2.7-videoedit": {
+      "name": "Wan2.7 Videoedit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/happyhorse-1.0-video-edit": {
+      "name": "Happyhorse 1.0 Video Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/wan2.7-i2v-2026-04-25": {
+      "name": "Wan2.7 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/wan2.6-i2v-flash": {
+      "name": "Wan2.6 I2v Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/wan2.7-t2v-2026-06-12": {
+      "name": "Wan2.7 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/wan2.7-r2v-2026-06-12": {
+      "name": "Wan2.7 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "ali/wan2.7-videoedit": {
+      "name": "Wan2.7 Videoedit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/happyhorse-1.0-video-edit": {
+      "name": "Happyhorse 1.0 Video Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/wan2.7-t2v": {
+      "name": "Wan2.7 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/wan2.7-i2v": {
+      "name": "Wan2.7 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/wan2.7-r2v-2026-06-12": {
+      "name": "Wan2.7 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwen-cloud/wan2.7-videoedit": {
+      "name": "Wan2.7 Videoedit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/happyhorse-1.1-i2v": {
+      "name": "Happyhorse 1.1 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/happyhorse-1.1-t2v": {
+      "name": "Happyhorse 1.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/happyhorse-1.1-r2v": {
+      "name": "Happyhorse 1.1 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/happyhorse-1.0-video-edit": {
+      "name": "Happyhorse 1.0 Video Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/wan2.7-t2v": {
+      "name": "Wan2.7 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/wan2.7-i2v": {
+      "name": "Wan2.7 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/wan2.7-r2v-2026-06-12": {
+      "name": "Wan2.7 R2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "qwc/wan2.7-videoedit": {
+      "name": "Wan2.7 Videoedit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "segmind/wan2.1-t2v": {
+      "name": "Wan2.1 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "segmind/wan2.7-i2v": {
+      "name": "Wan2.7 I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "segmind/hunyuan-video-t2v": {
+      "name": "Hunyuan Video T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "segmind/ltx-video-t2v": {
+      "name": "Ltx Video T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "segmind/kling-video-t2v": {
+      "name": "Kling Video T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deapi/Ltx2_5_22B_Dist_INT8": {
+      "name": "Ltx2 5 22B Dist INT8",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deapi/MiniMaxH3_33B_Turbo_INT8": {
+      "name": "MiniMaxH3 33B Turbo INT8",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deapi/Ltx2_3_22B_Dist_INT8": {
+      "name": "Ltx2 3 22B Dist INT8",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "deapi/Ltxv_13B_0_9_8_Distilled_FP8": {
+      "name": "Ltxv 13B 0.9 8 Distilled FP8",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "novita/wan-t2v": {
+      "name": "Wan T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "novita/kling-v1.6-t2v": {
+      "name": "Kling V1.6 T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "xai/grok-imagine-video": {
+      "name": "Grok Imagine Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "grok-cli/grok-imagine-video": {
+      "name": "Grok Imagine Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "gc/grok-imagine-video": {
+      "name": "Grok Imagine Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/wan-2.2-spicy": {
+      "name": "Wan 2.2 Spicy",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/t2v-turbo": {
+      "name": "T2v Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/t2v-standard": {
+      "name": "T2v Standard",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/i2v-turbo": {
+      "name": "I2v Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/i2v-standard": {
+      "name": "I2v Standard",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/i2v-pro": {
+      "name": "I2v Pro",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/i2v-sora": {
+      "name": "I2v Sora",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/i2v-sora-pro": {
+      "name": "I2v Sora Pro",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/cosmos-predict": {
+      "name": "Cosmos Predict",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/av-gen": {
+      "name": "Av Gen",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/ltx-distilled": {
+      "name": "Ltx Distilled",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "uc/seedance-2.0": {
+      "name": "Seedance 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "uc/seedance-2.0-fast": {
+      "name": "Seedance 2.0 Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "uc/happyhorse": {
+      "name": "Happyhorse",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v3": {
+      "name": "Kling Kling V3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v3-v2v-edit": {
+      "name": "Kling Kling V3 V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3": {
+      "name": "Kling Kling O3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-v2v-create": {
+      "name": "Kling Kling O3 V2v Create",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-v2v-edit": {
+      "name": "Kling Kling O3 V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v2-5-turbo-pro-i2v": {
+      "name": "Kling Kling V2 5 Turbo Pro I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v3-standard-t2v": {
+      "name": "Kling Kling V3 Standard T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v3-standard-i2v": {
+      "name": "Kling Kling V3 Standard I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v3-pro-t2v": {
+      "name": "Kling Kling V3 Pro T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-v3-pro-i2v": {
+      "name": "Kling Kling V3 Pro I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-pro-t2v": {
+      "name": "Kling Kling O3 Pro T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-pro-i2v": {
+      "name": "Kling Kling O3 Pro I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-pro-reference-to-video": {
+      "name": "Kling Kling O3 Pro Reference To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-pro-v2v-reference": {
+      "name": "Kling Kling O3 Pro V2v Reference",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-pro-v2v-edit": {
+      "name": "Kling Kling O3 Pro V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-standard-t2v": {
+      "name": "Kling Kling O3 Standard T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-standard-i2v": {
+      "name": "Kling Kling O3 Standard I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-standard-reference-to-video": {
+      "name": "Kling Kling O3 Standard Reference To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-standard-v2v-reference": {
+      "name": "Kling Kling O3 Standard V2v Reference",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/kling-kling-o3-standard-v2v-edit": {
+      "name": "Kling Kling O3 Standard V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/gemini-omni-omni-flash": {
+      "name": "Gemini Omni Omni Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/veo-3.1-generate": {
+      "name": "Veo 3.1 Generate",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "adobe-firefly/veo-3.1-fast-generate": {
+      "name": "Veo 3.1 Fast Generate",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "adobe-firefly/veo-3.1-lite-generate": {
+      "name": "Veo 3.1 Lite Generate",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "adobe-firefly/luma-2.0-ray": {
+      "name": "Luma 2.0 Ray",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/luma-2.0-ray-flash": {
+      "name": "Luma 2.0 Ray Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/luma-3.0-ray": {
+      "name": "Luma 3.0 Ray",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/luma-3.0-ray-hdr": {
+      "name": "Luma 3.0 Ray Hdr",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/luma-3.14-ray": {
+      "name": "Luma 3.14 Ray",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/luma-3.14-ray-hdr": {
+      "name": "Luma 3.14 Ray Hdr",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/runway-gen4-turbo": {
+      "name": "Runway Gen4 Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/runway-gen4.5": {
+      "name": "Runway Gen4.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/runway-aleph-2": {
+      "name": "Runway Aleph 2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "adobe-firefly/seedance-seedance-2.0": {
+      "name": "Seedance Seedance 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "adobe-firefly/seedance-seedance-2.0-fast": {
+      "name": "Seedance Seedance 2.0 Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "firefly/kling-kling-v3": {
+      "name": "Kling Kling V3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-v3-v2v-edit": {
+      "name": "Kling Kling V3 V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3": {
+      "name": "Kling Kling O3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-v2v-create": {
+      "name": "Kling Kling O3 V2v Create",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-v2v-edit": {
+      "name": "Kling Kling O3 V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-v2-5-turbo-pro-i2v": {
+      "name": "Kling Kling V2 5 Turbo Pro I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-v3-standard-t2v": {
+      "name": "Kling Kling V3 Standard T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-v3-standard-i2v": {
+      "name": "Kling Kling V3 Standard I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-v3-pro-t2v": {
+      "name": "Kling Kling V3 Pro T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-v3-pro-i2v": {
+      "name": "Kling Kling V3 Pro I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-pro-t2v": {
+      "name": "Kling Kling O3 Pro T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-pro-i2v": {
+      "name": "Kling Kling O3 Pro I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-pro-reference-to-video": {
+      "name": "Kling Kling O3 Pro Reference To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-pro-v2v-reference": {
+      "name": "Kling Kling O3 Pro V2v Reference",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-pro-v2v-edit": {
+      "name": "Kling Kling O3 Pro V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-standard-t2v": {
+      "name": "Kling Kling O3 Standard T2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-standard-i2v": {
+      "name": "Kling Kling O3 Standard I2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-standard-reference-to-video": {
+      "name": "Kling Kling O3 Standard Reference To Video",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-standard-v2v-reference": {
+      "name": "Kling Kling O3 Standard V2v Reference",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/kling-kling-o3-standard-v2v-edit": {
+      "name": "Kling Kling O3 Standard V2v Edit",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/gemini-omni-omni-flash": {
+      "name": "Gemini Omni Omni Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/veo-3.1-generate": {
+      "name": "Veo 3.1 Generate",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "firefly/veo-3.1-fast-generate": {
+      "name": "Veo 3.1 Fast Generate",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "firefly/veo-3.1-lite-generate": {
+      "name": "Veo 3.1 Lite Generate",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "firefly/luma-2.0-ray": {
+      "name": "Luma 2.0 Ray",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/luma-2.0-ray-flash": {
+      "name": "Luma 2.0 Ray Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/luma-3.0-ray": {
+      "name": "Luma 3.0 Ray",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/luma-3.0-ray-hdr": {
+      "name": "Luma 3.0 Ray Hdr",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/luma-3.14-ray": {
+      "name": "Luma 3.14 Ray",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/luma-3.14-ray-hdr": {
+      "name": "Luma 3.14 Ray Hdr",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/runway-gen4-turbo": {
+      "name": "Runway Gen4 Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/runway-gen4.5": {
+      "name": "Runway Gen4.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/runway-aleph-2": {
+      "name": "Runway Aleph 2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "firefly/seedance-seedance-2.0": {
+      "name": "Seedance Seedance 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "firefly/seedance-seedance-2.0-fast": {
+      "name": "Seedance Seedance 2.0 Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "syntx/wan_video/wan-2.6": {
+      "name": "wan_video/wan-2.6",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/wan_video/wan-2.7": {
+      "name": "wan_video/wan-2.7",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/kling/kling-1.6": {
+      "name": "kling/kling-1.6",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/kling/kling-2.1": {
+      "name": "kling/kling-2.1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/runway/gen3": {
+      "name": "runway/gen3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/grok_video/grok_t2v": {
+      "name": "grok_video/grok_t2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/grok_video/grok_i2v": {
+      "name": "grok_video/grok_i2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/seedance/seedance": {
+      "name": "seedance/seedance",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "syntx/sora/sora-2": {
+      "name": "sora/sora-2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/topaz_astra/topaz_astra": {
+      "name": "topaz_astra/topaz_astra",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "syntx/beeble/beeble": {
+      "name": "beeble/beeble",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/wan_video/wan-2.6": {
+      "name": "wan_video/wan-2.6",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/wan_video/wan-2.7": {
+      "name": "wan_video/wan-2.7",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/kling/kling-1.6": {
+      "name": "kling/kling-1.6",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/kling/kling-2.1": {
+      "name": "kling/kling-2.1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/runway/gen3": {
+      "name": "runway/gen3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/grok_video/grok_t2v": {
+      "name": "grok_video/grok_t2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/grok_video/grok_i2v": {
+      "name": "grok_video/grok_i2v",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/seedance/seedance": {
+      "name": "seedance/seedance",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "stx/sora/sora-2": {
+      "name": "sora/sora-2",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/topaz_astra/topaz_astra": {
+      "name": "topaz_astra/topaz_astra",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "stx/beeble/beeble": {
+      "name": "beeble/beeble",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/google/veo-3.1": {
+      "name": "google/veo-3.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/google/veo-3.1-fast": {
+      "name": "google/veo-3.1-fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/google/veo-3.1-lite": {
+      "name": "google/veo-3.1-lite",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/openai/sora-2-pro": {
+      "name": "openai/sora-2-pro",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/kwaivgi/kling-v3.0-pro": {
+      "name": "kwaivgi/kling-v3.0-pro",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/kwaivgi/kling-v3.0-std": {
+      "name": "kwaivgi/kling-v3.0-std",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/bytedance/seedance-2.5": {
+      "name": "bytedance/seedance-2.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/bytedance/seedance-2.0": {
+      "name": "bytedance/seedance-2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "openrouter/minimax/hailuo-3-max": {
+      "name": "minimax/hailuo-3-max",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/minimax/hailuo-3": {
+      "name": "minimax/hailuo-3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/alibaba/wan-3.0": {
+      "name": "alibaba/wan-3.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/alibaba/wan-3.0-prime": {
+      "name": "alibaba/wan-3.0-prime",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/x-ai/grok-imagine-video-1.5": {
+      "name": "x-ai/grok-imagine-video-1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "openrouter/runway/gen-4.5": {
+      "name": "runway/gen-4.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/seedance-2.5": {
+      "name": "Seedance 2.5",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/seedance-2.0": {
+      "name": "Seedance 2.0",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/seedance-2.0-fast": {
+      "name": "Seedance 2.0 Fast",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/seedance-2.0-mini": {
+      "name": "Seedance 2.0 Mini",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/kling-3.0": {
+      "name": "Kling 3.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/kling-3.0-turbo": {
+      "name": "Kling 3.0 Turbo",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/veo-3.1": {
+      "name": "Veo 3.1",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/grok-imagine-video-1.5": {
+      "name": "Grok Imagine Video 1.5",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/grok-imagine-video-1.5-lite": {
+      "name": "Grok Imagine Video 1.5 Lite",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/happyhorse-1.1": {
+      "name": "Happyhorse 1.1",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/gemini-omni-flash": {
+      "name": "Gemini Omni Flash",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/flux-3-video": {
+      "name": "Flux 3 Video",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/flux-3-max": {
+      "name": "Flux 3 Max",
+      "capabilities": {
+        "tool_calling": false,
+        "reasoning": false,
+        "thinking": false,
+        "supportsThinking": false
+      }
+    },
+    "renderhour/wan-3.0": {
+      "name": "Wan 3.0",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/minimax-h3": {
+      "name": "Minimax H3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    },
+    "renderhour/hailuo-2.3": {
+      "name": "Hailuo 2.3",
+      "capabilities": {
+        "tool_calling": true,
+        "reasoning": true
+      }
+    }
+  }
+}

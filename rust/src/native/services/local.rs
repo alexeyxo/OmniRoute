@@ -367,7 +367,7 @@ async fn local(app: &App, slot: &mut Slot, action: &str, headroom: bool) -> Resu
         ]
         .into_iter()
         .find(|p| find(p).is_some());
-        return Ok(Json(json!({"installed":binary.is_some(),"path":binary,"running":running,"python":python,"localUrl":allowed,"canStart":allowed&&binary.is_some()&&!running,"url":url,"managedPid":pid})).into_response());
+        return Ok(Json(json!({"installed":binary.is_some(),"path":binary,"running":running,"python":python,"localUrl":allowed,"canStart":allowed&&(binary.is_some()||running),"url":url,"managedPid":pid})).into_response());
     }
     Ok(Json(json!({"tool":"opencode-server","state":if running{"running"}else{"stopped"},"pid":pid,"port":port,"health":if running{"ok"}else{"unknown"},"startedAt":null,"lastError":null,"installedVersion":state.as_ref().and_then(|v|v.get("version")),"latestVersion":null,"updateAvailable":false,"autoStart":false,"adopted":false,"autoRestartAdopted":false,"url":url,"managed":slot.running()})).into_response())
 }

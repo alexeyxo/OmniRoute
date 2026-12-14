@@ -130,6 +130,42 @@ fn merge(
 fn failed(status: StatusCode, message: &str) -> Response {
     (status, Json(json!({"success":false,"error":message}))).into_response()
 }
+pub(super) async fn scheduled(app: &App) {
+    let Some(base) = base() else { return };
+    let server = app.server.as_ref().unwrap();
+    let Ok(_lock) = server.sync_lock.try_lock() else {
+        return;
+    };
+    if !valid_machine(&server.machine) {
+        return;
+    }
+    let Ok(Some(config)) = app
+        .store
+        .run(|db| {
+            if dashboard::values(db, "settings")?.get("cloudEnabled") != Some(&json!(true)) {
+                return Ok(None);
+            }
+            snapshot(db).map(Some)
+        })
+        .await
+    else {
+        return;
+    };
+    let url = format!("{base}/sync/{}", server.machine);
+    if let Ok(result) = send(app, &url, &config).await {
+        let _ = app
+            .store
+            .run(move |db| merge(db, &config, &result, false))
+            .await;
+    }
+}
+
+fn valid_machine(machine: &str) -> bool {
+    !machine.is_empty()
+        && machine
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+}
 pub async fn handle(
     State(app): State<App>,
     headers: HeaderMap,
@@ -179,12 +215,7 @@ pub async fn handle(
             "Configure CLOUD_URL with HTTPS or loopback",
         );
     };
-    if !server
-        .machine
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-        || server.machine.is_empty()
-    {
+    if !valid_machine(&server.machine) {
         return bad("Invalid machine ID");
     }
     let url = format!("{base}/sync/{}", server.machine);

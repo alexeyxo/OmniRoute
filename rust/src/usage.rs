@@ -5,7 +5,7 @@ use crate::db::Store;
 use axum::{body::Body, response::Response};
 use futures_util::StreamExt;
 use rusqlite::params;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::Instant;
 
 pub struct Details {
@@ -321,12 +321,43 @@ pub fn allowance(settings: &std::collections::BTreeMap<String, Value>) -> u64 {
         .or_else(|| settings.get("usageTokenBuffer").and_then(Value::as_u64))
         .unwrap_or(2000)
 }
+fn evidence(u: &Value) -> Value {
+    let source = |known: bool, estimated: bool| {
+        if !known {
+            json!({"source":"unknown"})
+        } else if estimated {
+            json!({"source":"estimated","method":"legacy_estimate"})
+        } else {
+            json!({"source":"reported"})
+        }
+    };
+    let present = |paths: &[&str]| {
+        paths
+            .iter()
+            .any(|p| u.pointer(p).and_then(Value::as_u64).is_some())
+    };
+    let mut creation = cache_write::Receipt::default();
+    creation.observe(u);
+    let estimated = u["estimated"] == true;
+    json!({
+        "input":source(present(&["/prompt_tokens","/input_tokens","/input","/promptTokenCount"]),estimated),
+        "output":source(present(&["/completion_tokens","/output_tokens","/output","/candidatesTokenCount"]),estimated),
+        "cacheRead":source(u["cache_evidence"]!="invalid" && present(&["/cacheRead","/cache_read_input_tokens","/cached_tokens","/prompt_cache_hit_tokens","/cachedContentTokenCount","/prompt_tokens_details/cached_tokens","/input_tokens_details/cached_tokens"]),false),
+        "cacheCreation":source(creation.total.is_some()||present(&["/cacheCreation","/cache_created_input_tokens","/cache_write_tokens"]),false)
+    })
+}
 fn adjust(value: &mut Value, buffer: u64) -> bool {
     let mut changed = false;
     for path in ["/usage", "/message/usage", "/response/usage"] {
-        let Some(usage) = value.pointer_mut(path).and_then(Value::as_object_mut) else {
+        let Some(node) = value.pointer_mut(path).filter(|u| u.is_object()) else {
             continue;
         };
+        if node.get("usage_evidence").is_none() {
+            node["usage_evidence"] = evidence(node);
+            changed = true;
+        }
+        let buffer = if node["estimated"] == true { 0 } else { buffer };
+        let usage = node.as_object_mut().unwrap();
         for key in ["prompt_tokens", "input_tokens", "total_tokens"] {
             if let Some(n) = usage.get(key).and_then(Value::as_u64) {
                 usage.insert(key.into(), n.saturating_add(buffer).into());
@@ -347,7 +378,7 @@ fn adjust(value: &mut Value, buffer: u64) -> bool {
 fn adjusted(
     raw: Vec<u8>,
     sse: bool,
-    buffer: u64,
+    buffer: Option<u64>,
     tags: Option<&crate::signatures::Context>,
 ) -> axum::body::Bytes {
     let data = if sse {
@@ -361,7 +392,7 @@ fn adjusted(
         if let Some(t) = tags {
             t.observe(&v);
         }
-        if buffer == 0 || !adjust(&mut v, buffer) {
+        if !buffer.is_some_and(|n| adjust(&mut v, n)) {
             return raw.into();
         }
         return if sse {
@@ -374,10 +405,10 @@ fn adjusted(
 }
 pub fn client_response(
     response: Response,
-    buffer: u64,
+    buffer: Option<u64>,
     tags: Option<crate::signatures::Context>,
 ) -> Response {
-    if (buffer == 0 && tags.is_none())
+    if (buffer.is_none() && tags.is_none())
         || !response.status().is_success()
         || response.headers().contains_key("content-encoding")
     {
@@ -426,7 +457,7 @@ mod tests {
     #[tokio::test]
     async fn fragmented_sse_buffer() {
         let raw=b"data: {\"message\":{\"usage\":{\"input_tokens\":10}}}\n\ndata: {\"usage\":{\"prompt_tokens\":4,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n";
-        for n in [0, 2000] {
+        for n in [None, Some(0), Some(2000)] {
             let source = futures_util::stream::iter(
                 raw.chunks(1)
                     .map(|p| Ok::<_, std::io::Error>(Bytes::copy_from_slice(p))),
@@ -438,13 +469,15 @@ mod tests {
             let out = to_bytes(client_response(res, n, None).into_body(), 8192)
                 .await
                 .unwrap();
-            if n == 0 {
+            if n.is_none() {
                 assert_eq!(out.as_ref(), raw);
                 continue;
             }
             let text = std::str::from_utf8(&out).unwrap();
-            assert!(text.contains("\"input_tokens\":2010"));
-            assert!(text.contains("\"total_tokens\":2006"));
+            let n = n.unwrap();
+            assert!(text.contains(&format!("\"input_tokens\":{}", n + 10)));
+            assert!(text.contains(&format!("\"total_tokens\":{}", n + 6)));
+            assert!(text.contains("usage_evidence"));
             assert!(text.ends_with("data: [DONE]\n\n"));
         }
     }

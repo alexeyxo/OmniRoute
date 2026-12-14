@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { DEFAULT_PRICING } from "../src/shared/constants/pricing.ts";
 import { SEARCH_PROVIDERS } from "../open-sse/config/searchRegistry.ts";
 for (const [file, data] of Object.entries({ pricing: DEFAULT_PRICING, search: SEARCH_PROVIDERS })) {
@@ -8,42 +8,9 @@ for (const [file, data] of Object.entries({ pricing: DEFAULT_PRICING, search: SE
   );
 }
 import { builtInSuites } from "../src/lib/evals/evalRunner/builtinSuites.ts";
-import { readFileSync } from "node:fs";
-import { load } from "js-yaml";
 const suites = builtInSuites;
 writeFileSync(new URL("./evals.json", import.meta.url), JSON.stringify(suites, null, 2) + "\n");
-const raw = load(readFileSync("docs/openapi.yaml", "utf8"));
-const endpoints = [];
-for (const [path, verbs] of Object.entries(raw.paths)) {
-  for (const [method, spec] of Object.entries(verbs)) {
-    if (!["get", "post", "patch", "put", "delete"].includes(method)) continue;
-    endpoints.push({
-      method: method.toUpperCase(),
-      path,
-      tags: spec.tags || [],
-      summary: spec.summary || "",
-      description: spec.description || "",
-      security: !!spec.security,
-      parameters: spec.parameters || [],
-      requestBody: !!spec.requestBody,
-      responses: Object.keys(spec.responses || {}),
-    });
-  }
-}
-writeFileSync(
-  new URL("./openapi.json", import.meta.url),
-  JSON.stringify(
-    {
-      info: raw.info,
-      servers: raw.servers,
-      tags: raw.tags,
-      endpoints,
-      schemas: Object.keys(raw.components?.schemas || {}),
-    },
-    null,
-    2
-  ) + "\n"
-);
+import "./openapi.mjs";
 import { REGISTRY } from "../open-sse/config/providerRegistry.ts";
 const oauthModels = Object.fromEntries(
   ["claude", "codex", "kiro", "qwen", "kimi-coding"].map((id) => [

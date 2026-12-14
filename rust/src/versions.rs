@@ -152,7 +152,15 @@ async fn handle(
     if !issues.is_empty() {
         return validation::invalid(issues);
     }
-    if data["tool"] != TOOL {
+    if data["tool"] != TOOL && data["tool"] != "cliproxy" {
+        if action == "check-update" {
+            let tool = data["tool"].as_str().unwrap_or_default();
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({"error":format!("Unknown tool: {tool}")})),
+            )
+                .into_response();
+        }
         return bad("Unsupported tool");
     }
     if let Some(v) = data.get("version")

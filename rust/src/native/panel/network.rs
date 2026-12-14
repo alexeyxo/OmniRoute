@@ -93,8 +93,9 @@ fn webhook(i: &Input) -> Result<Response> {
     }
 }
 fn diagnose(db: &Connection) -> Result<Response> {
-    let start = (chrono::Utc::now() - chrono::Duration::days(1))
-        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let end = chrono::Utc::now();
+    let start =
+        (end - chrono::Duration::days(1)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let connections = rows(
         db,
         "SELECT c.id connection_id,c.provider,c.name,(SELECT egress_ip FROM proxy_logs WHERE connection_id=c.id AND timestamp>=? AND egress_ip IS NOT NULL ORDER BY timestamp DESC LIMIT 1) egress_ip FROM provider_connections c WHERE c.is_active=1",
@@ -117,7 +118,7 @@ fn diagnose(db: &Connection) -> Result<Response> {
         .map(|((provider, ip), ids)| json!({"provider":provider,"egressIp":ip,"connectionIds":ids}))
         .collect::<Vec<_>>();
     ok(
-        json!({"connections":connections,"byEgressIp":ips,"sharedWithinRotationGroup":shared,"summary":{"windowStart":start,"windowEnd":now(),"distinctEgressIps":ips.len(),"sharingByRotationGroup":shared,"maxAccountsSharingOneIp":ips.values().map(Vec::len).max().unwrap_or_default()}}),
+        json!({"connections":connections,"byEgressIp":ips,"sharedWithinRotationGroup":shared,"summary":{"windowStart":start,"windowEnd":end.to_rfc3339_opts(chrono::SecondsFormat::Millis,true),"distinctEgressIps":ips.len(),"sharingByRotationGroup":shared,"maxAccountsSharingOneIp":ips.values().map(Vec::len).max().unwrap_or_default()}}),
     )
 }
 pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {

@@ -141,10 +141,12 @@ export async function POST(request) {
       endpoint: "/api/translator/send",
     });
 
-    // Return streaming response
+    // The translator accepts both a single JSON result and an SSE response.
+    const stream =
+      response.headers.get("content-type")?.split(";")[0].trim() === "text/event-stream";
     return new Response(response.body, {
       headers: {
-        "Content-Type": "text/event-stream",
+        "Content-Type": stream ? "text/event-stream" : "application/json",
         "Cache-Control": "no-cache",
         Connection: "keep-alive",
       },

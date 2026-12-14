@@ -1,3 +1,4 @@
+import { paired as recordPair } from "./rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -158,6 +159,7 @@ export default async function media({ call, pair, restart }) {
           assert.equal(actual.method, upstream.method);
           if (multipart) assert.deepEqual(actual.body, upstream.body);
           else if (body) assert.deepEqual(JSON.parse(actual.body), JSON.parse(upstream.body));
+          recordPair(method, "/api/" + path, r.status);
           compared++;
         } finally {
           globalThis.fetch = nativeFetch;

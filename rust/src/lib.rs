@@ -425,6 +425,7 @@ fn router(state: App) -> Result<Router> {
         }
     }
     if state.server.is_some() {
+        bridge::start(&state);
         price_sync::start(&state);
         catalog::openrouter_stats::start(&state);
         intelligence::start(&state);

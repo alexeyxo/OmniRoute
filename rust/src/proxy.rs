@@ -614,15 +614,10 @@ async fn forward_inner(
     } else {
         endpoint
     };
-    let allowance = if !preview
+    let client_usage = !preview
         && !diagnostic
         && app.server.is_some()
-        && matches!(endpoint, "chat/completions" | "messages")
-    {
-        usage::allowance(&snapshot.settings)
-    } else {
-        0
-    };
+        && matches!(endpoint, "chat/completions" | "messages");
     let mut last = None;
     let mut group_end = 0;
     let mut locked = false;
@@ -654,6 +649,16 @@ async fn forward_inner(
         }
         let t = &targets[pos];
         let provider = &providers[t.index];
+        let allowance = client_usage.then(|| {
+            if provider.format == Format::Anthropic
+                && (provider.id.starts_with("anthropic-compatible-cc-")
+                    || provider.id == "agentrouter")
+            {
+                usage::allowance(&snapshot.settings)
+            } else {
+                0
+            }
+        });
         if !preview
             && model_endpoint
             && app.server.is_some()
@@ -1032,14 +1037,19 @@ async fn forward_inner(
             Ok(r) if status.is_success() && kiro.is_some() => {
                 kiro::response(r, &t.model, stream, endpoint == "messages").await
             }
-            Ok(r) if status.is_success() && responses_chat && suffix.is_none() => {
+            Ok(r) if status.is_success() && responses_chat => {
                 translate::responses::reply(r, &t.model, stream).await
             }
             Ok(r) if status.is_success() && conversion.is_some() => {
                 translate::response(r, conversion.unwrap(), &t.model, stream).await
             }
-            Ok(r) if r.status().is_success() && endpoint == "embeddings" && pin.is_some() => {
-                named_embedding(relay(r), pin.unwrap(), requested).await
+            Ok(r)
+                if r.status().is_success()
+                    && endpoint == "embeddings"
+                    && (pin.is_some()
+                        || (app.server.is_some() && config::registered_name(&provider.id))) =>
+            {
+                named_embedding(relay(r), pin.unwrap_or(&provider.id), requested).await
             }
             Ok(r) => relay(r),
         };

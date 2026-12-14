@@ -86,6 +86,12 @@ export async function upstream(req, res) {
         },
       ],
     };
+  else if (path.endsWith("/oauth/device/authorization"))
+    data = {
+      deviceCode: "fixture",
+      userCode: "local",
+      verificationUriComplete: "https://example.org/verify",
+    };
   else if (path.includes("kiro.dev/"))
     data = {
       accessToken: "synthetic-kiro",
@@ -221,10 +227,8 @@ export async function sample({ base, cookie, home, native, upstream }) {
     assert.notEqual(state.get(id).access_token, before);
     const social = await get("oauth/kiro/social-authorize?provider=google");
     const login = await post("oauth/kiro/social-exchange", {
-      code: "synthetic",
+      deviceCode: social.deviceCode,
       provider: "google",
-      state: social.state,
-      codeVerifier: social.codeVerifier,
     });
     const imported = await post("oauth/kiro/import", { refreshToken: "aorAAAAAG-test-only" });
     for (const item of [login, imported]) {

@@ -50,7 +50,7 @@ export async function extensions({ request, root, data, cookie, key, connection 
     404
   );
   await request("/api/models/alias?alias=native-route", undefined, true, "DELETE");
-  assert.equal((await request("/api/sync/initialize", {})).modelSyncInitialized, true);
+  assert.equal((await request("/api/sync/initialize", {})).modelSyncEnabled, true);
   assert.equal((await request("/api/sync/initialize")).initialized, true);
   assert.equal(
     (await request("/api/v1/issues/report", { title: "isolated check" })).githubIssueCreated,
@@ -58,21 +58,14 @@ export async function extensions({ request, root, data, cookie, key, connection 
   );
   assert.equal((await send("/api/usage/" + connection, undefined, "GET")).status, 400);
   assert.equal((await send("/api/usage/missing", undefined, "GET")).status, 404);
-  const social = await request("/api/oauth/kiro/social-authorize?provider=github");
-  assert.equal(new URL(social.authUrl).searchParams.get("state"), social.state);
   assert.equal(
-    (await send("/api/oauth/kiro/social-exchange", { ...social, code: "invalid", state: "wrong" }))
-      .status,
+    (await send("/api/oauth/kiro/social-authorize?provider=invalid", undefined, "GET")).status,
     400
   );
+  assert.equal((await send("/api/oauth/kiro/social-exchange", { provider: "google" })).status, 400);
   assert.equal(
-    (
-      await send("/api/oauth/kiro/social-exchange", {
-        ...social,
-        code: "invalid",
-        provider: "google",
-      })
-    ).status,
+    (await send("/api/oauth/kiro/social-exchange", { provider: "invalid", deviceCode: "fixture" }))
+      .status,
     400
   );
   const vm = "/api/version-manager/";

@@ -86,7 +86,17 @@ export async function contracts({ request, root, cookie, provider, data: dir }) 
     ["videos/generations", "video"],
     ["music/generations", "music"],
   ]) {
+    const modelId = "fixture-" + type;
+    await request("/api/provider-models", {
+      provider,
+      modelId,
+      supportedEndpoints: [endpoint.split("/")[0]],
+    });
     const { data } = await request("/api/v1/" + endpoint);
+    assert.ok(
+      data.some((x) => x.id === provider + "/" + modelId),
+      endpoint
+    );
     assert.ok(data.length && data.every((x) => x.type === type && x.id && x.owned_by));
   }
   await request("/api/provider-models", {

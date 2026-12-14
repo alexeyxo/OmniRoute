@@ -21,7 +21,10 @@ async fn mark_route(req: Request, next: Next) -> Response {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let dir = PathBuf::from(env::var_os("DATA_DIR").expect("use rust/tests/methods.mjs"));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    let port = env::var("ROUTE_FIXTURE_PORT")
+        .unwrap_or_else(|_| "0".into())
+        .parse::<u16>()?;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let addr = listener.local_addr()?;
     let (router, _signal) = omniroute::server(&dir, addr.port())?;
     let router = if let Ok(port) = env::var("MEDIA_FIXTURE_PORT") {

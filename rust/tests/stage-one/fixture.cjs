@@ -6,6 +6,13 @@ global.fetch = async function (input, init) {
   const url = new URL(input.url ?? input);
   if (url.origin === target || url.origin === "http://127.0.0.1:" + process.env.PORT)
     return realFetch(input, init);
+  if (url.origin === "http://localhost:" + process.env.PORT)
+    return realFetch("http://127.0.0.1:" + process.env.PORT + url.pathname + url.search, init);
+  if (
+    process.env.OFFLINE_RELEASES === "1" &&
+    (url.hostname === "registry.npmjs.org" || url.pathname.endsWith("/releases/latest"))
+  )
+    return new Response("offline", { status: 503 });
   const req = new Request(input, init);
   // Forward the synthetic body to the fixture. Keep all authentication headers local.
   return realFetch(target + "/fixture/" + url.host + url.pathname, {

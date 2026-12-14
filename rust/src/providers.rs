@@ -1,6 +1,7 @@
 mod deprecated;
 pub(crate) mod inbox;
 mod inventory;
+mod media_catalog;
 pub(crate) mod models;
 mod rankings;
 use super::*;
@@ -306,62 +307,9 @@ pub async fn media(
         } else {
             ("music", "music")
         };
-    let snapshot = match app.current().await {
-        Ok(s) => s,
-        Err(e) => return internal(e),
-    };
     app.store
         .run(move |db| {
-            let lists: Value = serde_json::from_str(include_str!("../model-lists.json"))?;
-            let now = chrono::Utc::now().timestamp();
-            let mut data = vec![];
-            let mut seen = std::collections::HashSet::new();
-            let mut add = |id: &str, provider: &str, m: &Value| {
-                if let Some(p) = &policy
-                    && (!p.allows(id)
-                        || p.provider.as_ref().is_some_and(|name| name != provider)
-                        || (!p.connections.is_empty()
-                            && !snapshot.routes.providers.iter().any(|item| {
-                                item.id == provider
-                                    && item
-                                        .connection
-                                        .as_ref()
-                                        .is_some_and(|c| p.connections.contains(c))
-                            })))
-                {
-                    return;
-                }
-                if !seen.insert(id.to_string()) {
-                    return;
-                }
-                let mut item =
-                    json!({"id":id,"object":"model","created":now,"owned_by":provider,"type":kind});
-                match kind {
-                    "embedding" => item["dimensions"] = m["dimensions"].clone(),
-                    "image" => item["supported_sizes"] = m["supportedSizes"].clone(),
-                    _ => (),
-                }
-                data.push(item)
-            };
-            for m in lists[kind].as_array().unwrap() {
-                add(
-                    m["id"].as_str().unwrap(),
-                    m["provider"].as_str().unwrap(),
-                    m,
-                );
-            }
-            for (provider, models) in dashboard::values(db, "customModels")? {
-                for m in models.as_array().into_iter().flatten() {
-                    if let Some(id) = m["id"].as_str()
-                        && m["isHidden"] != true
-                        && m["supportedEndpoints"]
-                            .as_array()
-                            .is_some_and(|l| l.iter().any(|x| x == endpoint))
-                    {
-                        add(&format!("{provider}/{id}"), &provider, m);
-                    }
-                }
-            }
+            let data = media_catalog::list(db, kind, endpoint, policy.as_deref())?;
             Ok(Json(json!({"object":"list","data":data})).into_response())
         })
         .await
