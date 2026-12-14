@@ -79,6 +79,21 @@ try {
     "POST /api/providers/[id]/codex-auth/export",
     "POST /api/providers/zed/import",
   ]);
+  // The upstream matrix stays intact. The separate deployment profile is a
+  // reviewed list of exact method/path pairs, never a prefix or catch-all.
+  const server = process.argv.includes("--server-edition");
+  const omissions = new Map();
+  if (server) {
+    const lines = readFileSync("rust/server-omissions.csv", "utf8").trim().split("\n");
+    assert.equal(lines.shift(), "route,method,area");
+    for (const line of lines) {
+      const [route, method, area] = line.split(",");
+      const id = method + " " + route;
+      assert.ok(area && !omissions.has(id), "Invalid server scope " + id);
+      omissions.set(id, area);
+    }
+  }
+  const outside = omissions.size;
   let total = 0,
     absent = 0,
     skipped = 0;
@@ -88,7 +103,7 @@ try {
     const skip = verbs.filter((v) => excluded.delete(v + " " + route));
     skipped += skip.length;
     let allow = [];
-    if (skip.length !== verbs.length) {
+    if (server || skip.length !== verbs.length) {
       const url =
         origin +
         route
@@ -172,6 +187,16 @@ try {
       await r.arrayBuffer();
     }
     const missing = verbs.filter((m) => !allow.includes(m) && !skip.includes(m));
+    if (server) {
+      for (const verb of verbs) {
+        const id = verb + " " + route;
+        if (omissions.delete(id)) {
+          assert.ok(!allow.includes(verb), "Unexpected registration outside server scope: " + id);
+        } else {
+          assert.ok(allow.includes(verb) && !skip.includes(verb), "Missing server method: " + id);
+        }
+      }
+    }
     table.push(
       [
         route,
@@ -189,6 +214,10 @@ try {
     absent += missing.length;
   }
   assert.equal(excluded.size, 0, "Check exclusions against upstream");
+  if (server) {
+    assert.deepEqual([...omissions.keys()], [], "Stale server scope");
+    console.log({ serverMethods: total - outside, outsideServerScope: outside });
+  }
   console.log({ total, absent, skipped, registered: total - absent - skipped });
   if (process.argv.includes("--require-complete")) assert.equal(absent, 0);
   const result = table.join("\n") + "\n";

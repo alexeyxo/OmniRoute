@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -281,12 +282,12 @@ export default function ToolDetailClient({ toolId, category }: ToolDetailClientP
       case "grok-build":
         return <GrokBuildToolCard {...cardProps} />;
       case "antigravity":
-        return <AntigravityToolCard {...cardProps} />;
+        return SERVER_EDITION ? null : <AntigravityToolCard {...cardProps} />;
       case "custom":
         return <CustomCliCard {...cardProps} />;
       default:
         if (tool.configType === "mitm") {
-          return <AntigravityToolCard {...cardProps} />;
+          return SERVER_EDITION ? null : <AntigravityToolCard {...cardProps} />;
         }
         return <DefaultToolCard toolId={toolId} {...cardProps} />;
     }

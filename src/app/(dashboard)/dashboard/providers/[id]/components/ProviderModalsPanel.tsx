@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import type { RiskNoticeVariant } from "@/shared/constants/providers";
 
 // Phase 1t.5 extraction — Issue #3501
@@ -449,7 +450,7 @@ export default function ProviderModalsPanel({
           }}
         />
       )}
-      {providerId === "agy" && importAgyModalOpen && (
+      {!SERVER_EDITION && providerId === "agy" && importAgyModalOpen && (
         <ImportAgyAuthModal
           key="import-agy-modal"
           onClose={() => setImportAgyModalOpen?.(false)}

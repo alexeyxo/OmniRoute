@@ -1,4 +1,5 @@
 "use client";
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useMemo } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -11,13 +12,18 @@ import SubscriptionTab from "./proxy/SubscriptionTab";
 
 type TabId = "global-config" | "proxy-pool" | "free-pool" | "documentation" | "subscriptions";
 
-const TABS: Array<{ id: TabId; labelKey: string; fallback: string }> = [
+const ALL_TABS: Array<{ id: TabId; labelKey: string; fallback: string }> = [
   { id: "global-config", labelKey: "proxyGlobalConfigTab", fallback: "Global config" },
   { id: "proxy-pool", labelKey: "proxyPoolTab", fallback: "Proxy pool" },
   { id: "free-pool", labelKey: "freePoolTab", fallback: "Free pool" },
   { id: "documentation", labelKey: "proxyDocumentationTab", fallback: "Documentation" },
   { id: "subscriptions", labelKey: "proxySubscriptionsTab", fallback: "Subscriptions" },
 ];
+
+// The server accepts configured proxies, without fetching or deploying pools.
+const TABS = SERVER_EDITION
+  ? ALL_TABS.filter((tab) => tab.id === "global-config" || tab.id === "proxy-pool")
+  : ALL_TABS;
 
 export default function ProxyTab() {
   const t = useTranslations("settings");
@@ -62,15 +68,19 @@ export default function ProxyTab() {
       <TabsContent value="proxy-pool">
         <ProxyPoolTab />
       </TabsContent>
-      <TabsContent value="free-pool">
-        <FreePoolTab />
-      </TabsContent>
-      <TabsContent value="documentation">
-        <DocumentationTab />
-      </TabsContent>
-      <TabsContent value="subscriptions">
-        <SubscriptionTab />
-      </TabsContent>
+      {!SERVER_EDITION && (
+        <>
+          <TabsContent value="free-pool">
+            <FreePoolTab />
+          </TabsContent>
+          <TabsContent value="documentation">
+            <DocumentationTab />
+          </TabsContent>
+          <TabsContent value="subscriptions">
+            <SubscriptionTab />
+          </TabsContent>
+        </>
+      )}
     </Tabs>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Icon from "@/shared/components/Icon";
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import ChatGptSignInButton from "@/shared/components/ChatGptSignInButton";
 
 import { ActionBar, Button, DistributeProxiesButton, Select, Toggle } from "@/shared/components";
@@ -66,7 +67,6 @@ export default function ConnectionsHeaderToolbar({
   providerInfo,
   isCompatible,
   isCommandCode,
-  isOAuth,
   supportsDualAuth,
   providerSupportsPat,
   connections,
@@ -107,7 +107,6 @@ export default function ConnectionsHeaderToolbar({
   onOpenImportCodex,
   onOpenImportClaude,
   onOpenImportAgy,
-  onOpenImportGemini,
   onOpenImportGrokCli,
   t,
 }: ConnectionsHeaderToolbarProps) {
@@ -369,7 +368,7 @@ export default function ConnectionsHeaderToolbar({
                     {providerText(t, "codexCliGuideButton", "Codex CLI Guide")}
                   </Button>
                 )}
-                {providerId === "codex" && (
+                {!SERVER_EDITION && providerId === "codex" && (
                   <Button
                     size="sm"
                     variant="secondary"

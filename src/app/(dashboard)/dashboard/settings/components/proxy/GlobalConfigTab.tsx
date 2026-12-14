@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -285,96 +286,98 @@ export default function GlobalConfigTab() {
         }
       />
 
-      <Card icon="network_check" title={t("bulkHealthcheck")} subtitle={t("bulkHealthcheckDesc")}>
-        <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-end">
-          <Input
-            type="url"
-            aria-label={t("bulkHealthcheck")}
-            value={targetUrl}
-            onChange={(e) => setTargetUrl(e.target.value)}
-            placeholder="https://api.openai.com/v1/models"
-            className="flex-1"
-            mono
-          />
-          <Button
-            size="sm"
-            variant="primary"
-            icon="play_arrow"
-            loading={testing}
-            onClick={runHealthcheck}
-          >
-            {testing ? t("healthcheckTesting") : t("healthcheckAll")}
-          </Button>
-        </div>
-
-        {error && <Notice variant="critical">{error}</Notice>}
-
-        {testing && !results && (
-          <div className="flex items-center gap-2 text-sm text-text-muted py-2" role="status">
-            <Spinner size="sm" />
-            {t("healthcheckTestingAll")}
+      {!SERVER_EDITION && (
+        <Card icon="network_check" title={t("bulkHealthcheck")} subtitle={t("bulkHealthcheckDesc")}>
+          <div className="flex flex-col gap-3 mb-4 sm:flex-row sm:items-end">
+            <Input
+              type="url"
+              aria-label={t("bulkHealthcheck")}
+              value={targetUrl}
+              onChange={(e) => setTargetUrl(e.target.value)}
+              placeholder="https://api.openai.com/v1/models"
+              className="flex-1"
+              mono
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              icon="play_arrow"
+              loading={testing}
+              onClick={runHealthcheck}
+            >
+              {testing ? t("healthcheckTesting") : t("healthcheckAll")}
+            </Button>
           </div>
-        )}
 
-        {summary && (
-          <div className="flex flex-wrap items-center gap-4 mb-3 text-sm">
-            <span className="text-text-muted">
-              {t("healthcheckTotal")}: <strong>{summary.total}</strong>
-            </span>
-            <span className="text-success">
-              {t("healthcheckWorking")}: <strong>{summary.working}</strong>
-            </span>
-            <span className="text-error">
-              {t("healthcheckFailedLabel")}: <strong>{summary.failed}</strong>
-            </span>
-          </div>
-        )}
+          {error && <Notice variant="critical">{error}</Notice>}
 
-        {results && results.length > 0 && (
-          <Table
-            scrollbarLabel={t("bulkHealthcheck")}
-            variant="plain"
-            density="compact"
-            maxHeight="16rem"
-            scrollLabel={t("bulkHealthcheck")}
-          >
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("healthcheckStatus")}</TableHead>
-                <TableHead>{t("healthcheckProxyUrl")}</TableHead>
-                <TableHead numeric>{t("healthcheckLatency")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {results.map((r, i) => (
-                <TableRow key={i}>
-                  <TableCell>
-                    {r.ok ? (
-                      <Icon
-                        name="check_circle"
-                        size={16}
-                        className="text-success"
-                        ariaLabel={t("healthcheckWorking")}
-                      />
-                    ) : (
-                      <Icon
-                        name="cancel"
-                        size={16}
-                        className="text-error"
-                        ariaLabel={t("healthcheckFailedLabel")}
-                      />
-                    )}
-                  </TableCell>
-                  <TableCell className="font-mono truncate max-w-xs">{r.proxyUrl}</TableCell>
-                  <TableCell numeric className="text-text-muted">
-                    {r.latencyMs !== null ? `${r.latencyMs}ms` : "—"}
-                  </TableCell>
+          {testing && !results && (
+            <div className="flex items-center gap-2 text-sm text-text-muted py-2" role="status">
+              <Spinner size="sm" />
+              {t("healthcheckTestingAll")}
+            </div>
+          )}
+
+          {summary && (
+            <div className="flex flex-wrap items-center gap-4 mb-3 text-sm">
+              <span className="text-text-muted">
+                {t("healthcheckTotal")}: <strong>{summary.total}</strong>
+              </span>
+              <span className="text-success">
+                {t("healthcheckWorking")}: <strong>{summary.working}</strong>
+              </span>
+              <span className="text-error">
+                {t("healthcheckFailedLabel")}: <strong>{summary.failed}</strong>
+              </span>
+            </div>
+          )}
+
+          {results && results.length > 0 && (
+            <Table
+              scrollbarLabel={t("bulkHealthcheck")}
+              variant="plain"
+              density="compact"
+              maxHeight="16rem"
+              scrollLabel={t("bulkHealthcheck")}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("healthcheckStatus")}</TableHead>
+                  <TableHead>{t("healthcheckProxyUrl")}</TableHead>
+                  <TableHead numeric>{t("healthcheckLatency")}</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Card>
+              </TableHeader>
+              <TableBody>
+                {results.map((r, i) => (
+                  <TableRow key={i}>
+                    <TableCell>
+                      {r.ok ? (
+                        <Icon
+                          name="check_circle"
+                          size={16}
+                          className="text-success"
+                          ariaLabel={t("healthcheckWorking")}
+                        />
+                      ) : (
+                        <Icon
+                          name="cancel"
+                          size={16}
+                          className="text-error"
+                          ariaLabel={t("healthcheckFailedLabel")}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono truncate max-w-xs">{r.proxyUrl}</TableCell>
+                    <TableCell numeric className="text-text-muted">
+                      {r.latencyMs !== null ? `${r.latencyMs}ms` : "—"}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
+      )}
 
       <ProxyConfigModal
         isOpen={proxyModalOpen}

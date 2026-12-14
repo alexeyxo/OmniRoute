@@ -14,9 +14,9 @@ case "${1:-dev}" in
     platform=$(uname -s | tr '[:upper:]' '[:lower:]')
     if [ "$platform" = darwin ]; then platform=macos; fi
     archive="$PWD/target/omniroute-$platform-$(uname -m).tar.gz"
-    cp target/release/omniroute LICENSE rust/README.md rust/routes.csv rust/methods.csv rust/example.json "$stage/"
+    cp target/release/omniroute LICENSE rust/README.md rust/routes.csv rust/methods.csv rust/server-omissions.csv rust/example.json "$stage/"
     cp -R target/dashboard "$stage/"
-    COPYFILE_DISABLE=1 tar -C "$stage" -czf "$archive" omniroute dashboard LICENSE README.md routes.csv methods.csv example.json
+    COPYFILE_DISABLE=1 tar -C "$stage" -czf "$archive" omniroute dashboard LICENSE README.md routes.csv methods.csv server-omissions.csv example.json
     node rust/tests/portable.mjs "$archive"
     node --input-type=module -e '
       import {createHash} from "node:crypto";
@@ -55,7 +55,7 @@ case "${1:-dev}" in
     node --import tsx/esm rust/skill-files.mjs --check
     node --import tsx/esm rust/settings-defaults.mjs --check
     node rust/inventory.mjs --check
-    node rust/tests/methods.mjs --check
+    node rust/tests/methods.mjs --check --server-edition
     node --import tsx/esm rust/relay.mjs --check
     node tests/integration/rust-continuation.mjs remaining
     node tests/integration/rust-continuation.mjs stage

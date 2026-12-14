@@ -8,7 +8,7 @@ import { LOCALE_COOKIE, DEFAULT_LOCALE, RTL_LOCALES } from "@/i18n/config";
 import "@/app/globals.css";
 const pages = import.meta.glob([
   "../../src/app/(dashboard)/dashboard/**/page.tsx",
-  "!../../src/app/(dashboard)/dashboard/{cli-code,cli-agents,tools/agent-bridge,translator}/page.tsx",
+  "!../../src/app/(dashboard)/dashboard/{cli-code,cli-agents,tools/agent-bridge,tools/traffic-inspector,system/mitm-proxy,discovery,translator}/page.tsx",
   "!../../src/app/(dashboard)/dashboard/page.tsx",
 ]);
 const locales = import.meta.glob("../../src/i18n/messages/*.json");
@@ -17,6 +17,10 @@ async function start() {
     location.pathname === "/home"
       ? "/dashboard"
       : location.pathname.replace(/\/$/, "") || "/dashboard";
+  if (/^\/dashboard\/cli-(code|agents)\/(antigravity|kiro)$/.test(path)) {
+    location.replace(path.slice(0, path.lastIndexOf("/")));
+    return;
+  }
   const isDashboard = path.startsWith("/dashboard");
   let machineId = "";
   if (isDashboard) {

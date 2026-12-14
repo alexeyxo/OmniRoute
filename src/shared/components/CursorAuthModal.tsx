@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState, useEffect, useId, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Field } from "@omniroute/ui-kit/field";
@@ -100,7 +101,7 @@ export default function CursorAuthModal({
       }
     };
 
-    void autoDetect();
+    if (!SERVER_EDITION) void autoDetect();
   }, [isOpen]);
 
   useEffect(() => {
@@ -243,13 +244,15 @@ export default function CursorAuthModal({
           >
             {t("tabLogin")}
           </Button>
-          <Button
-            variant={tab === "import" ? "primary" : "ghost"}
-            onClick={() => setTab("import")}
-            disabled={loginPolling}
-          >
-            {t("tabImport")}
-          </Button>
+          {!SERVER_EDITION && (
+            <Button
+              variant={tab === "import" ? "primary" : "ghost"}
+              onClick={() => setTab("import")}
+              disabled={loginPolling}
+            >
+              {t("tabImport")}
+            </Button>
+          )}
         </div>
 
         {tab === "login" && (
@@ -301,7 +304,7 @@ export default function CursorAuthModal({
           </div>
         )}
 
-        {tab === "import" && (
+        {!SERVER_EDITION && tab === "import" && (
           <div className="flex flex-col gap-4">
             {autoDetecting && (
               <div className="text-center py-4">

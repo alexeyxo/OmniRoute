@@ -399,6 +399,12 @@ fn router(state: App) -> Result<Router> {
             }
             let mut handler = post(proxy::forward);
             if state.server.is_some()
+                && *endpoint == "responses"
+                && matches!(prefix, "/v1" | "/api/v1")
+            {
+                handler = handler.get(native::responses_ws::upgrade);
+            }
+            if state.server.is_some()
                 && matches!(
                     *endpoint,
                     "embeddings"
@@ -452,6 +458,20 @@ fn router(state: App) -> Result<Router> {
             .unwrap_or_else(|| "target/dashboard".into());
         if !dir.join("index.html").is_file() {
             eprintln!("Dashboard missing. Build with node rust/ui/build.mjs or set OMNIROUTE_UI.");
+        }
+        // Bookmarks from the desktop build must not enter a missing SPA route.
+        for path in [
+            "/dashboard/tools/agent-bridge",
+            "/dashboard/tools/traffic-inspector",
+            "/dashboard/system/mitm-proxy",
+            "/dashboard/discovery",
+        ] {
+            for url in [path.to_owned(), format!("{path}/")] {
+                app = app.route(
+                    &url,
+                    get(|| async { axum::response::Redirect::temporary("/dashboard") }),
+                );
+            }
         }
         let index = tower_http::services::ServeFile::new(dir.join("index.html"));
         app = app

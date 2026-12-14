@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import Icon from "./Icon";
@@ -64,7 +65,7 @@ export default function KiroAuthModal({
 
   // Auto-detect token when import method is selected
   useEffect(() => {
-    if (selectedMethod !== "import" || !isOpen) return;
+    if (SERVER_EDITION || selectedMethod !== "import" || !isOpen) return;
 
     const autoDetect = async () => {
       setAutoDetecting(true);
@@ -83,7 +84,7 @@ export default function KiroAuthModal({
         } else {
           setError(data.error || t("errorAutoDetect"));
         }
-      } catch (err) {
+      } catch {
         setError(t("errorAutoDetectFailed"));
       } finally {
         setAutoDetecting(false);

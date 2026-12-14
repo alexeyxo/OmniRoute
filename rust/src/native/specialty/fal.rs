@@ -4,7 +4,7 @@ use super::*;
 use axum::extract::Path;
 use chrono::Utc;
 mod artifacts;
-mod events;
+
 mod socket;
 pub(crate) use socket::FalSockets;
 pub(super) fn routes() -> Router<App> {

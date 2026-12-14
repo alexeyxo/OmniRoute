@@ -24,6 +24,7 @@
  * specific panels keep their bespoke copy local.
  */
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, Card, Input, ItemList, Item } from "@/shared/components";
@@ -147,7 +148,7 @@ export function DarioAccountPanel() {
       if (list) setOmniConnections(list);
       setOmniLoading(false);
     };
-    void runOmni();
+    if (!SERVER_EDITION) void runOmni();
   }, []);
 
   const handleRefreshAccountsClick = () => {
@@ -311,48 +312,48 @@ export function DarioAccountPanel() {
           )}
         </div>
 
-        {/* Import from OmniRoute */}
-        <div className="space-y-2 border-t border-border pt-3">
-          <p className="text-xs font-medium">{t("importTitle")}</p>
-          <p className="text-xs text-text-muted">{t("importDescription")}</p>
-          {omniLoading && omniConnections.length === 0 ? (
-            <div className="h-8 animate-pulse bg-bg-subtle rounded" />
-          ) : omniConnections.length === 0 ? (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
-              <p className="text-xs text-text-muted">
-                No eligible OmniRoute Claude connections found.
-              </p>
-              <Tooltip content={t("importPendingTooltip")}>
-                <Button size="sm" disabled>
-                  Import
-                </Button>
-              </Tooltip>
-            </div>
-          ) : (
-            <ItemList>
-              {omniConnections.map((c) => (
-                <Item
-                  key={c.id}
-                  truncate
-                  title={c.name}
-                  description={[c.organizationType, c.organizationRateLimitTier]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  actions={
-                    <Button
-                      size="sm"
-                      disabled={importBusyId !== null}
-                      onClick={() => void importFromOmniroute(c.id)}
-                    >
-                      {importBusyId === c.id ? t("btnImporting") : t("btnImport")}
-                    </Button>
-                  }
-                />
-              ))}
-            </ItemList>
-          )}
-        </div>
-
+        {!SERVER_EDITION && (
+          <div className="space-y-2 border-t border-border pt-3">
+            <p className="text-xs font-medium">{t("importTitle")}</p>
+            <p className="text-xs text-text-muted">{t("importDescription")}</p>
+            {omniLoading && omniConnections.length === 0 ? (
+              <div className="h-8 animate-pulse bg-bg-subtle rounded" />
+            ) : omniConnections.length === 0 ? (
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+                <p className="text-xs text-text-muted">
+                  No eligible OmniRoute Claude connections found.
+                </p>
+                <Tooltip content={t("importPendingTooltip")}>
+                  <Button size="sm" disabled>
+                    Import
+                  </Button>
+                </Tooltip>
+              </div>
+            ) : (
+              <ItemList>
+                {omniConnections.map((c) => (
+                  <Item
+                    key={c.id}
+                    truncate
+                    title={c.name}
+                    description={[c.organizationType, c.organizationRateLimitTier]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    actions={
+                      <Button
+                        size="sm"
+                        disabled={importBusyId !== null}
+                        onClick={() => void importFromOmniroute(c.id)}
+                      >
+                        {importBusyId === c.id ? t("btnImporting") : t("btnImport")}
+                      </Button>
+                    }
+                  />
+                ))}
+              </ItemList>
+            )}
+          </div>
+        )}
         {/* Login flow */}
         {!pending ? (
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">

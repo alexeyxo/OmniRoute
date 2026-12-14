@@ -1,3 +1,4 @@
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import type {
   SidebarItemDefinition,
   SidebarItemGroup,
@@ -268,27 +269,31 @@ const TOOLS_GROUP: SidebarItemGroup = {
       subtitleKey: "orchestrationSubtitle",
       icon: "account_tree",
     },
-    {
-      id: "agent-bridge",
-      href: "/dashboard/tools/agent-bridge",
-      i18nKey: "agentBridge",
-      subtitleKey: "agentBridgeSubtitle",
-      icon: "link",
-    },
-    {
-      id: "traffic-inspector",
-      href: "/dashboard/tools/traffic-inspector",
-      i18nKey: "trafficInspector",
-      subtitleKey: "trafficInspectorSubtitle",
-      icon: "network_check",
-    },
-    {
-      id: "discovery",
-      href: "/dashboard/discovery",
-      i18nKey: "discovery",
-      subtitleKey: "discoverySubtitle",
-      icon: "travel_explore",
-    },
+    ...(SERVER_EDITION
+      ? []
+      : ([
+          {
+            id: "agent-bridge",
+            href: "/dashboard/tools/agent-bridge",
+            i18nKey: "agentBridge",
+            subtitleKey: "agentBridgeSubtitle",
+            icon: "link",
+          },
+          {
+            id: "traffic-inspector",
+            href: "/dashboard/tools/traffic-inspector",
+            i18nKey: "trafficInspector",
+            subtitleKey: "trafficInspectorSubtitle",
+            icon: "network_check",
+          },
+          {
+            id: "discovery",
+            href: "/dashboard/discovery",
+            i18nKey: "discovery",
+            subtitleKey: "discoverySubtitle",
+            icon: "travel_explore",
+          },
+        ] satisfies SidebarItemDefinition[])),
   ],
 };
 

@@ -130,7 +130,7 @@ struct Reply {
     start: Option<Value>,
     data: Vec<u8>,
     size: usize,
-    events: events::Events,
+    events: crate::native::events::Events,
 }
 impl Reply {
     fn header<'a>(start: &'a Value, name: &str) -> Option<&'a str> {
@@ -244,7 +244,11 @@ impl Reply {
                 if Self::header(start, "content-type")
                     .is_some_and(|m| m.contains("text/event-stream"))
                 {
-                    let bytes = self.events.push(&frame.into_data())?;
+                    let mut bytes = Vec::new();
+                    for (name, raw) in self.events.push(&frame.into_data())? {
+                        let data = serde_json::from_str(&raw).unwrap_or(Value::String(raw));
+                        bytes.extend(event(&name, data));
+                    }
                     return Ok((!bytes.is_empty()).then(|| Bytes::from(bytes)));
                 }
                 self.data.extend(frame.into_data());

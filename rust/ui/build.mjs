@@ -8,6 +8,7 @@ await build({
   publicDir: resolve("public"),
   configFile: false,
   define: {
+    __OMNIROUTE_SERVER_EDITION__: "true",
     "process.platform": JSON.stringify("browser"),
     "process.arch": JSON.stringify("unknown"),
     "process.env.NODE_ENV": JSON.stringify("production"),

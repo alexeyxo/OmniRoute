@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -34,7 +35,7 @@ export default function CliproxyapiSettingsTab() {
   const t = useTranslations("settings");
   const [settings, setSettings] = useState<Settings>({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: string; text: string } | null>(null);
   const [toolState, setToolState] = useState<VersionManagerEntry | null>(null);
   const [toolStateError, setToolStateError] = useState<string | null>(null);
@@ -270,20 +271,22 @@ export default function CliproxyapiSettingsTab() {
         )}
       </Card>
 
-      <Card
-        padding="md"
-        title={t("cliproxyapiImportAuthTitle")}
-        subtitle={t("cliproxyapiImportAuthDesc")}
-      >
-        <Button onClick={handleImportAuth} loading={importing} disabled={importing}>
-          {t("cliproxyapiImportAuthButton")}
-        </Button>
-        {importResult ? (
-          <p className="text-sm text-text-muted mt-3" role="status">
-            {importResult}
-          </p>
-        ) : null}
-      </Card>
+      {!SERVER_EDITION && (
+        <Card
+          padding="md"
+          title={t("cliproxyapiImportAuthTitle")}
+          subtitle={t("cliproxyapiImportAuthDesc")}
+        >
+          <Button onClick={handleImportAuth} loading={importing} disabled={importing}>
+            {t("cliproxyapiImportAuthButton")}
+          </Button>
+          {importResult ? (
+            <p className="text-sm text-text-muted mt-3" role="status">
+              {importResult}
+            </p>
+          ) : null}
+        </Card>
+      )}
     </div>
   );
 }

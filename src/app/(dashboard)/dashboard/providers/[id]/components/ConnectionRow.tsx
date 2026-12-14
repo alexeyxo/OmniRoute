@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import Icon from "@/shared/components/Icon";
 
 import { buttonVariants } from "@omniroute/ui-kit/button";
@@ -847,7 +848,7 @@ export default function ConnectionRow({
           </Button>
           {isChatGpt && <ChatGptManageUsageButton />}
           {/* T12: Manual token refresh for OAuth accounts */}
-          {onRefreshToken && (
+          {onRefreshToken && (!SERVER_EDITION || connection.provider !== "cursor") && (
             <Button
               size="sm"
               variant="ghost"
@@ -872,7 +873,7 @@ export default function ConnectionRow({
               disabled={connection.isActive === false}
             />
           )}
-          {isCodex && onApplyCodexAuthLocal && (
+          {!SERVER_EDITION && isCodex && onApplyCodexAuthLocal && (
             <Button
               size="sm"
               variant="ghost"
@@ -887,7 +888,7 @@ export default function ConnectionRow({
               <span className="hidden sm:inline">{applyCodexAuthLabel}</span>
             </Button>
           )}
-          {isCodex && onExportCodexAuthFile && (
+          {!SERVER_EDITION && isCodex && onExportCodexAuthFile && (
             <Button
               size="sm"
               variant="ghost"
@@ -902,7 +903,7 @@ export default function ConnectionRow({
               <span className="hidden sm:inline">{exportCodexAuthLabel}</span>
             </Button>
           )}
-          {isClaude && onApplyClaudeAuthLocal && (
+          {!SERVER_EDITION && isClaude && onApplyClaudeAuthLocal && (
             <Button
               size="sm"
               variant="ghost"
@@ -917,7 +918,7 @@ export default function ConnectionRow({
               <span className="hidden sm:inline">{applyClaudeAuthLabel}</span>
             </Button>
           )}
-          {isClaude && onExportClaudeAuthFile && (
+          {!SERVER_EDITION && isClaude && onExportClaudeAuthFile && (
             <Button
               size="sm"
               variant="ghost"

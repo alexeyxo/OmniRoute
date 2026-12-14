@@ -167,6 +167,13 @@ export default async function remaining({ pair, call, start, ref }) {
       assert.equal(v.input[1].role, "developer");
       assert.equal(v.temperature, undefined);
       res.setHeader("content-type", "text/event-stream");
+      const delta = Buffer.from(
+        'event: response.output_text.delta\r\ndata: {"delta":"привет"}\r\n\r\n'
+      );
+      const split = delta.indexOf("п") + 1;
+      res.write(delta.subarray(0, split));
+      res.write(delta.subarray(split));
+      if (v.input[1].content === "cancel") return;
       return res.end(
         'data: {"type":"response.completed","response":{"id":"demo-result","output":[]}}\n\n'
       );
@@ -412,6 +419,55 @@ export default async function remaining({ pair, call, start, ref }) {
       (await call("v1/responses", "POST", { ...direct, tools: [{ type: "unsupported" }] })).status,
       400
     );
+    // Direct Codex-style clients can reuse their socket. A key is checked
+    // again for every turn, including turns after an active key was revoked.
+    const wsOrigin = origin.replace(/^http/, "ws");
+    const deniedWs = new WebSocket(wsOrigin + "/v1/responses", {
+      headers: { authorization: "Bearer invalid" },
+    });
+    assert.match((await once(deniedWs, "error"))[0].message, /401/);
+    for (const path of ["/v1/responses", "/api/v1/responses"]) {
+      const ws = new WebSocket(wsOrigin + path, { headers: { authorization: auth.authorization } });
+      const messages = [];
+      ws.on("message", (raw) => messages.push(JSON.parse(raw.toString())));
+      const next = async () => {
+        if (!messages.length) await once(ws, "message", { signal: AbortSignal.timeout(8000) });
+        return messages.shift();
+      };
+      const send = (frame) => ws.send(JSON.stringify(frame));
+      try {
+        await once(ws, "open");
+        send({ type: "unknown" });
+        assert.equal((await next()).status, 400);
+        for (const create of [
+          { type: "response.create", ...direct },
+          { type: "response.create", response: direct },
+        ]) {
+          send(create);
+          assert.deepEqual(await next(), { type: "response.output_text.delta", delta: "привет" });
+          assert.deepEqual(await next(), {
+            type: "response.completed",
+            response: { id: "demo-result", output: [] },
+          });
+        }
+        send({
+          type: "response.create",
+          ...direct,
+          input: [{ role: "system", content: "cancel" }],
+        });
+        assert.equal((await next()).type, "response.output_text.delta");
+        send({ type: "response.cancel" });
+        assert.equal((await next()).type, "response.cancelled");
+        tg.prepare("UPDATE api_keys SET is_active=0 WHERE id=?").run(management.id);
+        send({ type: "response.create", ...direct });
+        const error = await next();
+        assert.ok([401, 403].includes(error.status), JSON.stringify(error));
+        assert.ok(!JSON.stringify(error).includes(management.key));
+      } finally {
+        tg.prepare("UPDATE api_keys SET is_active=1 WHERE id=?").run(management.id);
+        ws.terminate();
+      }
+    }
     const observe = (members, status = 200, refusals = []) =>
       pair(observation, "POST", status, { version: 1, members, refusals });
     const now = new Date().toISOString(),

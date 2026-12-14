@@ -2155,6 +2155,7 @@ dependencies = [
  "tokio-tungstenite",
  "tokio-util",
  "toml_edit",
+ "tower",
  "tower-http",
  "tree-sitter",
  "tree-sitter-typescript",

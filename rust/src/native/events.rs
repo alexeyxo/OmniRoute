@@ -1,9 +1,9 @@
-//! Decode Fal SSE inside binary WebSocket body frames. Buffer only unfinished
+//! Incremental SSE framing for Responses and Fal sockets. Buffer only unfinished
 //! lines and events. Frame boundaries may split CRLF or a UTF-8 code point.
 use super::*;
 use anyhow::ensure;
 #[derive(Default)]
-pub(super) struct Events {
+pub(crate) struct Events {
     line: Vec<u8>,
     cr: bool,
     name: Option<String>,
@@ -11,13 +11,12 @@ pub(super) struct Events {
 }
 
 impl Events {
-    fn line(&mut self, out: &mut Vec<u8>) {
+    fn line(&mut self, out: &mut Vec<(String, String)>) {
         let line = String::from_utf8_lossy(&self.line);
         if line.is_empty() {
             let name = self.name.take();
             if let Some(raw) = self.data.take() {
-                let data = serde_json::from_str(&raw).unwrap_or(Value::String(raw));
-                out.extend(socket::event(name.as_deref().unwrap_or("message"), data));
+                out.push((name.unwrap_or_else(|| "message".into()), raw));
             }
         } else {
             let (field, value) = line.split_once(':').unwrap_or((&line, ""));
@@ -37,7 +36,7 @@ impl Events {
         }
         self.line.clear();
     }
-    pub(super) fn push(&mut self, bytes: &[u8]) -> Result<Vec<u8>> {
+    pub(crate) fn push(&mut self, bytes: &[u8]) -> Result<Vec<(String, String)>> {
         let mut out = vec![];
         for &b in bytes {
             if std::mem::take(&mut self.cr) && b == b'\n' {
@@ -51,15 +50,15 @@ impl Events {
             }
             ensure!(
                 self.line.len() + self.data.as_ref().map_or(0, String::len) <= 8 * 1024 * 1024,
-                "Fal event exceeds the stream buffer limit"
+                "SSE event exceeds the stream buffer limit"
             );
         }
         Ok(out)
     }
-    pub(super) fn finish(&mut self) -> Result<()> {
+    pub(crate) fn finish(&mut self) -> Result<()> {
         ensure!(
             self.line.is_empty() && self.data.is_none(),
-            "Incomplete Fal event"
+            "Incomplete SSE event"
         );
         *self = Self::default();
         Ok(())
@@ -74,8 +73,11 @@ fn split_multiline_and_truncated_events() {
     }
     parser.finish().unwrap();
     assert_eq!(
-        String::from_utf8(out).unwrap(),
-        "event: step\ndata: \"мир\\nnext\"\n\ndata: 42\n\n"
+        out,
+        vec![
+            ("step".into(), "мир\nnext".into()),
+            ("message".into(), "42".into())
+        ]
     );
     parser.push(b"data: unfinished\n").unwrap();
     assert!(parser.finish().is_err());

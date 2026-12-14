@@ -1,4 +1,5 @@
 "use client";
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import ProxyRegistryManager from "../ProxyRegistryManager";
@@ -45,21 +46,25 @@ export default function ProxyPoolTab() {
         onOpenDenoRelay={() => setDenoModalOpen(true)}
         onOpenCloudflareRelay={() => setCloudflareModalOpen(true)}
       />
-      <VercelRelayModal
-        isOpen={vercelModalOpen}
-        onClose={() => setVercelModalOpen(false)}
-        onDeployed={handleVercelDeployed}
-      />
-      <DenoRelayModal
-        isOpen={denoModalOpen}
-        onClose={() => setDenoModalOpen(false)}
-        onDeployed={handleVercelDeployed}
-      />
-      <CloudflareRelayModal
-        isOpen={cloudflareModalOpen}
-        onClose={() => setCloudflareModalOpen(false)}
-        onDeployed={handleCloudflareDeployed}
-      />
+      {!SERVER_EDITION && (
+        <>
+          <VercelRelayModal
+            isOpen={vercelModalOpen}
+            onClose={() => setVercelModalOpen(false)}
+            onDeployed={handleVercelDeployed}
+          />
+          <DenoRelayModal
+            isOpen={denoModalOpen}
+            onClose={() => setDenoModalOpen(false)}
+            onDeployed={handleVercelDeployed}
+          />
+          <CloudflareRelayModal
+            isOpen={cloudflareModalOpen}
+            onClose={() => setCloudflareModalOpen(false)}
+            onDeployed={handleCloudflareDeployed}
+          />
+        </>
+      )}
     </div>
   );
 }

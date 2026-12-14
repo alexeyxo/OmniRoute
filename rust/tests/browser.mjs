@@ -5,18 +5,19 @@ import { seedHistory, checkHistoryPage } from "./conversation-ui.mjs";
 import { writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, readdir } from "node:fs/promises";
+import { mkdtemp, rm, readdir, mkdir, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 
-const dir = await mkdtemp(join(tmpdir(), "omni-ui-"));
+const dir = await realpath(await mkdtemp(join(tmpdir(), "omni-ui-")));
 const child = spawn(process.env.RUST_BINARY || "target/debug/omniroute", ["--server"], {
   stdio: ["ignore", "pipe", "inherit"],
   env: {
     DATA_DIR: dir,
+    HOME: dir,
     ARENA_ELO_SYNC_ENABLED: "false",
     OPENROUTER_PROVIDER_STATS_ENABLED: "false",
     OMNIROUTE_OPENROUTER_STATS_URL: "http://127.0.0.1:1",
@@ -178,9 +179,44 @@ try {
   await page.getByText("Browser template", { exact: true }).first().waitFor({ timeout: 6000 });
   console.log("API manager template creation and reload passed");
   await checkAccessPages(page);
+  // Use a real, disabled plugin with a local config schema for the dynamic page.
+  const source = join(dir, ".omniroute/plugin-sources/fixture");
+  await mkdir(source, { recursive: true });
+  await writeFile(
+    join(source, "plugin.json"),
+    JSON.stringify({
+      name: "fixture",
+      version: "1.0.0",
+      configSchema: { limit: { type: "number", min: 1, max: 5 } },
+    })
+  );
+  await writeFile(join(source, "index.js"), "");
+  const plugin = await page.request.post("/api/plugins", { data: { path: source } });
+  assert.equal(plugin.status(), 201, await plugin.text());
   const root = "src/app/(dashboard)/dashboard";
+  const unavailable = [
+    "tools/agent-bridge",
+    "tools/traffic-inspector",
+    "system/mitm-proxy",
+    "discovery",
+  ];
+  for (const path of unavailable) {
+    const url = "/dashboard/" + path;
+    const res = await page.request.get(url, { maxRedirects: 0 });
+    assert.equal(res.status(), 307, url);
+    assert.equal(res.headers().location, "/dashboard", url);
+    assert.equal(await page.locator('a[href="' + url + '"]').count(), 0, url);
+  }
+  for (const path of [
+    "/api/tools/agent-bridge/state",
+    "/api/tools/traffic-inspector/capture-modes",
+    "/api/settings/mitm",
+  ]) {
+    assert.equal((await page.request.get(path)).status(), 404, path);
+  }
   const paths = (await readdir(root, { recursive: true }))
     .filter((p) => p === "page.tsx" || p.endsWith("/page.tsx"))
+    .filter((p) => !unavailable.some((path) => p === path + "/page.tsx"))
     .map((p) =>
       p
         .slice(0, -8)

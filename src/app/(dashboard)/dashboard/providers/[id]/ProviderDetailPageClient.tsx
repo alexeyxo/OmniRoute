@@ -1,11 +1,12 @@
 "use client";
 
 // Issue #3501 strangler-fig decomposition — Phase 1t (final push)
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Card, Button, CardSkeleton } from "@/shared/components";
+import { Card, CardSkeleton } from "@/shared/components";
 import FalNativeGate from "./components/FalNativeGate";
 import ProviderTosNotice from "@/shared/components/ProviderTosNotice";
 import {
@@ -144,7 +145,7 @@ export default function ProviderDetailPageClient() {
   const [codexCliGuideOpen, setCodexCliGuideOpen] = useState(false);
   const [importClaudeModalOpen, setImportClaudeModalOpen] = useState(false);
   const [importAgyModalOpen, setImportAgyModalOpen] = useState(false);
-  const [importGeminiModalOpen, setImportGeminiModalOpen] = useState(false);
+  const [, setImportGeminiModalOpen] = useState(false);
   const [importGrokCliModalOpen, setImportGrokCliModalOpen] = useState(false);
   const [connectingVolcengineAccount, setConnectingVolcengineAccount] = useState(false);
   const isOpenAICompatible = isOpenAICompatibleProvider(providerId);
@@ -476,6 +477,7 @@ export default function ProviderDetailPageClient() {
   // Legacy manual flow: headful browser login on the machine running OmniRoute.
   // Kept as the fallback for the phone/SMS auto-login modal.
   const connectVolcengineAccountManually = useCallback(async () => {
+    if (SERVER_EDITION) return;
     setConnectingVolcengineAccount(true);
     try {
       const response = await fetch("/api/providers/volcengine-plan/connect", {
@@ -656,12 +658,12 @@ export default function ProviderDetailPageClient() {
 
       <ProviderTosNotice providerId={providerId} />
 
-      {providerId === "zed" && (
+      {!SERVER_EDITION && providerId === "zed" && (
         <div id="keychain-import-card">
           <ZedImportCard fetchConnections={fetchConnections} notify={notify} />
         </div>
       )}
-      {providerId === "cursor" && <CursorAgentNudge />}
+      {!SERVER_EDITION && providerId === "cursor" && <CursorAgentNudge />}
       {(isCompatible || isSystemOne) && providerNode && (
         <CompatibleNodeCard
           providerId={providerId}
@@ -759,7 +761,7 @@ export default function ProviderDetailPageClient() {
             gateConnectionFlow={gateConnectionFlow}
             openApiKeyAddFlow={openApiKeyAddFlow}
             openPrimaryAddFlow={openPrimaryAddFlow}
-            connectVolcengineAccount={connectVolcengineAccount}
+            connectVolcengineAccount={SERVER_EDITION ? undefined : connectVolcengineAccount}
             connectingVolcengineAccount={connectingVolcengineAccount}
             openExternalLinkFlow={openExternalLinkFlow}
             handleOpenCommandCodeConnect={handleOpenCommandCodeConnect}
@@ -768,7 +770,7 @@ export default function ProviderDetailPageClient() {
             onOpenCodexCliGuide={() => setCodexCliGuideOpen(true)}
             onOpenImportCodex={() => setImportCodexModalOpen(true)}
             onOpenImportClaude={() => setImportClaudeModalOpen(true)}
-            onOpenImportAgy={() => setImportAgyModalOpen(true)}
+            onOpenImportAgy={SERVER_EDITION ? undefined : () => setImportAgyModalOpen(true)}
             onOpenImportGemini={() => setImportGeminiModalOpen(true)}
             onOpenImportGrokCli={() => setImportGrokCliModalOpen(true)}
             t={t}
@@ -790,7 +792,7 @@ export default function ProviderDetailPageClient() {
               onOpenOAuthModal={() => setShowOAuthModal(true)}
               onOpenImportCodex={() => setImportCodexModalOpen(true)}
               onOpenImportClaude={() => setImportClaudeModalOpen(true)}
-              onOpenImportAgy={() => setImportAgyModalOpen(true)}
+              onOpenImportAgy={SERVER_EDITION ? undefined : () => setImportAgyModalOpen(true)}
               onOpenImportGemini={() => setImportGeminiModalOpen(true)}
               onOpenImportGrokCli={() => setImportGrokCliModalOpen(true)}
               t={t}
@@ -1060,14 +1062,16 @@ export default function ProviderDetailPageClient() {
       />
 
       {/* Volcano Engine console phone/SMS auto-login (falls back to manual browser login) */}
-      <VolcengineConnectModal
-        isOpen={showVolcengineConnectModal}
-        onClose={() => setShowVolcengineConnectModal(false)}
-        onFallbackManual={connectVolcengineAccountManually}
-        onConnected={fetchConnections}
-        notify={notify}
-        t={t}
-      />
+      {!SERVER_EDITION && (
+        <VolcengineConnectModal
+          isOpen={showVolcengineConnectModal}
+          onClose={() => setShowVolcengineConnectModal(false)}
+          onFallbackManual={connectVolcengineAccountManually}
+          onConnected={fetchConnections}
+          notify={notify}
+          t={t}
+        />
+      )}
       {confirmDialog}
     </div>
   );

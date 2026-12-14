@@ -1,5 +1,6 @@
 "use client";
 
+import { SERVER_EDITION } from "@/shared/constants/serverEdition";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -58,7 +59,6 @@ import {
 import {
   loadAllProxyUsage,
   loadProxyHealth,
-  loadProxyUsage,
   repairRelayResponseSchema,
   useProxyBulkImportLimit,
 } from "./proxyRegistryData";
@@ -181,7 +181,6 @@ export default function ProxyRegistryManager({
   // MUST stay after the `load` const — earlier use TDZ-crashes SSR (#5918 guard).
   const {
     selectedIds,
-    setSelectedIds,
     autoTesting,
     batchAction,
     clearSelection,
@@ -232,8 +231,6 @@ export default function ProxyRegistryManager({
     });
     setModalOpen(true);
   };
-
-  const loadUsage = (proxyId: string) => loadProxyUsage(proxyId, setUsageById);
 
   const handleTestProxy = async (item: ProxyItem) => {
     if (testingId) return;
@@ -693,7 +690,7 @@ export default function ProxyRegistryManager({
             >
               {t("managePool")}
             </Button>
-            {showAnyRelay && (
+            {!SERVER_EDITION && showAnyRelay && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -859,7 +856,8 @@ export default function ProxyRegistryManager({
                         >
                           {t("test")}
                         </Button>
-                        {item.relayInfo?.isRelay &&
+                        {!SERVER_EDITION &&
+                          item.relayInfo?.isRelay &&
                           (item.relayInfo.repairMode === "redeploy" ||
                             item.relayInfo.repairMode === "recovered") && (
                             <Button
