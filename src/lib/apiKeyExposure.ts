@@ -13,6 +13,14 @@ export function isApiKeyRevealEnabled(): boolean {
   }
 }
 
+// Lookup metadata is internal, even on management responses.
+export function publicKeyFields<T extends object>(row: T) {
+  const fields = { ...row } as T & { keyHash?: unknown; keyPrefix?: unknown };
+  delete fields.keyHash;
+  delete fields.keyPrefix;
+  return fields;
+}
+
 // One mask implementation for the routes and the providerSpecificData response
 // sanitizer (`src/lib/providers/requestDefaults.ts`, reachable from a client
 // component, so it cannot import this DB-aware module). Lives in a pure leaf.

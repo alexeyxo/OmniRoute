@@ -1,7 +1,8 @@
 mod audio;
 mod cloud_agents;
 mod controls;
-mod panel;
+pub(crate) mod observability;
+pub(crate) mod panel;
 mod preflight;
 pub(crate) mod services;
 mod specialty;
@@ -991,21 +992,11 @@ async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
     } else {
         (Value::Null, 0)
     };
+    let admission = server.admission.stats();
     let handle = move |db: &rusqlite::Connection| -> Result<Response> {
         let value = match uri.path() {
             "/api/init" => return Ok(Json(json!({"initialized":true})).into_response()),
-            "/api/provider-metrics" => {
-                let mut metrics = json!({});
-                for row in rows(
-                    db,
-                    "SELECT provider,count(*) AS total_requests,sum(success) AS total_successes,round(avg(success)*100) AS success_rate,round(avg(latency_ms)) AS avg_latency_ms FROM usage_history WHERE provider IS NOT NULL GROUP BY provider",
-                    [],
-                )? {
-                    let id = row["provider"].as_str().unwrap().to_owned();
-                    metrics[id] = row;
-                }
-                json!({"metrics":metrics})
-            }
+            "/api/provider-metrics" => observability::provider_metrics(db)?,
             "/api/audit" => {
                 let logs = rows(
                     db,
@@ -1033,14 +1024,18 @@ async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
                     let name = row["provider"].as_str().unwrap().to_owned();
                     local[name] = row;
                 }
-                json!({
+                let mut summary = json!({
                     "status":"healthy","timestamp":chrono::Utc::now(),
                     "system":{"uptime":uptime,"pid":std::process::id(),"platform":std::env::consts::OS,"version":env!("CARGO_PKG_VERSION"),"nodeVersion":"Rust"},
                     "providerSummary":{"catalogCount":config::catalog_count(),"configuredCount":configured,"activeCount":active,"monitoredCount":health.as_object().map_or(0,|v|v.len())},
                     "providerHealth":health,"localProviders":local,"lockouts":locks,"rateLimitStatus":pace,
                     "dedup":{"inflightRequests":inflight},"cryptography":{"status":if crypto{"healthy"}else{"missing_or_invalid"},"provider":"aes-256-gcm"},
                     "setupComplete":settings.get("setupComplete")==Some(&json!(true))
-                })
+                });
+                if uri.path() == "/api/monitoring/health" {
+                    observability::health(db, &mut summary, admission, uptime)?;
+                }
+                summary
             }
         };
         Ok(Json(value).into_response())

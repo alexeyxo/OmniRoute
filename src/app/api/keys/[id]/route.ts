@@ -19,6 +19,7 @@ import {
   requireCredentialForManagementScopedKey,
   requireManagementAuth,
 } from "@/lib/api/requireManagementAuth";
+import { publicKeyFields } from "@/lib/apiKeyExposure";
 import * as log from "@/sse/utils/logger";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error.ts";
 
@@ -39,7 +40,7 @@ export async function GET(request, { params }) {
     const keyValue = typeof key.key === "string" ? key.key : null;
     return NextResponse.json(
       {
-        ...key,
+        ...publicKeyFields(key),
         ...getApiKeySelfServiceSettings(id),
         key: keyValue ? keyValue.slice(0, 8) + "****" + keyValue.slice(-4) : null,
       },

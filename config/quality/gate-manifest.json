@@ -684,6 +684,11 @@
       "disposition": "separately-invoked"
     },
     {
+      "name": "test:rust",
+      "command": "sh scripts/native.sh test",
+      "disposition": "separately-invoked"
+    },
+    {
       "name": "test:scoped",
       "command": "bash scripts/quality/test-scoped.sh",
       "disposition": "separately-invoked"

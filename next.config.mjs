@@ -292,6 +292,8 @@ const nextConfig = {
       "**/_references/**",
       "**/_ideia/**",
       "**/_mono_repo/**",
+      // Cargo artifacts and isolated Rust parity runs never ship in the Node server.
+      "./target/**",
       "**/coverage/**",
       "**/test-results/**",
       "**/playwright-report/**",

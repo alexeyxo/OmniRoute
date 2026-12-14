@@ -100,7 +100,7 @@ fn defaults(group: &str) -> (&'static str, Value) {
         ),
         "combo-defaults" => (
             "",
-            json!({"comboDefaults":{"strategy":"priority","maxRetries":1,"retryDelayMs":2000,"timeoutMs":120000,"healthCheckEnabled":true,"healthCheckTimeoutMs":3000,"handoffThreshold":0.85,"handoffModel":"","maxMessagesForSummary":30,"maxComboDepth":3,"trackMetrics":true},"providerOverrides":{}}),
+            json!({"comboDefaults":{"strategy":"priority","maxRetries":1,"retryDelayMs":2000,"fallbackDelayMs":0,"reasoningTokenBufferEnabled":true,"zeroLatencyOptimizationsEnabled":false,"handoffThreshold":0.85,"handoffModel":"","maxMessagesForSummary":30,"maxComboDepth":3,"trackMetrics":true},"providerOverrides":{}}),
         ),
         "auto-disable-accounts" => ("", json!({"enabled":false,"threshold":3,"scope":"all"})),
         "proxy" => (

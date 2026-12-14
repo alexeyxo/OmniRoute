@@ -3,6 +3,110 @@ use axum::{extract::Query, http::Method};
 use rusqlite::{Connection, params};
 use std::{collections::BTreeMap, sync::LazyLock};
 
+pub(crate) static PUBLIC: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../schema/public-catalog.json")).unwrap());
+fn price_models(db: &Connection) -> Result<Value> {
+    let mut catalog = PUBLIC["catalog"].clone();
+    let nodes = native::rows(
+        db,
+        "SELECT id,name,prefix FROM provider_nodes ORDER BY id",
+        [],
+    )?;
+    let mut prefixes = BTreeMap::new();
+    for node in &nodes {
+        if let Some(prefix) = node["prefix"]
+            .as_str()
+            .filter(|s| !s.is_empty() && catalog.get(s).is_none())
+        {
+            prefixes
+                .entry(prefix)
+                .and_modify(|entry| *entry = None)
+                .or_insert(Some(node));
+        }
+    }
+    let mut add = |provider: &str, models: &Value, source: &str| {
+        let pricing = source == "pricing";
+        let id = if pricing {
+            prefixes
+                .get(provider)
+                .and_then(|v| *v)
+                .and_then(|v| v["id"].as_str())
+                .unwrap_or(provider)
+        } else {
+            provider
+        };
+        let alias = if pricing {
+            id
+        } else {
+            PUBLIC["aliases"][id].as_str().unwrap_or(id)
+        };
+        if catalog.get(alias).is_none() {
+            let name = nodes
+                .iter()
+                .find(|v| v["id"] == id)
+                .and_then(|v| v["name"].as_str())
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    let mut c = id.chars();
+                    c.next()
+                        .map(|ch| ch.to_uppercase().to_string() + c.as_str())
+                        .unwrap_or_default()
+                });
+            catalog[alias] = json!({"id":id,"alias":alias,"name":name,"authType":"unknown","format":"openai","models":[]});
+            if let Some(node) = nodes.iter().find(|v| v["id"] == id) {
+                let prefix = node["prefix"].as_str().unwrap_or_default();
+                let eligible = prefixes.get(prefix).is_some_and(Option::is_some);
+                catalog[alias]["modelOverrideEligible"] = eligible.into();
+                if eligible {
+                    catalog[alias]["displayPrefix"] = json!(prefix);
+                }
+            }
+        }
+        if pricing && id != provider {
+            catalog[alias]["pricingKey"] = json!(provider);
+        }
+        let entries = catalog[alias]["models"].as_array_mut().unwrap();
+        let mut insert = |key: &str, name: &str| {
+            let item = json!({"id":key,"name":name,"custom":true});
+            if let Some(old) = entries.iter_mut().find(|v| v["id"] == key) {
+                if source == "customModels" {
+                    *old = item
+                }
+            } else {
+                entries.push(item);
+            }
+        };
+        if let Some(list) = models.as_array() {
+            for row in list {
+                if let Some(key) = row["id"].as_str() {
+                    insert(
+                        key,
+                        row["name"]
+                            .as_str()
+                            .filter(|s| !s.trim().is_empty())
+                            .unwrap_or(key),
+                    );
+                }
+            }
+        } else if let Some(map) = models.as_object() {
+            for key in map.keys() {
+                insert(key, key);
+            }
+        }
+    };
+    for source in ["syncedAvailableModels", "customModels"] {
+        for (provider, models) in dashboard::values(db, source)? {
+            add(provider.split(':').next().unwrap(), &models, source)
+        }
+    }
+    for (provider, models) in prices(db)?.as_object().unwrap() {
+        add(provider, models, "pricing")
+    }
+    for v in catalog.as_object_mut().unwrap().values_mut() {
+        v["modelCount"] = json!(v["models"].as_array().unwrap().len());
+    }
+    Ok(catalog)
+}
 static DEFAULTS: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("../pricing.json")).unwrap());
 pub(crate) fn prices(db: &Connection) -> Result<Value> {
@@ -158,21 +262,7 @@ async fn handle(
                 }
             }
             "/api/pricing/defaults" => DEFAULTS.clone(),
-            "/api/pricing/models" => {
-                let reg: Value = serde_json::from_str(include_str!("../registry.json"))?;
-                let mut catalog = json!({});
-                for (id, p) in reg.as_object().unwrap() {
-                    let alias = p["alias"].as_str().unwrap_or(id);
-                    let models = p["models"]
-                        .as_object()
-                        .unwrap()
-                        .keys()
-                        .map(|m| json!({"id":m,"name":m}))
-                        .collect::<Vec<_>>();
-                    catalog[alias] = json!({"id":id,"alias":alias,"name":id,"models":models});
-                }
-                catalog
-            }
+            "/api/pricing/models" => price_models(&tx)?,
             _ => {
                 let mut custom = dashboard::values(&tx, "pricing")?;
                 if method == Method::PATCH {

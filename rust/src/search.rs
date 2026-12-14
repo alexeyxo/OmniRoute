@@ -43,6 +43,7 @@ async fn analytics(State(app): State<App>, key: Option<axum::Extension<keys::Pol
             providers[p] = json!({"count":r["count"],"costUsd":price});
             cost += price;
         }
+        summary["freeTier"] = billing::PUBLIC["freeTier"].clone();
         summary["byProvider"] = providers;
         summary["totalCostUsd"] = cost.into();
         let total = summary["total"].as_f64().unwrap_or_default().max(1.);

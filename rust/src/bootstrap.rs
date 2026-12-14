@@ -120,6 +120,7 @@ fn rejects_foreign_schema() -> Result<()> {
 
 pub(crate) fn ensure_call_columns(db: &Connection) -> Result<()> {
     for field in [
+        "error_summary TEXT",
         "combo_step_id TEXT",
         "combo_execution_key TEXT",
         "session_tag TEXT",
@@ -144,6 +145,96 @@ pub(crate) fn ensure_call_columns(db: &Connection) -> Result<()> {
     }
     db.execute_batch("CREATE INDEX IF NOT EXISTS idx_cl_combo_target ON call_logs(combo_name,combo_execution_key,timestamp)")?;
     db.execute_batch("CREATE INDEX IF NOT EXISTS idx_cl_native_run ON call_logs(native_run_hash) WHERE native_run_hash IS NOT NULL")?;
+    Ok(())
+}
+
+fn migrate_codex_defaults(db: &Connection) -> Result<()> {
+    use serde_json::{Value, json};
+    let settings = crate::dashboard::values(db, "settings")?;
+    let key = "codexConnectionDefaultsMigrationV1";
+    if !settings.contains_key(key) {
+        let legacy = settings.get("codexServiceTier").unwrap_or(&Value::Null);
+        let decoded = legacy
+            .as_str()
+            .and_then(|s| serde_json::from_str::<Value>(s).ok());
+        let tier = decoded.as_ref().unwrap_or(legacy);
+        let fast = tier["enabled"] == true
+            && matches!(
+                tier["tier"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_lowercase()
+                    .as_str(),
+                "" | "fast" | "priority"
+            );
+        let mut changed = Vec::new();
+        let mut stmt = db.prepare(
+            "SELECT id,provider_specific_data FROM provider_connections WHERE provider='codex'",
+        )?;
+        let connections = stmt
+            .query_map([], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (id, data) in connections {
+            let Ok(mut data) = serde_json::from_str::<Value>(data.as_deref().unwrap_or("{}"))
+            else {
+                continue;
+            };
+            if !data.is_object() {
+                continue;
+            }
+            let defaults = &mut data["requestDefaults"];
+            if !defaults.is_object() && !defaults.is_null() {
+                continue;
+            }
+            let before = defaults.clone();
+            if defaults["reasoningEffort"]
+                .as_str()
+                .unwrap_or_default()
+                .is_empty()
+            {
+                defaults["reasoningEffort"] = json!("medium")
+            }
+            if fast
+                && defaults["serviceTier"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .is_empty()
+            {
+                defaults["serviceTier"] = json!("priority")
+            }
+            if *defaults != before {
+                db.execute(
+                    "UPDATE provider_connections SET provider_specific_data=? WHERE id=?",
+                    rusqlite::params![data.to_string(), id],
+                )?;
+                changed.push(id);
+            }
+        }
+        crate::native::put(
+            db,
+            "settings",
+            key,
+            &json!({"updatedConnectionIds":changed,"completedAt":chrono::Utc::now(),"legacyFastEnabled":fast}),
+        )?;
+    }
+    // Do not mark an existing live Codex account as refreshed by reading the embedded registry.
+    if !settings.contains_key("codex_catalog_revalidated_version")
+        && !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM provider_connections WHERE provider='codex')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )?
+    {
+        crate::native::put(
+            db,
+            "settings",
+            "codex_catalog_revalidated_version",
+            &json!(concat!("rust:", env!("CARGO_PKG_VERSION"))),
+        )?;
+    }
     Ok(())
 }
 
@@ -266,6 +357,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
             "provider_connections",
             &[
                 "last_used_at TEXT",
+                "synced_models_at TEXT",
                 "group TEXT",
                 "max_concurrent INTEGER",
                 "rate_limit_overrides_json TEXT",
@@ -329,6 +421,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     let machine = tx.query_row("SELECT value FROM db_meta WHERE key='machineId'", [], |r| {
         r.get(0)
     })?;
+    migrate_codex_defaults(&tx)?;
     crate::job_registry::register(&tx)?;
     tx.commit()?;
     db.execute_batch(crate::cache::SCHEMA)?;
@@ -385,4 +478,50 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
         data: dir.to_owned(),
         started: std::time::Instant::now(),
     })
+}
+
+#[test]
+fn legacy_codex_defaults_preserve_existing_preferences() -> Result<()> {
+    use serde_json::{Value, json};
+    let db = Connection::open_in_memory()?;
+    db.execute_batch("CREATE TABLE key_value(namespace,key,value,PRIMARY KEY(namespace,key));
+        CREATE TABLE provider_connections(id,provider,provider_specific_data);
+        INSERT INTO provider_connections VALUES('old','codex',NULL),('manual','codex','{\"requestDefaults\":{\"reasoningEffort\":\"high\",\"serviceTier\":\"default\"}}'),('other','local',NULL);")?;
+    crate::native::put(
+        &db,
+        "settings",
+        "codexServiceTier",
+        &json!("{\"enabled\":true,\"tier\":\"fast\"}"),
+    )?;
+    migrate_codex_defaults(&db)?;
+    let read = || crate::dashboard::values(&db, "settings");
+    let first = read()?;
+    assert_eq!(
+        first["codexConnectionDefaultsMigrationV1"]["updatedConnectionIds"],
+        json!(["old"])
+    );
+    let data: String = db.query_row(
+        "SELECT provider_specific_data FROM provider_connections WHERE id='old'",
+        [],
+        |row| row.get(0),
+    )?;
+    assert_eq!(
+        serde_json::from_str::<Value>(&data)?["requestDefaults"],
+        json!({"reasoningEffort":"medium","serviceTier":"priority"})
+    );
+    db.execute(
+        "UPDATE provider_connections SET provider_specific_data=NULL WHERE id='old'",
+        [],
+    )?;
+    migrate_codex_defaults(&db)?;
+    assert_eq!(first, read()?);
+    assert_eq!(
+        db.query_row(
+            "SELECT count(*) FROM provider_connections WHERE provider_specific_data IS NULL",
+            [],
+            |row| row.get::<_, i64>(0)
+        )?,
+        2
+    );
+    Ok(())
 }

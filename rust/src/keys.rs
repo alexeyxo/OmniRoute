@@ -703,6 +703,14 @@ pub async fn manage(
                 }
                 return Ok(Json(response).into_response())
             }
+            let mut view=view;
+            for k in ["revokedAt","lastUsedAt","throttleDelayMs","dailyUsageLimitUsd","weeklyUsageLimitUsd","fiveHourUsageLimitUsd","compressionEngines","maxRequestsPerDay","maxRequestsPerMinute","proxyId","forcedModel","sharedQuotaProviders"] {
+                view.as_object_mut().unwrap().entry(k).or_insert(Value::Null);
+            }
+            for (k,fallback) in [("streamDefaultMode","legacy"),("cacheDefaultMode","legacy"),("codexServiceMode","inherit"),("catalogScope","all"),("anthropicRateLimitHeaders","forward")]{
+                view.as_object_mut().unwrap().entry(k).or_insert(json!(fallback));
+            }
+            if view["ipAllowlist"]==json!([]){view["ipAllowlist"]=Value::Null;}
             Ok(([(axum::http::header::CACHE_CONTROL,"no-store")],Json(view)).into_response())
         })
         .await

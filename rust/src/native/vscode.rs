@@ -138,7 +138,22 @@ async fn send(State(app): State<App>, req: Request) -> Response {
         sanitize::clean(&mut v);
     }
     resolve(&mut v);
-    let ollama = head.uri.path().ends_with("/api/chat");
+    if head.uri.path().starts_with("/api/v1/vscode/raw/")
+        && let Some((base, effort)) = v["model"].as_str().and_then(|id| id.rsplit_once('-'))
+        && matches!(effort, "low" | "medium" | "high" | "xhigh")
+        && let Ok(snapshot) = app.current().await
+    {
+        let models = visible_models(&snapshot, head.extensions.get::<keys::Policy>());
+        if models.iter().any(|m| m["id"] == base) && !models.iter().any(|m| m["id"] == v["model"]) {
+            let (base, effort) = (json!(base), json!(effort));
+            v["model"] = base;
+            if v["reasoning_effort"].is_null() && v["reasoning"]["effort"].is_null() {
+                v["reasoning_effort"] = effort
+            }
+        }
+    }
+    // The tokenized TypeScript route converts only SSE to Ollama NDJSON.
+    let ollama = head.uri.path().ends_with("/api/chat") && v["stream"] != false;
     head.uri = if ollama {
         "/api/chat"
     } else {

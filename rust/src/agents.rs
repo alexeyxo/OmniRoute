@@ -68,6 +68,101 @@ pub fn runtime(id: &str, binary: &str) -> Value {
     let runnable = path.is_some();
     json!({"id":id,"name":id,"toolId":id,"binary":binary,"installed":path.is_some(),"runnable":runnable,"commandPath":path,"command":binary,"protocol":"stdio","spawnArgs":[],"isCustom":false})
 }
+async fn cli_status(path: &str) -> Response {
+    let commands = billing::PUBLIC["commands"].as_object().unwrap();
+    let detail = path.strip_prefix("/api/cli-tools/runtime/");
+    let mut all = json!({});
+    for (id, items) in commands {
+        if detail.is_some_and(|wanted| wanted != id) {
+            continue;
+        }
+        let binaries = items.as_array().unwrap();
+        let command = binaries
+            .iter()
+            .filter_map(Value::as_str)
+            .find(|bin| installed(bin).is_some())
+            .or_else(|| binaries.first().and_then(Value::as_str));
+        let found = command.map(|bin| runtime(id, bin));
+        let available = found.as_ref().is_none_or(|r| r["installed"] == true);
+        let runnable = found.as_ref().is_none_or(|r| r["runnable"] == true);
+        let reason = if command.is_none() {
+            Some("not_required")
+        } else if !available {
+            Some("not_found")
+        } else if !runnable {
+            Some("not_executable")
+        } else {
+            None
+        };
+        let mut row = json!({"installed":available,"runnable":runnable,"command":command,"commandPath":command.filter(|_|available),"reason":reason});
+        if detail.is_some() {
+            row["toolId"] = json!(id);
+            row["runtimeMode"] = json!("auto");
+            row["requiresBinary"] = json!(command.is_some());
+            row["configPath"] = json!(
+                cli::names(id)
+                    .first()
+                    .and_then(|file| cli::cli_root().ok().map(|root| root.join(file)))
+            );
+            row["message"] = json!(if command.is_none() {
+                "This integration is guide-based and does not require a local CLI binary"
+            } else if runnable {
+                "CLI detected and runnable"
+            } else if available {
+                "CLI detected but not runnable"
+            } else {
+                "CLI not detected"
+            });
+            if let Some(bin) = command
+                .filter(|cmd| runnable && matches!(*cmd, "codex" | "claude"))
+                .and_then(installed)
+                .filter(|p| p.is_absolute())
+            {
+                let mut child = tokio::process::Command::new(bin);
+                child
+                    .arg("--version")
+                    .kill_on_drop(true)
+                    .stdin(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null());
+                if let Ok(Ok(output)) =
+                    tokio::time::timeout(std::time::Duration::from_secs(4), child.output()).await
+                    && output.status.success()
+                {
+                    row["version"] = json!(
+                        String::from_utf8_lossy(&output.stdout)
+                            .lines()
+                            .next()
+                            .unwrap_or("")
+                            .chars()
+                            .take(160)
+                            .collect::<String>()
+                    );
+                }
+            }
+            return Json(row).into_response();
+        }
+        if matches!(
+            id.as_str(),
+            "claude" | "codex" | "droid" | "openclaw" | "cline" | "kilo" | "hermes" | "qwen"
+        ) {
+            row["configStatus"] = json!(if !runnable {
+                "not_installed"
+            } else {
+                cli::configuration_status(id).unwrap_or("unknown")
+            });
+        }
+        all[id] = row;
+    }
+    if detail.is_some() {
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({"error":"Unsupported CLI tool"})),
+        )
+            .into_response();
+    }
+    Json(all).into_response()
+}
+
 pub fn expire_tasks(db: &Connection) -> Result<()> {
     let tx = db.unchecked_transaction()?;
     tx.execute("UPDATE a2a_tasks SET state='failed',updated_at=datetime('now'),completed_at=datetime('now') WHERE state IN ('submitted','working') AND julianday(expires_at)<=julianday('now')",[])?;
@@ -169,12 +264,20 @@ fn mcp_stats(db: &Connection) -> Result<Value> {
     Ok(stats)
 }
 async fn read(
+    peer: auth::Peer,
+    headers: axum::http::HeaderMap,
     State(app): State<App>,
     uri: axum::http::Uri,
     method: Method,
     Query(q): Query<BTreeMap<String, String>>,
     body: axum::body::Bytes,
 ) -> Response {
+    if uri.path().starts_with("/api/cli-tools/") {
+        if !auth::host_operator(auth::address(&peer), &headers) {
+            return error(StatusCode::FORBIDDEN, "Local access required");
+        }
+        return cli_status(uri.path()).await;
+    }
     let port = app.server.as_ref().unwrap().port;
     let data = app.server.as_ref().unwrap().data.clone();
     let heartbeat = if uri.path() == "/api/mcp/status" {
@@ -345,17 +448,7 @@ async fn read(
                     };
                     statuses[id] = runtime(id, binary)
                 }
-                if path == "/api/acp/agents" {
-                    return acp(db, method, &q, &body, statuses);
-                } else if path.ends_with("/status") {
-                    statuses
-                } else {
-                    let id = path.rsplit('/').next().unwrap();
-                    if statuses[id].is_null() {
-                        return Ok(admin::missing());
-                    }
-                    statuses[id].clone()
-                }
+                return acp(db, method, &q, &body, statuses);
             }
         };
         Ok(Json(data).into_response())

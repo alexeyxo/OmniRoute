@@ -141,6 +141,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         .filter_map(|(k, v)| Some((k, v.as_str()?.to_owned())))
         .collect();
     let custom = values(&tx, "customModels")?;
+    let synced = values(&tx, "syncedAvailableModels")?;
     let mut cc = BTreeMap::new();
     let mut cc_enabled = false;
     if native && !custom.is_empty() {
@@ -203,11 +204,19 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
         } else {
             None
         };
+        let connection_key = format!("{}:{}", id, row.get::<_, String>(6)?);
         let mut models: Vec<String> = custom
             .get(&id)
             .and_then(Value::as_array)
             .into_iter()
             .flatten()
+            .chain(
+                synced
+                    .get(&connection_key)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten(),
+            )
             .filter_map(|m| m["id"].as_str().map(String::from))
             .collect();
         if oauth && id == "chatgpt" {

@@ -109,25 +109,73 @@ pub(super) fn change(
     let mut all = dashboard::values(&tx, "customModels")?;
     let mut overrides = dashboard::values(&tx, "modelCompatOverrides")?;
     if sync {
-        for arr in all.values_mut() {
-            if let Some(ms) = arr.as_array_mut() {
-                ms.retain(|m| m["source"] == "sync" && m["isHidden"] != true)
-            }
+        let mut catalogs = inventory::catalog(&tx)?;
+        if let Some(provider) = q.get("provider") {
+            let models = catalogs.remove(provider).unwrap_or_default();
+            return Ok(Json(json!({"models":models,"authoritative":matches!(provider.as_str(),"cursor"|"codex"|"antigravity")&&!models.is_empty()})).into_response());
         }
-        if !q.contains_key("provider") {
-            return Ok(Json(all).into_response());
-        }
+        return Ok(Json(catalogs).into_response());
     }
     if method == Method::GET {
+        let mut hidden = BTreeMap::<String, std::collections::BTreeSet<String>>::new();
+        for (provider, list) in all.iter().chain(&overrides) {
+            for m in list.as_array().into_iter().flatten() {
+                if (m["isHidden"] == true
+                    || m["hiddenModalities"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|s| s == "chat")))
+                    && let Some(id) = m["id"].as_str()
+                {
+                    hidden
+                        .entry(provider.clone())
+                        .or_default()
+                        .insert(id.to_owned());
+                }
+            }
+        }
+        let adapters = q.get("provider").map_or_else(
+            || json!({}),
+            |provider| {
+                let statuses = &billing::PUBLIC["adapters"];
+                statuses
+                    .get(provider)
+                    .unwrap_or(&statuses["unknown"])
+                    .clone()
+            },
+        );
+        let mut contexts = vec![];
+        let mut outputs = vec![];
         let (models, compat) = if let Some(id) = q.get("provider") {
-            (
-                all.remove(id).unwrap_or(json!([])),
-                overrides.remove(id).unwrap_or(json!([])),
-            )
+            contexts = native::rows(
+                &tx,
+                "SELECT model_id,real_context context_window_override,source context_window_override_source FROM model_context_overrides WHERE provider=?",
+                [id],
+            )?;
+            outputs = native::rows(
+                &tx,
+                "SELECT model_id,cast(override_value AS INTEGER) max_output_token_override FROM model_capability_overrides WHERE provider=? AND override_key='max_output_tokens'",
+                [id],
+            )?;
+            let mut models = all.remove(id).unwrap_or(json!([]));
+            for model in models.as_array_mut().into_iter().flatten() {
+                let model_id = model["id"].clone();
+                for row in contexts
+                    .iter()
+                    .chain(&outputs)
+                    .filter(|r| r["modelId"] == model_id)
+                {
+                    for (key, value) in row.as_object().unwrap() {
+                        if key != "modelId" {
+                            model[key] = value.clone();
+                        }
+                    }
+                }
+            }
+            (models, overrides.remove(id).unwrap_or(json!([])))
         } else {
             (json!(all), json!([]))
         };
-        return Ok(Json(json!({"models":models,"modelCompatOverrides":compat})).into_response());
+        return Ok(Json(json!({"models":models,"modelCompatOverrides":compat,"hiddenModelsByProvider":hidden,"modelContextOverrides":contexts,"modelOutputOverrides":outputs,"endpointAdapters":adapters})).into_response());
     }
     let data = if matches!(method, Method::POST | Method::PUT) {
         match validation::normalize("provider-models", body) {
@@ -189,16 +237,46 @@ pub(super) fn change(
                     save_compat = true;
                 }
             }
-            json!({"ok":true,"updated":ids.len(),"models":models,"modelCompatOverrides":compat})
+            let aliases = if data["isHidden"] == true {
+                inventory::aliases(&tx, id, &ids, &[])?
+            } else {
+                inventory::aliases(&tx, id, &[], &ids)?
+            };
+            json!({"ok":true,"updated":ids.len(),"models":models,"modelCompatOverrides":compat,"aliasChanges":aliases})
         }
         Method::DELETE => {
             if q.get("all").is_some_and(|v| v == "true") {
+                let changes = inventory::aliases(
+                    &tx,
+                    id,
+                    &models
+                        .iter()
+                        .filter_map(|m| m["id"].as_str())
+                        .collect::<Vec<_>>(),
+                    &[],
+                )?;
                 models.clear();
-                json!({"cleared":true})
+                json!({"cleared":true,"aliasChanges":changes})
             } else if let Some(model) = q.get("model").filter(|s| !s.is_empty()) {
                 let prior = models.len();
                 models.retain(|m| m["id"] != *model);
-                json!({"removed":prior!=models.len()})
+                let mut removed = prior != models.len();
+                if !removed {
+                    for (key, mut list) in dashboard::values(&tx, "syncedAvailableModels")? {
+                        if key.split(':').next() != Some(id) {
+                            continue;
+                        }
+                        if let Some(arr) = list.as_array_mut() {
+                            let count = arr.len();
+                            arr.retain(|m| m["id"] != *model);
+                            if count != arr.len() {
+                                native::put(&tx, "syncedAvailableModels", &key, &list)?;
+                                removed = true;
+                            }
+                        }
+                    }
+                }
+                json!({"removed":removed,"aliasChanges":inventory::aliases(&tx,id,&[model],&[])?})
             } else {
                 return Ok(bad("Missing model"));
             }
@@ -223,7 +301,10 @@ pub(super) fn change(
                 }
                 json!({"model":item})
             } else if method == Method::POST {
-                let item = json!({"id":key,"name":name.unwrap_or(key),"source":data["source"].as_str().filter(|v|!v.is_empty()).unwrap_or("manual"),"apiFormat":data["apiFormat"].as_str().unwrap_or("chat-completions"),"supportedEndpoints":data.get("supportedEndpoints").cloned().unwrap_or(json!(["chat"]))});
+                let mut item = json!({"id":key,"name":name.unwrap_or(key),"source":data["source"].as_str().filter(|v|!v.is_empty()).unwrap_or("manual"),"apiFormat":data["apiFormat"].as_str().unwrap_or("chat-completions"),"supportedEndpoints":data.get("supportedEndpoints").cloned().unwrap_or(json!(["chat"]))});
+                if data.get("supportedEndpoints").is_some() {
+                    item["endpointCapabilitySource"] = json!("operator");
+                }
                 models.push(item.clone());
                 json!({"model":item})
             } else {

@@ -29,8 +29,11 @@ case "${1:-dev}" in
     echo "$archive"
     ;;
   test)
+    # Keep repeated matrix runs bounded on developer machines. Explicit Cargo settings win.
+    export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
     cargo test --locked
     cargo build --locked
+    node --import tsx scripts/build/rust-public-catalog.mjs --check
     node --import tsx/esm rust/model-lists.mjs --check
     node --import tsx/esm rust/mcp-catalog.mjs --check
     node --import tsx/esm rust/editor-catalog.mjs --check

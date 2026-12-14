@@ -30,9 +30,32 @@ pub fn routes() -> Router<App> {
         )
 }
 async fn versions(State(app): State<App>) -> Response {
-    let query = "SELECT id,tool,current_version,installed_version,pinned_version,status,pid,port,auto_update,auto_start,last_health_check,last_update_check,health_status,error_message,created_at,updated_at FROM version_manager";
+    let query = "SELECT id,tool,current_version,installed_version,pinned_version,binary_path,status,pid,port,auto_update,auto_start,last_health_check,last_update_check,health_status,error_message,created_at,updated_at FROM version_manager";
     app.store
-        .run(move |db| Ok(Json(native::rows(db, query, [])?).into_response()))
+        .run(move |db| {
+            let mut tools = native::rows(db, query, [])?;
+            for tool in &mut tools {
+                for field in ["autoStart", "autoUpdate"] {
+                    tool[field] = json!(tool[field] == 1 || tool[field] == true);
+                }
+                for field in [
+                    "currentVersion",
+                    "installedVersion",
+                    "pinnedVersion",
+                    "pid",
+                    "lastHealthCheck",
+                    "lastUpdateCheck",
+                    "errorMessage",
+                    "binaryPath",
+                ] {
+                    tool.as_object_mut()
+                        .unwrap()
+                        .entry(field)
+                        .or_insert(Value::Null);
+                }
+            }
+            Ok(Json(tools).into_response())
+        })
         .await
         .unwrap_or_else(internal)
 }
@@ -96,12 +119,7 @@ async fn install(
         };
         // These handlers are stored as data. The Rust process does not evaluate user JavaScript.
         db.execute("INSERT INTO skills(id,api_key_id,name,version,description,schema,handler,enabled) VALUES(?,?,?,?,?,?,?,1)",params![id,owner,name,version,data["description"].as_str(),schema.to_string(),handler])?;
-        let mut response = json!({"success":true,"id":id});
-        if !market {
-            response["executionSupported"] =
-                json!(matches!(handler, "file_write" | "file_read" | "web_search"));
-        }
-        Ok(Json(response).into_response())
+        Ok(Json(json!({"success":true,"id":id})).into_response())
     };
     app.store.run(action).await.unwrap_or_else(internal)
 }

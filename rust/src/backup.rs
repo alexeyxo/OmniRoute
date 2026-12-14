@@ -388,7 +388,7 @@ fn portable(db: &Connection, secrets: &Secrets) -> Result<Value> {
         normalize_key(key, secrets)?;
     }
     Ok(
-        json!({"settings":settings,"providerConnections":accounts,"providerNodes":native::rows(db,"SELECT * FROM provider_nodes",[])?,"combos":dashboard::combo_rows(db)?,"apiKeys":keys,"_meta":{"exportedAt":chrono::Utc::now(),"version":"omniroute-rust-v1","credentials":"encrypted"}}),
+        json!({"teams":native::rows(db,"SELECT * FROM teams ORDER BY name COLLATE NOCASE",[])?,"apiKeyBillingTeamHistory":native::rows(db,"SELECT * FROM api_key_billing_team_history ORDER BY valid_from",[])?,"settings":settings,"providerConnections":accounts,"providerNodes":native::rows(db,"SELECT * FROM provider_nodes",[])?,"combos":dashboard::combo_rows(db)?,"apiKeys":keys,"_meta":{"exportedAt":chrono::Utc::now(),"version":"omniroute-rust-v1","credentials":"encrypted"}}),
     )
 }
 fn portable_setting(key: &str, value: &Value) -> bool {

@@ -10,6 +10,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isDeepStrictEqual as equal } from "node:util";
 import { paired, registry, trackRust } from "./rust-evidence.mjs";
+import projections from "./rust-server-values.mjs";
+import { management, editor } from "./rust-server-workflows.mjs";
 import { upstream } from "../../rust/tests/stage-one/index.mjs";
 
 const temp = await realpath(await mkdtemp(join(tmpdir(), "omni-contracts-")));
@@ -21,7 +23,9 @@ const listen = async (server) => {
   await once(server, "listening");
   return server.address().port;
 };
+let modelReads = 0;
 const fixture = createServer(async (req, res) => {
+  if (req.url.endsWith("/models")) modelReads++;
   if (req.url === "/v1/chat/completions") {
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -183,6 +187,18 @@ let exact = 0,
   issues = 0;
 try {
   const sides = [await start(false), await start(true)];
+  // Startup schedules the first quota scan asynchronously. Compare both stores
+  // after the scan, including its timestamp in /settings on each side.
+  await Promise.all(
+    sides.map(async (send) => {
+      for (let i = 0; i < 100; i++) {
+        const { status, value } = await send("/api/usage/provider-limits", "GET");
+        if (status === 200 && Number.isFinite(Date.parse(value.lastAutoSyncAt))) return;
+        await delay(150);
+      }
+      assert.fail("Initial provider limit sync did not finish");
+    })
+  );
   async function check(method, path, body, projection) {
     const resolveSide = (v, i) => (typeof v === "function" ? v(i) : v);
     const paths = sides.map((_, i) => resolveSide(path, i));
@@ -191,6 +207,7 @@ try {
     const [ts, rs] = await Promise.all(
       sides.map((send, i) => send(paths[i], method, resolveSide(body, i)))
     );
+    projection ??= projections[method + " " + row.route];
     const same = equal(ts.value, rs.value);
     const left = projection && ts.status < 300 ? projection(ts.value) : shape(ts.value);
     const right = projection && rs.status < 300 ? projection(rs.value) : shape(rs.value);
@@ -386,9 +403,36 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
     )
   );
   await check("PATCH", providerPath, { isActive: true });
-  await get((i) => providerPath(i) + "/models");
-  await post((i) => providerPath(i) + "/test", {});
-  await post((i) => providerPath(i) + "/sync-models", {});
+  const readsBefore = modelReads;
+  const localModels = await get(
+    (i) => providerPath(i) + "/models",
+    (v) => [v.source, v.intentional, v.warning, v.models]
+  );
+  assert.equal(modelReads, readsBefore);
+  localModels.forEach((v, i) => {
+    assert.equal(v.connectionId, id(i));
+    assert.equal(v.provider, node(i));
+    assert.deepEqual(v.models, []);
+  });
+  await post(
+    (i) => providerPath(i) + "/test",
+    {},
+    (v) => [v.valid, v.warning, v.diagnosis, v.statusCode, v.refreshed]
+  );
+  for (const first of [true, false]) {
+    const changes = await post(
+      (i) => providerPath(i) + "/sync-models",
+      {},
+      ({ provider, ...rest }) => rest
+    );
+    for (const [i, v] of changes.entries()) {
+      assert.equal(v.provider, node(i));
+      assert.equal(v.syncedModels, 1);
+      if (first) assert.equal(v.importedModels[0].id, "example/model");
+      assert.equal(v.importedCount, Number(first));
+      assert.equal(v.logged, first);
+    }
+  }
   await post("/api/providers/test-batch", { mode: "all" });
   await post((i) => "/api/providers/" + id(i) + "/refresh", {});
   await post("/api/rate-limits", (i) => ({ connectionId: id(i), enabled: false }));
@@ -397,6 +441,11 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
     modelId: "vec",
     supportedEndpoints: ["embeddings"],
   }));
+  await put(
+    "/api/provider-models",
+    (i) => ({ provider: node(i), modelId: "vec", modelName: "Vector" }),
+    (v) => [v.model.id, v.model.name, v.model.supportedEndpoints]
+  );
   await check("PATCH", (i) => "/api/provider-models?provider=" + node(i), {
     modelIds: ["vec"],
     isHidden: true,
@@ -407,7 +456,13 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
   };
   const keys = await post("/api/keys", { name: "fixture" }, createdKey);
   const keyPath = (i) => "/api/keys/" + keys[i].id;
-  await get(keyPath);
+  for (const item of [
+    ...(await get(keyPath)),
+    ...(await get("/api/keys")).flatMap((v) => v.keys),
+  ]) {
+    assert(!("keyHash" in item || "keyPrefix" in item));
+    assert(!keys.some((k) => k.key === item.key));
+  }
   await get((i) => keyPath(i) + "/devices");
   const changed = await check("PATCH", keyPath, { name: "edited", allowedModels: ["bench/*"] });
   for (const result of changed) {
@@ -510,7 +565,13 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
     assert.equal(deltas(stream), "Привет");
     assert.match(stream, /response\.completed/);
   }
+  await editor({ get, post, keys, model, messages });
   const combo = await post("/api/combos", { name: "paired", models: [model] });
+  await post(
+    "/api/combos/reorder",
+    (i) => ({ comboIds: [combo[i].id] }),
+    (v) => v.combos.map((c) => c.name)
+  );
   await post("/api/combos/test", { comboName: "paired" });
   const mapping = await post("/api/model-combo-mappings", (i) => ({
     pattern: "pair-*",
@@ -655,6 +716,7 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
     "/api/auth/oidc/callback",
   ])
     await get(p);
+  await management({ get, post, put, del, check });
   await post("/api/auth/logout", {});
   await writeFile("target/server-differences.csv", differences.join("\n") + "\n");
   console.log({ exact, contracts, issues });

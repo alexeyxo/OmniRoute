@@ -260,7 +260,7 @@ pub async fn handle(State(app): State<App>, method: Method, headers: HeaderMap) 
             .as_ref()
             .map(|r| r.version.to_string())
             .unwrap_or_else(|_| "unavailable".into());
-        return Json(json!({"current":CURRENT,"latest":latest,"channel":if Release::portable(){"rust"}else{"source"},"autoUpdateSupported":release.is_ok(),"updateAvailable":release.as_ref().is_ok_and(|r|r.newer()),"autoUpdateError":release.err().map(|e|e.to_string())})).into_response();
+        return Json(json!({"installedVersion":null,"restartRequired":false,"updateCheckDisabled":release.is_err(),"manualUpdateCommand":null,"news":null,"releaseChannel":"latest","channels":{"latest":latest},"current":CURRENT,"latest":latest,"channel":if Release::portable(){"rust"}else{"source"},"autoUpdateSupported":release.is_ok(),"updateAvailable":release.as_ref().is_ok_and(|r|r.newer()),"autoUpdateError":release.err().map(|e|e.to_string())})).into_response();
     }
     let fail = |status: StatusCode, message: String| {
         (

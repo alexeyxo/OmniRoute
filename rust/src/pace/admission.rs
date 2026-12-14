@@ -82,7 +82,7 @@ impl Drop for Ticket {
     }
 }
 impl Admission {
-    fn stats(&self) -> Value {
+    pub(crate) fn stats(&self) -> Value {
         let book = self.0.lock().unwrap();
         let mut result = json!({});
         for (key, g) in &book.gates {

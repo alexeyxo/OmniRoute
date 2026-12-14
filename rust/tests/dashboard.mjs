@@ -369,7 +369,7 @@ try {
     assert.equal((await request(path + "/test", {})).valid, true);
     assert.equal((await request(path + "/sync-models", {})).syncedModels, 1);
     assert.equal(
-      (await request("/api/provider-models?provider=" + node.id)).models[0].id,
+      (await request("/api/synced-available-models?provider=" + node.id)).models[0].id,
       "synced"
     );
     const inbox = "/api/models/new";

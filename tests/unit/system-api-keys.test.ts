@@ -354,7 +354,16 @@ test("bound system key enforces current model policy and attributes native chat 
   const denied = await send("blocked");
   assert.equal(denied.status, 403);
   assert.match(await denied.text(), /model.*not allowed/i);
-  assert.equal(fetchMock.mock.callCount(), 0);
+  // Boot may probe loopback while the policy check runs. Only that specific
+  // GET is allowed before the authorized request, never an upstream dispatch.
+  for (const { arguments: args } of fetchMock.mock.calls) {
+    const [input, init] = args;
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    assert.equal(init?.method ?? (input instanceof Request ? input.method : "GET"), "GET");
+    assert.equal(url.hostname, "127.0.0.1");
+    assert.equal(url.pathname, "/api/providers/__readiness_probe__/models");
+  }
+  assert.equal(upstream.mock.callCount(), 0);
 
   await keys.updateApiKeyPermissions(key.id, { blockedModels: [], allowedModels: [model] });
   const allowed = await send("allowed");

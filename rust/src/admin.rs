@@ -89,6 +89,13 @@ async fn combos(State(app): State<App>) -> Response {
     }
 }
 async fn combo(State(app): State<App>, Path(id): Path<String>) -> Response {
+    if app.server.is_some() {
+        return app
+            .store
+            .run(move |db| combos::detail(db, &id))
+            .await
+            .unwrap_or_else(internal);
+    }
     match list(&app).await {
         Ok(rows) => rows
             .into_iter()

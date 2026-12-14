@@ -145,7 +145,7 @@ async fn order(State(app): State<App>) -> Response {
         Ok(Json(json!({"provider":{"order":items.into_iter().map(|s|s.0).collect::<Vec<_>>(),"allow_fallbacks":true},"generated_at":chrono::Utc::now().to_rfc3339(),"source":"omniroute-auto-combo"})).into_response())
     }).await.unwrap_or_else(internal)
 }
-fn names(tool: &str) -> &'static [&'static str] {
+pub(crate) fn names(tool: &str) -> &'static [&'static str] {
     match tool {
         "hermes-agent" => &[
             ".hermes/config.yaml",
@@ -395,6 +395,22 @@ fn change(tool: &str, old: &Files, data: &Value, port: u16) -> Result<Files> {
     out[0] = Some(serde_json::to_string_pretty(&v)?);
     Ok(out)
 }
+pub(crate) fn configuration_status(tool: &str) -> Result<&'static str> {
+    let files = paths(&cli_root()?, tool)?;
+    let Some(path) = files.first() else {
+        return Ok("unknown");
+    };
+    let Some(raw) = read(path)? else {
+        return Ok("not_configured");
+    };
+    let state = status(tool, path, Some(&raw))?;
+    Ok(match state["hasOmniRoute"].as_bool() {
+        Some(true) => "configured",
+        Some(false) => "not_configured",
+        None => "unknown",
+    })
+}
+
 fn status(tool: &str, path: &Path, raw: Option<&str>) -> Result<Value> {
     let mut result = agents::runtime(tool, if tool == "kilo" { "kilocode" } else { tool });
     result["settingsPath"] = json!(path);
@@ -681,11 +697,19 @@ async fn handle(
                 return Ok(json!({"profiles":records}));
             }
             if tool.is_empty() {
-                let mut groups: BTreeMap<String, Vec<Value>> =
-                    ["claude", "codex", "droid", "openclaw", "cline", "kilo"]
-                        .into_iter()
-                        .map(|k| (k.to_owned(), vec![]))
-                        .collect();
+                let mut groups: BTreeMap<String, Vec<Value>> = [
+                    "claude",
+                    "codex",
+                    "droid",
+                    "openclaw",
+                    "cline",
+                    "kilo",
+                    "qwen",
+                    "grok-build",
+                ]
+                .into_iter()
+                .map(|k| (k.to_owned(), vec![]))
+                .collect();
                 for entry in records {
                     groups
                         .entry(entry["tool"].as_str().unwrap_or_default().into())

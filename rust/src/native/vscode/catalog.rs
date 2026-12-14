@@ -136,9 +136,21 @@ fn entries(rows: Vec<Value>, raw: bool, base: &str) -> Vec<Value> {
             continue;
         }
         let meta = &META["models"][id];
-        let fallback = [
+        let mut fallback = vec![
             json!({"id":id,"name":row["root"].as_str().unwrap_or(id),"family":id.rsplit('/').next()}),
         ];
+        if raw
+            && meta.is_null()
+            && supports_reasoning(id, meta)
+            && !id.rsplit_once('-').is_some_and(|(_, suffix)| {
+                matches!(suffix, "low" | "medium" | "high" | "xhigh" | "none")
+            })
+        {
+            for effort in ["low", "medium", "high", "xhigh"] {
+                let variant = format!("{id}-{effort}");
+                fallback.push(json!({"id":variant,"name":variant,"family":id.rsplit('/').next()}));
+            }
+        }
         for variant in meta[if raw { "raw" } else { "grouped" }]
             .as_array()
             .map_or(fallback.as_slice(), Vec::as_slice)

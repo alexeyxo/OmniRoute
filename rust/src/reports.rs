@@ -112,6 +112,11 @@ pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value
         }
     }
     if history {
+        let cache=rows(db,&format!("SELECT sum(tokens_cache_read) cached,count(*)=count(tokens_cache_read) complete {SOURCE}"),[since])?.pop().unwrap();
+        result["totalCachedInputTokens"] = cache["cached"].clone();
+        result["totalCachedInputTokensComplete"] = json!(cache["complete"] == 1);
+        result["estimated"] = json!(false);
+        result["unknownEvidence"] = json!(false);
         result["totalPromptTokens"] = sum["promptTokens"].clone();
         result["totalCompletionTokens"] = sum["completionTokens"].clone();
         result["totalRequests"] = sum["requests"].clone();
@@ -161,12 +166,14 @@ pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value
     }
     sum["streak"] = streak.into();
     let mut weekly = vec![];
+    let mut counts = Vec::new();
     for (i, day) in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
         .iter()
         .enumerate()
     {
-        let mut r=rows(db,&format!("SELECT coalesce(sum(tokens_input+tokens_output),0) total_tokens,coalesce(sum(tokens_input+tokens_output)/count(distinct date(timestamp)),0) avg_tokens {SOURCE} AND strftime('%w',timestamp)=?2"),params![since,i.to_string()])?.pop().unwrap();
+        let mut r=rows(db,&format!("SELECT count(*) requests,coalesce(sum(tokens_input+tokens_output),0) total_tokens,coalesce(round(avg(tokens_input+tokens_output)),0) avg_tokens {SOURCE} AND strftime('%w',timestamp)=?2"),params![since,i.to_string()])?.pop().unwrap();
         r["day"] = json!(day);
+        counts.push(r.as_object_mut().unwrap().remove("requests").unwrap());
         weekly.push(r);
     }
     result["modelNames"] = json!(
@@ -180,6 +187,24 @@ pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value
     result["dailyTrend"] = json!(daily);
     result["dailyByModel"] = json!(by_day.into_values().collect::<Vec<_>>());
     result["activityMap"] = activity;
+    result["byServiceTier"] = json!(rows(
+        db,
+        &format!(
+            "SELECT coalesce(nullif(u.service_tier,''),'standard') service_tier,{TOTALS} {SOURCE} GROUP BY 1 ORDER BY total_tokens DESC"
+        ),
+        [since]
+    )?);
+    result["errorBreakdown"] = json!(rows(
+        db,
+        &format!(
+            "SELECT coalesce(u.error_code,'unknown') type,count(*) count {SOURCE} AND u.success=0 GROUP BY 1 ORDER BY 2 DESC"
+        ),
+        [since]
+    )?);
+    result["hasUtcRollups"] = json!(false);
+    result["includesFlatRateEstimates"] = json!(false);
+    result["weeklyCounts"] = json!(counts);
+    result["weeklyTokens"] = json!(weekly.iter().map(|r| &r["totalTokens"]).collect::<Vec<_>>());
     result["weeklyPattern"] = json!(weekly);
     result["summary"] = sum;
     Ok(result)
@@ -258,6 +283,15 @@ async fn report(
     uri: axum::http::Uri,
     Query(q): Query<QueryMap>,
 ) -> Response {
+    let uptime = app
+        .server
+        .as_ref()
+        .map_or(0, |s| s.started.elapsed().as_secs());
+    let pace = if uri.path() == "/api/sessions" {
+        app.server.as_ref().unwrap().pace.overview().await
+    } else {
+        Value::Null
+    };
     let search_cache = if uri.path() == "/api/search/stats" {
         app.server.as_ref().unwrap().search.stats().await
     } else {
@@ -289,7 +323,7 @@ async fn report(
                 let mut total = 0;
                 for row in rows(
                     db,
-                    "SELECT provider,count(*) count,count(*)*1.0/sum(count(*)) OVER() share FROM (SELECT provider FROM usage_history WHERE provider IS NOT NULL AND unixepoch(timestamp)>unixepoch()-3600 ORDER BY id DESC LIMIT 100) GROUP BY provider",
+                    "SELECT provider,count(*) count,count(*)*1.0/sum(count(*)) OVER() share FROM (SELECT provider FROM usage_history WHERE provider IS NOT NULL AND unixepoch(timestamp)>unixepoch()-3600 ORDER BY id DESC LIMIT 200) GROUP BY provider",
                     [],
                 )? {
                     let id = row["provider"].as_str().unwrap().to_owned();
@@ -297,9 +331,22 @@ async fn report(
                     score -= row["share"].as_f64().unwrap().powi(2);
                     providers[id] = row;
                 }
-                json!({"score":score,"totalRequests":total,"providers":providers,"windowSize":100,"ttlMs":3600000})
+                json!({"score":score,"totalRequests":total,"providers":providers,"windowSize":200,"ttlMs":3600000})
             }
-            "/api/telemetry/summary" => telemetry(db, number("windowMs", 300000))?,
+            "/api/telemetry/summary" => {
+                let mut summary = telemetry_with_average(db, number("windowMs", 300000))?;
+                native::observability::enrich(db, &mut summary, uptime)?;
+                summary["totalRequests"] = summary["count"].clone();
+                summary["avgLatencyMs"] = summary["avg"].clone();
+                summary["errorRate"] = json!(
+                    100.0
+                        * summary["quotaMonitor"]["errors"]
+                            .as_f64()
+                            .unwrap_or_default()
+                        / summary["count"].as_f64().unwrap_or_default().max(1.)
+                );
+                summary
+            }
             "/api/usage/call-logs" => calls::list(db, &q, limit)?,
             "/api/usage/request-logs" | "/api/usage/logs" => json!(rows(
                 db,
@@ -332,7 +379,23 @@ async fn report(
                     let id = s["apiKeyId"].as_str().unwrap();
                     keys[id] = json!(keys[id].as_u64().unwrap_or(0) + 1);
                 }
-                json!({"sessions":sessions,"count":sessions.len(),"byApiKey":keys})
+                let exclusive=rows(db,"SELECT 'lease:'||l.connection_id session_id,NULL age_ms,l.connection_id,coalesce(nullif(c.display_name,''),c.name) connection_name,
+                    (SELECT count(*) FROM usage_history u WHERE u.connection_id=l.connection_id AND julianday(u.timestamp)>=julianday(l.acquired_at)) request_count
+                    FROM exclusive_connection_leases l LEFT JOIN provider_connections c ON c.id=l.connection_id WHERE l.state='ACTIVE' AND julianday(l.expires_at)>julianday('now')",[])?;
+                let exclusive: Vec<_> = exclusive
+                    .into_iter()
+                    .map(|mut row| {
+                        row["leaseBacked"] = json!(true);
+                        row["active"] = json!(
+                            pace[row["connectionId"].as_str().unwrap()]["running"]
+                                .as_u64()
+                                .unwrap_or_default()
+                                > 0
+                        );
+                        row
+                    })
+                    .collect();
+                json!({"sessions":sessions,"count":sessions.len(),"byApiKey":keys,"exclusiveSessions":exclusive})
             }
             "/api/combos/metrics" => {
                 let mut m = combo_metrics(db)?;
@@ -565,7 +628,15 @@ async fn refresh(State(app): State<App>, uri: axum::http::Uri) -> Response {
 }
 
 pub fn prompt_metrics(db: &Connection) -> Result<Value> {
-    let mut prompt=rows(db,"SELECT count(*) total_requests,count(*) FILTER(WHERE tokens_cache_read>0 OR tokens_cache_creation>0) requests_with_cache_control,coalesce(sum(tokens_input) FILTER(WHERE tokens_cache_read>0 OR tokens_cache_creation>0),0) total_input_tokens,coalesce(sum(tokens_cache_read),0) total_cached_tokens,coalesce(sum(tokens_cache_creation),0) total_cache_creation_tokens FROM usage_history WHERE id>coalesce((SELECT CAST(value AS INTEGER) FROM key_value WHERE namespace='metricReset' AND key='prompt'),0)",[])?.pop().unwrap();
+    let mut prompt=rows(db,"SELECT count(*) total_requests,count(*) FILTER(WHERE tokens_cache_read>0 OR tokens_cache_creation>0) requests_with_cache_control,coalesce(sum(tokens_input) FILTER(WHERE tokens_cache_read>0 OR tokens_cache_creation>0),0) total_input_tokens,sum(tokens_cache_read) total_cached_tokens,sum(tokens_cache_creation) total_cache_creation_tokens,count(tokens_cache_read) reads,count(tokens_cache_creation) writes FROM usage_history WHERE id>coalesce((SELECT CAST(value AS INTEGER) FROM key_value WHERE namespace='metricReset' AND key='prompt'),0)",[])?.pop().unwrap();
+    // SQL SUM on an empty window is unknown. Keep null on the wire.
+    for key in ["totalCachedTokens", "totalCacheCreationTokens"] {
+        prompt
+            .as_object_mut()
+            .unwrap()
+            .entry(key)
+            .or_insert(Value::Null);
+    }
     prompt["byProvider"] = cache::by_provider(db)?;
     prompt["byStrategy"] = if prompt["requestsWithCacheControl"].as_i64().unwrap_or(0) > 0 {
         json!({"direct":{"requests":prompt["requestsWithCacheControl"],"inputTokens":prompt["totalInputTokens"],"cachedTokens":prompt["totalCachedTokens"],"cacheCreationTokens":prompt["totalCacheCreationTokens"]}})
@@ -575,6 +646,17 @@ pub fn prompt_metrics(db: &Connection) -> Result<Value> {
     prompt["tokensSaved"] = prompt["totalCachedTokens"].clone();
     let saved = prompt["tokensSaved"].as_f64().unwrap_or_default();
     prompt["estimatedCostSaved"] = json!((saved / 1_000_000.0 * 3.0 * 0.9 * 100.0).round() / 100.0);
+    let reads = prompt["reads"] == prompt["totalRequests"];
+    let writes = prompt["writes"] == prompt["totalRequests"];
+    prompt.as_object_mut().unwrap().remove("reads");
+    prompt.as_object_mut().unwrap().remove("writes");
+    prompt["estimated"] = json!(false);
+    prompt["totalCachedTokensComplete"] = json!(reads);
+    prompt["totalCacheCreationTokensComplete"] = json!(writes);
+    prompt["savingsComplete"] = json!(reads && writes);
+    if prompt["tokensSaved"].is_null() {
+        prompt["estimatedCostSaved"] = Value::Null;
+    }
     prompt["lastUpdated"] = json!(chrono::Utc::now());
     Ok(prompt)
 }

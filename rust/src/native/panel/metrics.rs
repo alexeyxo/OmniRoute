@@ -282,3 +282,8 @@ pub(super) fn system(db: &Connection, i: &Input) -> Result<Response> {
     )
         .into_response())
 }
+
+pub(crate) fn memory_usage() -> Value {
+    let m = sample();
+    json!({"rss":m.rss,"heapUsed":m.heap,"heapTotal":m.heap_capacity,"external":0,"arrayBuffers":0})
+}

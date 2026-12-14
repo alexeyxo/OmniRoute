@@ -1,4 +1,5 @@
 mod chatgpt;
+mod completions;
 mod transcription;
 use super::*;
 use crate::{
@@ -147,14 +148,25 @@ pub fn forward(
 ) -> futures_util::future::BoxFuture<'static, Response> {
     Box::pin(async move {
         let mut trace = None;
-        let mut response = forward_inner(&state.0, req, &mut trace).await;
+        let mut legacy = None;
+        let mut response = forward_inner(&state.0, req, &mut trace, &mut legacy).await;
+        if let Some(model) = legacy
+            && response.status().is_success()
+        {
+            response = completions::convert(response, model).await;
+        }
         if let (Some(trace), Some(server)) = (trace, &state.0.server) {
             trace.finish(&server.combo_traces, &mut response);
         }
         response
     })
 }
-async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -> Response {
+async fn forward_inner(
+    gateway: &App,
+    req: Request,
+    trace: &mut Option<Trace>,
+    legacy: &mut Option<String>,
+) -> Response {
     let app = gateway.clone();
     let preview = req.extensions().get::<TranslatorPreview>().is_some();
     let compression_header = req
@@ -289,6 +301,9 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             Ok(n) => Json(json!({"input_tokens":n,"source":"local"})).into_response(),
             Err(e) => internal(e.into()),
         };
+    }
+    if *endpoint == "completions" && !preview {
+        *legacy = body["model"].as_str().map(str::to_owned);
     }
     let validation = normalize(endpoint, &mut body);
     if pin.is_some()

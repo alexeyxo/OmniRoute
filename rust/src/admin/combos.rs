@@ -71,6 +71,49 @@ pub(crate) fn rows(db: &Connection) -> Result<Vec<Value>> {
     }
     Ok(all)
 }
+pub(super) fn detail(db: &Connection, id: &str) -> Result<Response> {
+    use rusqlite::OptionalExtension;
+    let Some(mut v) = rows(db)?.into_iter().find(|v| v["id"] == id) else {
+        return Ok(super::missing());
+    };
+    let inventory = builder::Models::load(db)?;
+    let mut hidden = vec![];
+    let mut batch = vec![];
+    let mut labels = json!({});
+    for step in items(&v["models"]) {
+        for cid in step["connectionId"].as_str().into_iter().chain(
+            items(&step["allowedConnectionIds"])
+                .iter()
+                .filter_map(Value::as_str),
+        ) {
+            if let Some(Some(label))=db.query_row("SELECT coalesce(nullif(display_name,''),name) FROM provider_connections WHERE id=?",[cid],|r|r.get::<_,Option<String>>(0)).optional()?{labels[cid]=json!(label);}
+        }
+        let Some((prefix, model)) = step["model"].as_str().and_then(|s| s.split_once('/')) else {
+            continue;
+        };
+        let provider = step["providerId"].as_str().unwrap_or(prefix);
+        let endpoint = step["endpoint"].as_str().unwrap_or("chat");
+        let member = json!({"stepId":step["id"],"model":step["model"],"endpoint":endpoint});
+        if inventory.hidden(provider, model, endpoint) {
+            hidden.push(member.clone());
+        }
+        if matches!(provider, "cheaperinference" | "cinf")
+            && model.ends_with("-batch")
+            && !inventory.synced.iter().any(|(key, models)| {
+                key.split(':').next() == Some(provider)
+                    && items(models)
+                        .iter()
+                        .any(|m| m["id"] == model && m["supportedInApi"] == true)
+            })
+        {
+            batch.push(member);
+        }
+    }
+    v["hiddenMembers"] = json!(hidden);
+    v["batchOnlyMembers"] = json!(batch);
+    v["connectionLabels"] = labels;
+    Ok(Json(v).into_response())
+}
 fn insert(db: &Connection, mut combo: Value) -> Result<Value> {
     let order: i64 = db.query_row(
         "SELECT COALESCE(MAX(sort_order),0)+1 FROM combos",

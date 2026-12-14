@@ -21,7 +21,7 @@ import { getConsistentMachineId } from "@/shared/utils/machineId";
 import { syncKeysToCloudIfEnabled } from "@/lib/api/keyCloudSync";
 import { createKeySchema } from "@/shared/validation/schemas";
 import { isValidationFailure, validateBody } from "@/shared/validation/helpers";
-import { isApiKeyRevealEnabled, maskStoredApiKey } from "@/lib/apiKeyExposure";
+import { isApiKeyRevealEnabled, maskStoredApiKey, publicKeyFields } from "@/lib/apiKeyExposure";
 import {
   requireCredentialForManagementScopedKey,
   requireManagementAuth,
@@ -84,7 +84,7 @@ export async function GET(request: Request) {
     const total = getApiKeysCount();
     const keys = await getApiKeys(dbLimit, offset);
     const maskedKeys = keys.map((k) => ({
-      ...k,
+      ...publicKeyFields(k),
       ...getApiKeySelfServiceSettings(typeof k.id === "string" ? k.id : ""),
       key: maskStoredApiKey(k.key),
     }));

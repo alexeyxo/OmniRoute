@@ -16,7 +16,7 @@ mod hooks;
 mod imports;
 mod integrations;
 mod launch;
-mod metrics;
+pub(crate) mod metrics;
 mod network;
 mod observations;
 mod operations;

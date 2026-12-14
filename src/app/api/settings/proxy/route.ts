@@ -133,6 +133,39 @@ function normalizeAndValidateProxyMap(
   return normalizedMap;
 }
 
+function publicProxyResponse(value: unknown) {
+  // Serialize a copy. The configuration cache must retain the usable credential.
+  const body = JSON.stringify(value, (key, field) =>
+    key === "password" && typeof field === "string" && field ? "***" : field
+  );
+  return new Response(body, { headers: { "Content-Type": "application/json" } });
+}
+
+async function preserveMaskedPasswords(body: UpdateProxyConfigInput) {
+  const restore = async (
+    proxy: ProxyConfigInput | null | undefined,
+    level: string,
+    id: string | null
+  ) => {
+    if (proxy?.password !== "***") return;
+    const previous = await getProxyForLevel(level, id);
+    if (previous && typeof previous === "object" && typeof previous.password === "string") {
+      proxy.password = previous.password;
+    } else {
+      delete proxy.password;
+    }
+  };
+  await restore(body.proxy, body.level ?? "global", body.id ?? null);
+  await restore(body.global, "global", null);
+  for (const [field, level] of [
+    ["providers", "provider"],
+    ["combos", "combo"],
+    ["keys", "key"],
+  ] as const) {
+    for (const [id, proxy] of Object.entries(body[field] ?? {})) await restore(proxy, level, id);
+  }
+}
+
 function normalizeProxyPayload(body: UpdateProxyConfigInput): UpdateProxyConfigInput {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw createInvalidProxyError("Request body must be an object");
@@ -187,7 +220,7 @@ async function resolveProxyBatch(ids: string[]): Promise<Response> {
       }
     })
   );
-  return Response.json({ results: Object.fromEntries(results) });
+  return publicProxyResponse({ results: Object.fromEntries(results) });
 }
 
 /**
@@ -220,13 +253,13 @@ async function readProxyConfig(request: Request): Promise<Response> {
     // Resolve effective proxy for a connection
     if (resolveId) {
       const result = await resolveProxyForConnection(resolveId);
-      return Response.json(result);
+      return publicProxyResponse(result);
     }
 
     if (level) {
       const proxyData = await getRegistryProxyForLevel(level, id);
       if (proxyData) {
-        return Response.json({
+        return publicProxyResponse({
           level,
           id: level === "global" ? null : id,
           proxy: toProxyConfig(proxyData),
@@ -234,7 +267,7 @@ async function readProxyConfig(request: Request): Promise<Response> {
       }
 
       const proxy = await getProxyForLevel(level, id);
-      return Response.json({ level, id, proxy });
+      return publicProxyResponse({ level, id, proxy });
     }
 
     // Get full config
@@ -258,7 +291,7 @@ async function readProxyConfig(request: Request): Promise<Response> {
         config.providers[result.scopeId] = toProxyConfig(result.proxyData);
       }
     }
-    return Response.json(config);
+    return publicProxyResponse(config);
   } catch (error) {
     return createErrorResponseFromUnknown(error, "Failed to load proxy config");
   }
@@ -295,9 +328,10 @@ export async function PUT(request: Request) {
     }
     const body = validation.data;
     const normalizedBody = normalizeProxyPayload(body);
+    await preserveMaskedPasswords(normalizedBody);
     const updated = await setProxyConfig(normalizedBody);
     clearDispatcherCache();
-    return Response.json(updated);
+    return publicProxyResponse(updated);
   } catch (error) {
     const routeError = toApiRouteError(error);
     const status = Number(routeError.status) || 500;
@@ -330,7 +364,7 @@ export async function DELETE(request: Request) {
 
     const updated = await deleteProxyForLevel(level, id);
     clearDispatcherCache();
-    return Response.json(updated);
+    return publicProxyResponse(updated);
   } catch (error) {
     return createErrorResponseFromUnknown(error, "Failed to delete proxy");
   }

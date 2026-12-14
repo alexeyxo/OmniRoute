@@ -244,7 +244,7 @@ export async function contracts({ request, root, cookie, provider, data: dir }) 
       handlerCode: name,
       schema: {},
     });
-    assert.equal(installed.executionSupported, true);
+    assert.deepEqual(installed, { success: true, id: installed.id });
     skills.push(installed.id);
   }
   const input = { path: "local.txt", content: "private skill test" };

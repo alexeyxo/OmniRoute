@@ -1,5 +1,6 @@
 mod deprecated;
 pub(crate) mod inbox;
+mod inventory;
 pub(crate) mod models;
 mod rankings;
 use super::*;
@@ -70,6 +71,7 @@ pub async fn probe(
         }
     };
     let path = uri.path();
+    let started = std::time::Instant::now();
     let validate = path.ends_with("/validate");
     let sync = path.ends_with("/sync-models");
     let test = path.ends_with("/test");
@@ -162,6 +164,37 @@ pub async fn probe(
             .collect::<Vec<_>>();
         return Json(json!({"ok":true,"provider":"kiro","models":models,"syncedModels":0,"source":"registry"})).into_response();
     }
+    let refresh = uri.query().is_some_and(|s| {
+        s.split('&').any(|field| {
+            matches!(
+                field,
+                "refresh=true" | "preview=true" | "refresh=1" | "preview=1"
+            )
+        })
+    });
+    if !test
+        && !sync
+        && !validate
+        && !refresh
+        && (provider.id.starts_with("openai-compatible-")
+            || provider.id.starts_with("anthropic-compatible-"))
+    {
+        let id = provider.id.clone();
+        let connection = provider.connection.clone().unwrap_or_default();
+        let cached=app.store.run(move|db|{
+            let auto:bool=db.query_row("SELECT CASE WHEN json_valid(provider_specific_data) THEN coalesce(json_extract(provider_specific_data,'$.autoFetchModels'),0) ELSE 0 END FROM provider_connections WHERE id=?",[&connection],|r|r.get(0))?;
+            if auto{return Ok(None)}
+            let key=format!("{id}:{connection}");
+            let models=dashboard::values(db,"syncedAvailableModels")?.remove(&key).unwrap_or(json!([]));
+            let cached=models.as_array().is_some_and(|a|!a.is_empty());
+            Ok(Some(json!({"provider":id,"connectionId":connection,"models":models,"source":if cached{"cache"}else{"local_catalog"},"intentional":true,"warning":if cached{"Auto-fetch disabled — using cached catalog"}else{"Auto-fetch disabled — no cached models available"}})))
+        }).await;
+        match cached {
+            Ok(Some(v)) => return Json(v).into_response(),
+            Err(e) => return internal(e),
+            _ => {}
+        }
+    }
     let model_path = provider
         .models_path
         .as_deref()
@@ -202,6 +235,16 @@ pub async fn probe(
                 Ok(())
             }).await{return internal(e)}
         }
+        if test {
+            let status = result
+                .as_ref()
+                .ok()
+                .filter(|r| !r.status().is_success())
+                .map(|r| r.status().as_u16());
+            return Json(json!({"valid":ok,"error":message,"warning":null,"refreshed":false,
+              "diagnosis":{"type":if ok{"ok"}else if matches!(status,Some(401|403)){"auth"}else{"upstream"},"source":"upstream","message":message,"code":status},
+              "latencyMs":started.elapsed().as_millis(),"statusCode":status,"runtime":null,"testedAt":chrono::Utc::now()})).into_response();
+        }
         if path == "/api/provider-nodes/validate" {
             return Json(json!({"valid":ok,"error":message})).into_response();
         }
@@ -231,36 +274,21 @@ pub async fn probe(
             Some(json!({"id":id,"name":m["name"].as_str().unwrap_or(id),"source":"sync"}))
         })
         .collect();
+    let id = provider.id;
+    let connection = provider.connection.unwrap_or_default();
     if sync {
-        let id = provider.id.clone();
-        let list = models.clone();
-        let observed = items.clone();
-        if let Err(e) = app
+        let items = items.clone();
+        let free = data["importFreeOnly"] == true;
+        return app
             .store
             .run(move |db| {
-                let tx = db.unchecked_transaction()?;
-                let mut old: Vec<Value> = serde_json::from_value(
-                    dashboard::values(&tx, "customModels")?
-                        .remove(&id)
-                        .unwrap_or(json!([])),
-                )?;
-                old.retain(|m| m["source"] != "sync" || m["isHidden"] == true);
-                for item in list {
-                    if !old.iter().any(|m| m["id"] == item["id"]) {
-                        old.push(item)
-                    }
-                }
-                native::put(&tx, "customModels", &id, &json!(old))?;
-                inbox::observe(&tx, &id, &observed)?;
-                tx.commit()?;
-                Ok(())
+                Ok(Json(inventory::sync(db, &id, &connection, &items, free)?).into_response())
             })
             .await
-        {
-            return internal(e);
-        }
+            .unwrap_or_else(internal);
     }
-    Json(json!({"ok":true,"provider":provider.id,"models":models,"syncedModels":if sync{models.len()}else{0}})).into_response()
+    Json(json!({"provider":id,"connectionId":connection,"models":models,"source":"api"}))
+        .into_response()
 }
 
 pub async fn media(
