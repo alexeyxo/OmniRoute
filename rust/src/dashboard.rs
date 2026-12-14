@@ -155,6 +155,7 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
     }
     let reset =
         |kind: &str| crate::resilience::reset_ms(crate::resilience::profile(&settings, kind));
+    let auto_protect = crate::pace::auto_enabled(&settings);
     let mut providers = vec![];
     let concurrency = if native {
         "c.max_concurrent,c.rate_limit_overrides_json"
@@ -312,7 +313,13 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
             .get::<_, Option<String>>(13)?
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or(Value::Null);
-        provider.paced = !oauth || row.get::<_, Option<bool>>(10)?.unwrap_or(false);
+        // The provider query already filters for active connections.
+        provider.paced = crate::pace::protected(
+            &provider.id,
+            row.get::<_, Option<bool>>(10)?.unwrap_or(false),
+            true,
+            auto_protect,
+        );
         provider.chat_path = chat_path;
         provider.models_path = models_path;
         provider.responses_only = responses_only;

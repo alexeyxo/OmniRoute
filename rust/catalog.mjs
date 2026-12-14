@@ -44,7 +44,7 @@ else writeFileSync(path, output);
 // Resolve registry aliases before fallbacks, just as the provider-scoped route does.
 const registry = await import("../open-sse/config/providerRegistry.ts");
 const audio = await import("../open-sse/config/audioRegistry.ts");
-const { REGISTRY, getRegistryEntry } = registry.default ?? registry;
+const { REGISTRY, getRegistryEntry, getProviderCategory } = registry.default ?? registry;
 const { getSpeechProviderForConnection } = audio.default ?? audio;
 const { getProviderById, getProviderByAlias } = providers.default ?? providers;
 const index = {};
@@ -54,6 +54,14 @@ const keys = new Set([
   ...Object.values(REGISTRY).map((row) => row.alias),
   ...Object.values(AI_PROVIDERS).map((row) => row.alias),
 ]);
+// Unknown providers default to the API-key category. Capture exceptions,
+// including aliases, from the same registry used by automatic queue protection.
+const oauthPath = new URL("./schema/queue-oauth.json", import.meta.url);
+const oauth = [...keys].filter((key) => key && getProviderCategory(key) === "oauth").sort();
+const oauthJson = JSON.stringify(oauth, null, 2) + "\n";
+if (process.argv.includes("--check")) assert.equal(readFileSync(oauthPath, "utf8"), oauthJson);
+else writeFileSync(oauthPath, oauthJson);
+
 for (const key of [...keys].filter(Boolean).sort()) {
   const entry = getRegistryEntry(key) ?? getProviderById(key) ?? getProviderByAlias(key);
   if (!entry?.id) continue;

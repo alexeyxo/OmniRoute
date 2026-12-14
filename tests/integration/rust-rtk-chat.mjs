@@ -70,9 +70,37 @@ export async function chatChecks(base, cookie) {
       name: "test",
       apiKey: "loopback-fixture",
     });
-    // This isolated compression/history fixture exceeds a minute of default
-    // provider allowance. Keep pacing tests separate from transcript checks.
-    await send("/api/rate-limits", { connectionId: connection.id, enabled: false });
+    // This isolated fixture exceeds a minute of default provider allowance.
+    // Exercise the dashboard switch while a limiter already exists, then
+    // leave automatic pacing off for the remaining transcript checks.
+    const status = async (origin = base) => {
+      const response = await fetch(origin + "/api/rate-limits", { headers: { cookie } });
+      assert.equal(response.status, 200);
+      return (await response.json()).connections.find((row) => row.connectionId === connection.id);
+    };
+    const automatic = async (enabled) => {
+      await send(
+        "/api/resilience",
+        { requestQueue: { autoEnableApiKeyProviders: enabled } },
+        "PATCH"
+      );
+      assert.equal((await status()).enabled, enabled, "automatic pacing " + enabled);
+    };
+    const probe = (content) =>
+      send("/v1/chat/completions", {
+        model: "localrtk/demo",
+        messages: [{ role: "user", content }],
+      });
+    await probe("initial pace check");
+    assert.equal((await status()).active, true);
+    await automatic(false);
+    await probe("unpaced check");
+    assert.equal((await status()).active, false);
+    await automatic(true);
+    await probe("paced again");
+    assert.equal((await status()).active, true);
+    await automatic(false);
+    console.log("Live automatic pacing settings passed");
     const settings = (patch) => send("/api/settings/compression", patch, "PUT");
     const config = { customFiltersEnabled: false, enabled: true, intensity: "standard" };
     const text =
@@ -297,6 +325,7 @@ export async function chatChecks(base, cookie) {
     await compare(result(), "engine:rtk", false);
     console.log(checks + " RTK requests verified at loopback provider");
     return async (origin) => {
+      assert.equal((await status(origin)).enabled, false, "automatic pacing after restart");
       await verifyConversations(origin);
       await verifyRestart(origin);
     };

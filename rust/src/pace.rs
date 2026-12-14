@@ -10,6 +10,42 @@ use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore},
     time::Instant,
 };
+// Mirrors open-sse/services/rateLimitManager/autoProtection.ts. Registry
+// category (including aliases), rather than the credential type, decides
+// which active providers qualify for automatic protection.
+pub(crate) fn auto_enabled(settings: &std::collections::BTreeMap<String, Value>) -> bool {
+    let configured = settings
+        .get("resilienceSettings")
+        .and_then(|v| v["requestQueue"]["autoEnableApiKeyProviders"].as_bool())
+        .unwrap_or(true);
+    resolve_auto(
+        configured,
+        std::env::var("RATE_LIMIT_AUTO_ENABLE").ok().as_deref(),
+    )
+}
+
+fn resolve_auto(configured: bool, flag: Option<&str>) -> bool {
+    match flag
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "false" | "0" | "off" => false,
+        "true" | "1" | "on" => true,
+        _ => configured,
+    }
+}
+
+pub(crate) fn protected(provider: &str, explicit: bool, active: bool, auto: bool) -> bool {
+    static OAUTH: std::sync::LazyLock<std::collections::HashSet<String>> =
+        std::sync::LazyLock::new(|| {
+            serde_json::from_str(include_str!("../schema/queue-oauth.json"))
+                .expect("provider queue categories")
+        });
+    explicit || (auto && active && !OAUTH.contains(provider))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Rate {
     rpm: u32,
@@ -113,9 +149,17 @@ impl Limits {
         let rate = Rate::read(defaults);
         let gate = {
             let mut map = self.0.lock().await;
+            // A policy-off decision is not a manual toggle. Do not cache it
+            // as None, or a later policy change cannot re-enable this gate.
+            if !enabled {
+                if map.get(id).is_some_and(Option::is_some) {
+                    map.remove(id);
+                }
+                return Ok(None);
+            }
             let current = map
                 .entry(id.into())
-                .or_insert_with(|| enabled.then(|| Arc::new(Gate::new(rate))));
+                .or_insert_with(|| Some(Arc::new(Gate::new(rate))));
             if current.as_ref().is_some_and(|g| g.rate != rate) {
                 *current = Some(Arc::new(Gate::new(rate)));
             }
@@ -165,22 +209,26 @@ pub async fn toggle(State(app): State<App>, Json(v): Json<Value>) -> Response {
 }
 pub async fn read(State(app): State<App>) -> Response {
     let data=app.store.run(|db|{
-        Ok((native::rows(db,"SELECT id,id connection_id,provider,name,auth_type,rate_limited_until,rate_limit_protection FROM provider_connections",[])?,native::rows(db,"SELECT * FROM domain_lockout_state",[])?))
+        Ok((native::rows(db,"SELECT id,id connection_id,provider,name,auth_type,is_active,rate_limited_until,rate_limit_protection FROM provider_connections",[])?,native::rows(db,"SELECT * FROM domain_lockout_state",[])?,auto_enabled(&dashboard::values(db, "settings")?)))
     }).await;
-    let (mut rows, locks) = match data {
+    let (mut rows, locks, auto) = match data {
         Ok(v) => v,
         Err(e) => return internal(e),
     };
     let entries = app.server.as_ref().unwrap().pace.0.lock().await;
     for row in &mut rows {
         let gate = entries.get(row["id"].as_str().unwrap_or_default());
-        let auto = row["authType"] == "apikey"
-            || row["rateLimitProtection"] == 1
-            || row["rateLimitProtection"] == true;
-        row["enabled"] = json!(gate.map_or(auto, Option::is_some));
-        row["rateLimitProtection"] =
-            json!(row["rateLimitProtection"] == 1 || row["rateLimitProtection"] == true);
-        let active = gate.and_then(Option::as_ref);
+        let is_active = row.as_object_mut().unwrap().remove("isActive") == Some(Value::Bool(true));
+        let explicit = row["rateLimitProtection"] == 1 || row["rateLimitProtection"] == true;
+        let enabled = protected(
+            row["provider"].as_str().unwrap_or_default(),
+            explicit,
+            is_active,
+            auto,
+        ) && !matches!(gate, Some(None));
+        row["enabled"] = json!(enabled);
+        row["rateLimitProtection"] = json!(explicit);
+        let active = gate.filter(|_| enabled).and_then(Option::as_ref);
         row["active"] = json!(active.is_some());
         row["queued"] = json!(active.map_or(0, |g| g.waiting.load(Ordering::Relaxed)));
         row["running"] = json!(active.map_or(0, |g| g.rate.slots - g.slots.available_permits()));
@@ -215,4 +263,18 @@ fn profile_limits() {
     assert_eq!(w.reserve(now), now);
     assert_eq!(w.reserve(now), now + Duration::from_millis(10));
     assert_eq!(w.reserve(now), now + PERIOD);
+}
+
+#[test]
+fn automatic_queue_policy() {
+    assert!(!resolve_auto(true, Some(" Off ")));
+    assert!(resolve_auto(false, Some("1")));
+    assert!(!resolve_auto(false, Some("unknown")));
+    assert!(resolve_auto(true, None));
+    assert!(protected("custom-openai", false, true, true));
+    assert!(!protected("custom-openai", false, false, true));
+    assert!(!protected("custom-openai", false, true, false));
+    assert!(!protected("claude", false, true, true));
+    assert!(!protected("cl", false, true, true));
+    assert!(protected("claude", true, true, false));
 }
