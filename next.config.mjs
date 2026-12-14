@@ -264,6 +264,8 @@ const nextConfig = {
     // runtime and are NOT always auto-traced by webpack/turbopack.
     "/*": [
       "./src/lib/db/migrations/**/*",
+      "./examples/plugins/request-logger/{index.mjs,plugin.json}",
+      "./examples/plugins/theme-manager/{index.mjs,plugin.json}",
       "./src/mitm/server.cjs",
       "./open-sse/services/compression/engines/rtk/filters/**/*.json",
       "./open-sse/services/compression/rules/**/*.json",

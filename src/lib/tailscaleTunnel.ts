@@ -199,8 +199,12 @@ async function updateStateFile(patch: Partial<PersistedTailscaleState>) {
 async function readPidFile() {
   try {
     const raw = await fsPromises.readFile(getPidFilePath(), "utf8");
-    const pid = Number.parseInt(raw.trim(), 10);
-    return Number.isFinite(pid) ? pid : null;
+    const value = raw.trim();
+    if (!/^[1-9]\d{0,9}$/.test(value)) return null;
+    const pid = Number(value);
+    return Number.isSafeInteger(pid) && pid > 1 && pid <= 0x7fffffff && pid !== process.pid
+      ? pid
+      : null;
   } catch {
     return null;
   }
@@ -369,21 +373,6 @@ async function buildTailscaleArgs(...args: string[]) {
   if (getCurrentPlatform() === "win32") return args;
   const socket = await getActiveSocketPath();
   return ["--socket", socket, ...args];
-}
-
-/** Synchronous variant for places that cannot await */
-function buildTailscaleArgsSync(...args: string[]) {
-  if (getCurrentPlatform() === "win32") return args;
-  // Use cached socket or default to system socket if available
-  const platform = getCurrentPlatform();
-  const socket =
-    _cachedActiveSocket ||
-    (isSystemDaemonAvailable()
-      ? platform === "linux"
-        ? SYSTEM_SOCKET_LINUX
-        : SYSTEM_SOCKET_MAC
-      : getTailscaleSocketPath());
-  return ["--socket", socket!, ...args];
 }
 
 async function readJsonCommand(binaryPath: string, args: string[], timeout = 5000) {
@@ -884,9 +873,12 @@ export async function stopTailscaleDaemon({
   sudoPassword?: string;
 } = {}) {
   const password = toNonEmptyString(sudoPassword) || getCachedPassword() || "";
+  // A system daemon (including the Windows service) is shared with other apps.
+  // Only our own managed daemon writes a PID in this instance's data directory.
   const pid = await readPidFile();
+  if (!pid) return;
 
-  if (pid && isProcessAlive(pid)) {
+  if (isProcessAlive(pid)) {
     try {
       process.kill(pid, "SIGTERM");
     } catch {
@@ -896,41 +888,11 @@ export async function stopTailscaleDaemon({
 
   await sleep(1000);
 
-  if (pid && isProcessAlive(pid) && password) {
+  if (isProcessAlive(pid) && password) {
     try {
       await runSudoShell(`kill ${Number(pid)}`, password);
     } catch {
-      // Ignore fallback failures and keep trying generic process matches.
-    }
-  }
-
-  if (getCurrentPlatform() !== "win32") {
-    try {
-      await execFileAsync("pkill", ["-x", "tailscaled"], {
-        timeout: 3000,
-        windowsHide: true,
-        env: buildExecEnv(),
-      });
-    } catch {
-      // Ignore when the daemon is not running or not owned by this user.
-    }
-
-    if (password) {
-      try {
-        await runSudoShell("pkill -x tailscaled", password);
-      } catch {
-        // Ignore final privileged shutdown failures.
-      }
-    }
-  } else {
-    try {
-      await execFileAsync("net", ["stop", "Tailscale"], {
-        timeout: 10000,
-        windowsHide: true,
-        env: buildExecEnv(),
-      });
-    } catch {
-      // Ignore service stop failures on Windows.
+      // A failed stop must never target a different process.
     }
   }
 

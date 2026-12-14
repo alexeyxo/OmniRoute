@@ -55,7 +55,10 @@ async fn ngrok(state: &mut StateData, port: u16, v: &Value, read: bool) -> Resul
                     .map(str::to_owned)
                     .or_else(token)
                 else {
-                    return Ok(bad("ngrok authentication token required"));
+                    return Ok(Json(json!({"success":true,"action":action,"status":{
+                        "installed":true,"supported":true,"running":false,"targetUrl":target,
+                        "publicUrl":null,"apiUrl":null,"lastError":"An ngrok authtoken is required.","phase":"needs_auth"
+                    }})).into_response());
                 };
                 let mut child = command(bin)
                     .args(["http", &target, "--log=stdout", "--log-format=json"])
@@ -331,11 +334,15 @@ async fn install(State(app): State<App>, h: HeaderMap, b: axum::body::Bytes) -> 
     }
     let stream = async_stream::stream! {
     let _lock=app.server.as_ref().unwrap().services.tunnels.lock().await;
-    yield Ok::<_,std::convert::Infallible>(Event::default().event("progress").data(json!({"message":"Checking Tailscale installation"}).to_string()));
-    if find("tailscale").is_none(){
+    let progress=|message:&str| Event::default().event("progress").data(json!({"message":message}).to_string());
+    yield Ok::<_,std::convert::Infallible>(progress("Checking existing Tailscale installation..."));
+    if find("tailscale").is_some(){
+        yield Ok(progress("Tailscale is already installed."));
+    }else{
     let (bin,args):(&str,&[&str])=match env::consts::OS{"macos"=>("brew",&["install","tailscale"]),"windows"=>("winget",&["install","--id","Tailscale.Tailscale","--exact"]),_=>("apt-get",&["install","-y","tailscale"])};
     let _=output(bin,args,180).await;
     }
+    yield Ok(progress("Ensuring the Tailscale daemon is available..."));
     if let Ok(v)=status(&app,false).await && v["installed"]==true{
     yield Ok(Event::default().event("done").data(json!({"success":true,"status":v}).to_string()));
     }else{yield Ok(Event::default().event("error").data(json!({"error":"Failed to install Tailscale."}).to_string()));}

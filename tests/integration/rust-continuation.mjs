@@ -115,6 +115,7 @@ async function pair(route, method, status, body, params = {}, extra = {}, query 
   ])
     if (name !== "cache-control" || reference.headers.has(name))
       assert.equal(rust.headers.get(name), reference.headers.get(name), label + " " + name);
+  let sessionId;
   const normalize = async (res) => {
     const raw = await res.text();
     if (!raw || method === "HEAD") return null;
@@ -138,6 +139,16 @@ async function pair(route, method, status, body, params = {}, extra = {}, query 
       }
       query.sort();
       return url.toString();
+    }
+    if (route === "tools/traffic-inspector/sessions" && method === "POST" && status === 201) {
+      const created = JSON.parse(raw);
+      assert.match(
+        created.id,
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      );
+      assert.ok(Math.abs(Date.parse(created.started_at) - Date.now()) < 15000);
+      sessionId = res === rust ? created.id : sessionId;
+      return { ...created, id: "<id>", started_at: "<time>" };
     }
     return JSON.parse(raw, (k, v) => {
       if (
@@ -178,6 +189,7 @@ async function pair(route, method, status, body, params = {}, extra = {}, query 
   const a = await normalize(rust),
     b = await normalize(reference);
   assert.deepEqual(a, b, label);
+  if (sessionId) a.id = sessionId;
   recordPair(method, "/api/" + route, status);
   trace?.paired(method, route, status);
   pairs++;

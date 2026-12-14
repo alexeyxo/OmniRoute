@@ -344,6 +344,7 @@ impl Routes {
 #[derive(Default, Clone)]
 pub struct Counters {
     next: HashMap<String, usize>,
+    pub(crate) oneproxy_cursor: usize,
     decks: HashMap<String, (Vec<String>, Vec<usize>)>,
     pub used: HashMap<Target, u64>,
 }

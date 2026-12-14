@@ -2,13 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { CORS_HEADERS, handleCorsOptions } from "@/shared/utils/cors";
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
-import { installMarketplacePlugin } from "@/lib/plugins/marketplace";
+import { BundledPluginConflict, installMarketplacePlugin } from "@/lib/plugins/marketplace";
 import { MarketplaceIntegrityError } from "@/lib/plugins/marketplaceIntegrity";
 import { requireManagementAuth } from "@/lib/api/requireManagementAuth";
 
 const InstallBodySchema = z.object({
   name: z.string().trim().min(1),
-  // Required by the signed install mode (PLUGIN_MARKETPLACE_INTEGRITY_ENABLED); ignored otherwise.
+  // Signed installs require a version. Bundled examples validate it when supplied.
   version: z.string().trim().min(1).max(64).optional(),
 });
 
@@ -36,6 +36,15 @@ export async function POST(request: NextRequest) {
     const result = await installMarketplacePlugin(parsed.data);
     return NextResponse.json(result, { status: 201, headers: CORS_HEADERS });
   } catch (err: unknown) {
+    if (err instanceof BundledPluginConflict) {
+      return NextResponse.json(
+        buildErrorBody(409, err.message, undefined, { code: "bad_request" }),
+        {
+          status: 409,
+          headers: CORS_HEADERS,
+        }
+      );
+    }
     if (err instanceof MarketplaceIntegrityError) {
       // Fixed, client-safe text and status chosen by the verification step itself.
       console.error("[plugins/marketplace] Install refused:", err.code);

@@ -354,27 +354,108 @@ impl Reply {
             Ok(out)
         }
     }
-    fn chunk(
-        &self,
-        model: &str,
-        google: bool,
-        text: &str,
-        done: bool,
-        cloud: bool,
-    ) -> std::io::Result<Bytes> {
+    fn chunk(&self, model: &str, google: bool, text: &str, done: bool) -> std::io::Result<Bytes> {
         let value = self
             .render(model, google, text, done)
             .map_err(std::io::Error::other)?;
-        let value = if cloud {
-            json!({"response":value})
-        } else {
-            value
-        };
         Ok(Bytes::from(if google {
             format!("data: {value}\n\n")
         } else {
             format!("{value}\n")
         }))
+    }
+}
+// Cloud Code emits the finish event immediately. A later usage-only frame
+// carries its own empty candidate, without duplicating the tool calls.
+#[derive(Default)]
+struct CloudReply {
+    id: Option<String>,
+    model: String,
+    finished: bool,
+    sent_usage: bool,
+}
+fn cloud_usage(usage: &Value) -> Value {
+    fn count(v: &Value) -> u64 {
+        v.as_u64()
+            .or_else(|| v.as_str()?.parse().ok())
+            .unwrap_or_default()
+    }
+    let prompt = count(&usage["prompt_tokens"]).max(count(&usage["input_tokens"]));
+    let completion = count(&usage["completion_tokens"]).max(count(&usage["output_tokens"]));
+    let thoughts = count(&usage["completion_tokens_details"]["reasoning_tokens"])
+        .max(count(&usage["output_tokens_details"]["reasoning_tokens"]));
+    let cached = count(&usage["prompt_tokens_details"]["cached_tokens"])
+        .max(count(&usage["input_tokens_details"]["cached_tokens"]));
+    let total = count(&usage["total_tokens"]);
+    let mut out = json!({"promptTokenCount":prompt,"candidatesTokenCount":completion.saturating_sub(thoughts),"totalTokenCount":if total==0{prompt.saturating_add(completion)}else{total}});
+    if cached != 0 {
+        out["cachedContentTokenCount"] = cached.into();
+    }
+    if thoughts != 0 {
+        out["thoughtsTokenCount"] = thoughts.into();
+    }
+    out
+}
+impl CloudReply {
+    fn event(&mut self, reply: &mut Reply, frame: &Value, text: &str) -> Result<Option<Bytes>> {
+        let choice = &frame["choices"][0];
+        let done = choice["finish_reason"].is_string();
+        let usage_only =
+            choice.is_null() && self.finished && frame["usage"].is_object() && !self.sent_usage;
+        if choice.is_null() && !usage_only {
+            return Ok(None);
+        }
+        let id = self.id.get_or_insert_with(|| {
+            frame["id"]
+                .as_str()
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("resp_{}", chrono::Utc::now().timestamp_millis()))
+        });
+        if self.model.is_empty() {
+            self.model = frame["model"].as_str().unwrap_or_default().to_owned();
+        }
+        let mut parts = vec![];
+        let delta = &choice["delta"];
+        if let Some(t) = ["reasoning_content", "reasoning"]
+            .iter()
+            .find_map(|k| delta[*k].as_str().filter(|s| !s.is_empty()))
+        {
+            parts.push(json!({"thought":true,"text":t}));
+        }
+        if !text.is_empty() {
+            parts.push(json!({"text":text}));
+        }
+        if done {
+            self.finished = true;
+            for call in std::mem::take(&mut reply.calls).complete()? {
+                parts.push(json!({"functionCall":{"name":call["name"],"args":call["args"]}}));
+            }
+        }
+        if parts.is_empty() {
+            if !done && !usage_only {
+                return Ok(None);
+            }
+            parts.push(json!({"text":""}));
+        }
+        let mut candidate = json!({"content":{"role":"model","parts":parts}});
+        if done {
+            candidate["finishReason"] = json!(match reply.reason.as_deref() {
+                Some("length") => "MAX_TOKENS",
+                Some("content_filter") => "SAFETY",
+                _ => "STOP",
+            });
+        }
+        let mut response =
+            json!({"candidates":[candidate],"modelVersion":self.model,"responseId":id});
+        if reply.usage.is_object() && !self.sent_usage {
+            response["usageMetadata"] = cloud_usage(&reply.usage);
+            self.sent_usage = true;
+        }
+        Ok(Some(Bytes::from(format!(
+            "data: {}\n\n",
+            json!({"response":response})
+        ))))
     }
 }
 pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Response {
@@ -468,6 +549,7 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
     let out = async_stream::try_stream! {
         let mut buf=vec![];
         let mut reply=Reply::default();
+        let mut cloud_reply=CloudReply::default();
         while let Some(chunk)=input.next().await{
             let chunk=chunk.map_err(std::io::Error::other)?;
             for line in chunk.split_inclusive(|b|*b==b'\n'){
@@ -477,20 +559,22 @@ pub(crate) async fn chat(State(app): State<App>, mut request: Request) -> Respon
                 if let Some(data)=buf.strip_prefix(b"data:") {
                     let data=data.trim_ascii();
                     if data==b"[DONE]"{
-                        yield reply.chunk(&model,google,"",true,cloud)?;
+                        if !cloud {yield reply.chunk(&model,google,"",true)?;}
                         return
                     }
                     if !data.is_empty(){
                         let value:Value=serde_json::from_slice(data).map_err(std::io::Error::other)?;
                         let text=reply.push(&value,true).map_err(std::io::Error::other)?;
-                        if !text.is_empty() {yield reply.chunk(&model,google,&text,false,cloud)?;}
+                        if cloud {
+                            if let Some(event)=cloud_reply.event(&mut reply,&value,&text).map_err(std::io::Error::other)?{yield event;}
+                        }else if !text.is_empty(){yield reply.chunk(&model,google,&text,false)?;}
                     }
                 }
                 buf.clear();
             }
         }
         if reply.reason.is_none()||!buf.is_empty(){Err(std::io::Error::other("Incomplete event stream"))?}
-        yield reply.chunk(&model,google,"",true,cloud)?;
+        if !cloud {yield reply.chunk(&model,google,"",true)?;}
     };
     let content = if google {
         "text/event-stream"

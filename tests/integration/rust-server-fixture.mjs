@@ -251,6 +251,49 @@ const fixture = createServer(async (req, res) => {
         choices: [{ index: 0, message, finish_reason: request.tools ? "tool_calls" : "stop" }],
       });
     }
+    if (raw.includes("cloud-tool-test")) {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (const [delta, finish_reason, usage] of [
+        [
+          {
+            role: "assistant",
+            tool_calls: [
+              {
+                index: 0,
+                id: "call-1",
+                type: "function",
+                function: { name: "echo", arguments: '{"v":' },
+              },
+            ],
+          },
+          null,
+        ],
+        [{ tool_calls: [{ index: 0, function: { arguments: "42}" } }] }, null],
+        [
+          {},
+          "tool_calls",
+          {
+            prompt_tokens: 8,
+            completion_tokens: 5,
+            total_tokens: 13,
+            prompt_tokens_details: { cached_tokens: 3 },
+            completion_tokens_details: { reasoning_tokens: 2 },
+          },
+        ],
+      ])
+        res.write(
+          "data: " +
+            JSON.stringify({
+              id: "chatcmpl-tool",
+              model: "synthetic",
+              object: "chat.completion.chunk",
+              choices: [{ index: 0, delta, finish_reason }],
+              usage,
+            }) +
+            "\n\n"
+        );
+      return res.end("data: [DONE]\n\n");
+    }
     if (raw.includes("usage-stream-test")) {
       res.writeHead(200, { "content-type": "text/event-stream" });
       for (const [choices, usage] of [

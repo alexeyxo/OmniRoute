@@ -341,6 +341,8 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
     });
 
     const ss = "tools/traffic-inspector/sessions";
+    // This is a hand-written offline record. No traffic capture or external requests.
+    const { globalTrafficBuffer } = await import("../../src/mitm/inspector/buffer.ts");
     const sessionId = crypto.randomUUID(),
       sharedId = { id: sessionId };
     for (const store of [db, ref]) {
@@ -349,17 +351,56 @@ echo '{"format":{"duration":"1"},"streams":[{"codec_type":"video","height":48,"w
         .run(sessionId, "paired", "2026-01-01T00:00:00.000Z");
     }
     await compare(ss + "/[id]", "PATCH", 200, { action: "rename", name: "updated" }, sharedId);
+    const offline = {
+      id: crypto.randomUUID(),
+      sessionId,
+      method: "GET",
+      status: 200,
+      host: "fixture.invalid",
+      path: "/fixture",
+      timestamp: "2026-01-01T00:00:01.000Z",
+      source: "custom-host",
+      detectedKind: "other",
+      agent: "example",
+      requestHeaders: {},
+      responseHeaders: {},
+      requestBody: null,
+      responseBody: null,
+      requestSize: 0,
+      responseSize: 256,
+      totalLatencyMs: 18,
+      upstreamLatencyMs: 12,
+    };
     await compare(
       ss + "/[id]/requests",
       "POST",
       201,
-      { payload: JSON.stringify({ method: "GET", status: 200, host: "fixture.invalid" }) },
+      { payload: JSON.stringify(offline) },
       sharedId
     );
     await compare(ss + "/[id]", "GET", 200, undefined, sharedId);
+    globalTrafficBuffer.push({ ...offline });
+    const savedRequest = "tools/traffic-inspector/requests/[id]";
+    await pair(savedRequest, "GET", 200, undefined, { id: offline.id });
+    await pair(
+      savedRequest + "/annotation",
+      "PUT",
+      200,
+      { annotation: "example" },
+      { id: offline.id }
+    );
+    await pair(savedRequest, "GET", 200, undefined, { id: offline.id });
+    for (const [route, params] of [
+      [ss + "/[id]/export.har", sharedId],
+      ["tools/traffic-inspector/export.har", {}],
+    ]) {
+      const result = await pair(route, "GET", 200, undefined, params);
+      assert.equal(result.log.entries.length, 1);
+      assert.equal(result.log.entries[0]._omniRouteId, offline.id);
+    }
     await compare(ss + "/[id]", "DELETE", 204, undefined, sharedId);
     await compare("tools/traffic-inspector/requests", "DELETE", 204);
-    const s = await post(ss, { name: "saved" }, 201);
+    const s = await pair(ss, "POST", 201, { name: "saved" });
     const item = ss + "/" + s.id;
     assert.equal(
       (

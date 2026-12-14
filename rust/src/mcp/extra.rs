@@ -182,6 +182,43 @@ pub(super) async fn invoke(app: &App, tool: &str, args: Value) -> Result<Value> 
                 .run(move |db| database::health(db, &dir, args["autoRepair"] == true))
                 .await
         }
+        "oneproxy_rotate" => {
+            // Read only entries promoted by the operator. No sync or network I/O.
+            let strategy = args["strategy"].as_str().unwrap_or("quality");
+            let items = app
+                .store
+                .run(|db| {
+                    rows(db,
+                "SELECT f.id,f.host,f.port,f.type,f.country_code,f.quality_score,f.latency_ms
+                 FROM free_proxies f JOIN proxy_registry p ON p.id=f.pool_proxy_id
+                 WHERE f.in_pool=1 AND f.source IN ('1proxy','oneproxy') AND p.status='active'
+                   AND p.host=f.host AND p.port=f.port AND p.type=f.type
+                 ORDER BY f.quality_score DESC, f.latency_ms IS NULL, f.latency_ms, f.id",[])
+                })
+                .await?;
+            ensure!(
+                !items.is_empty(),
+                "No active OneProxy entries in the local pool"
+            );
+            let index = match strategy {
+                "quality" => 0,
+                "random" => rand::random_range(0..items.len()),
+                "sequential" => {
+                    let mut counters = app.counters.lock().await;
+                    let next = counters.oneproxy_cursor % items.len();
+                    counters.oneproxy_cursor = (next + 1) % items.len();
+                    next
+                }
+                _ => anyhow::bail!("Invalid rotation strategy"),
+            };
+            let mut selected = items.into_iter().nth(index).unwrap();
+            for field in ["qualityScore", "latencyMs", "countryCode"] {
+                if selected.get(field).is_none() {
+                    selected[field] = Value::Null;
+                }
+            }
+            Ok(selected)
+        }
         "oneproxy_fetch" | "oneproxy_stats" => {
             let stats = tool == "oneproxy_stats";
             app.store.run(move |db| proxies(db, &args, stats)).await

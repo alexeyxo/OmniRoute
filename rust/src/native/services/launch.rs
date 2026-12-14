@@ -27,15 +27,19 @@ impl Spec {
             .unwrap_or(self.port)
     }
     pub fn version(&self, data: &Path) -> Option<String> {
-        if self.package.is_empty() {
+        let root = data.join("services").join(self.id);
+        let file = if self.id == "singbox" {
+            root.join("package.json")
+        } else if self.package.is_empty() {
+            return None;
+        } else {
+            root.join("node_modules")
+                .join(self.package)
+                .join("package.json")
+        };
+        if file.is_symlink() {
             return None;
         }
-        let file = data
-            .join("services")
-            .join(self.id)
-            .join("node_modules")
-            .join(self.package)
-            .join("package.json");
         if fs::metadata(&file).ok()?.len() > 1024 * 1024 {
             return None;
         }

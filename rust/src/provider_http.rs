@@ -20,7 +20,10 @@ fn allowed(ip: IpAddr) -> bool {
     if strict() {
         return favicon::public(ip);
     }
-    match ip {
+    non_metadata(ip)
+}
+pub(crate) fn non_metadata(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
         IpAddr::V4(v) => {
             !v.is_link_local()
                 && !matches!(

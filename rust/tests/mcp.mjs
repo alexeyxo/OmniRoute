@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-export async function check({ request, provider }) {
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+export async function check({ request, provider, data }) {
   let id = 0;
   const rpc = (method, params) =>
     request("/api/mcp/stream", { jsonrpc: "2.0", id: ++id, method, params });
   const catalog = (await rpc("tools/list", {})).result.tools;
-  assert.equal(catalog.length, 51);
-  assert.equal((await request("/api/mcp/tools")).total, 44);
+  assert.equal(catalog.length, 52);
+  assert.equal((await request("/api/mcp/tools")).total, 45);
   const names = new Set(catalog.map((t) => t.name));
   async function call(short, args = {}, fails = false) {
     const name = "omniroute_" + short;
@@ -42,6 +44,44 @@ export async function check({ request, provider }) {
   assert.equal(typeof health.isHealthy, "boolean");
   assert.ok(Array.isArray((await call("oneproxy_fetch")).items));
   assert.ok(Number.isInteger((await call("oneproxy_stats")).stats.total));
+  await call("oneproxy_rotate", {}, true);
+  const proxyDb = new DatabaseSync(join(data, "storage.sqlite"));
+  try {
+    for (const [n, score, status] of [
+      [1, 40, "active"],
+      [2, 70, "active"],
+      [3, 100, "disabled"],
+    ]) {
+      const uid = "mcp-pool-" + n;
+      proxyDb
+        .prepare(
+          "INSERT INTO proxy_registry(id,name,type,host,port,status) VALUES(?,?,'http','127.0.0.1',?,?)"
+        )
+        .run(uid, uid, 9000 + n, status);
+      proxyDb
+        .prepare(
+          "INSERT INTO free_proxies(id,source,host,port,type,quality_score,in_pool,pool_proxy_id) VALUES(?,'1proxy','127.0.0.1',?,'http',?,1,?)"
+        )
+        .run(uid, 9000 + n, score, uid);
+    }
+    assert.deepEqual(await call("oneproxy_rotate", { strategy: "quality" }), {
+      id: "mcp-pool-2",
+      host: "127.0.0.1",
+      port: 9002,
+      type: "http",
+      qualityScore: 70,
+      countryCode: null,
+      latencyMs: null,
+    });
+    for (const port of [9002, 9001, 9002])
+      assert.equal((await call("oneproxy_rotate", { strategy: "sequential" })).port, port);
+    assert.ok([9001, 9002].includes((await call("oneproxy_rotate", { strategy: "random" })).port));
+  } finally {
+    proxyDb.exec(
+      "DELETE FROM free_proxies WHERE id LIKE 'mcp-pool-%';DELETE FROM proxy_registry WHERE id LIKE 'mcp-pool-%'"
+    );
+    proxyDb.close();
+  }
   await call("web_fetch", { url: "http://127.0.0.1/" }, true);
   const status = await call("compression_status");
   assert.ok(Number.isInteger(status.analytics.totalRequests));
@@ -226,5 +266,5 @@ export async function check({ request, provider }) {
   await del("/api/keys/" + apiKeyId);
   await del("/api/combos/" + comboId);
   await request("/api/settings", { skillsEnabled: false }, true, "PATCH");
-  console.log("MCP HTTP, 51 tools including offline error paths, audit and budget checks passed");
+  console.log("MCP HTTP, 52 tools including offline error paths, audit and budget checks passed");
 }

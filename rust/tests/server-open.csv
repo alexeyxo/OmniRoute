@@ -1,18 +1,1 @@
 route,method,reason,rust_status,paired_status,shape_status,different_ts_rust,suites
-/api/mcp/tools,GET,shape-only,200,,200,,dashboard http success
-/api/plugins/marketplace/install,POST,uncompared,201 409,,,,stage
-/api/services/singbox/install,POST,non-2xx-only,400,400,,,wave
-/api/services/singbox/update,POST,uncompared,200,,,,wave
-/api/tools/traffic-inspector/export.har,GET,uncompared,200,,,,stage
-/api/tools/traffic-inspector/requests/[id],GET,non-2xx-only,200 404,404,,,stage
-/api/tools/traffic-inspector/requests/[id]/annotation,PUT,non-2xx-only,200 404,404,,,stage
-/api/tools/traffic-inspector/sessions,POST,uncompared,201,,,,stage
-/api/tools/traffic-inspector/sessions/[id]/export.har,GET,non-2xx-only,200 404,404,,,stage
-/api/tunnels/ngrok,POST,uncompared,200,,,,stage
-/api/tunnels/tailscale/disable,POST,uncompared,200,,,,stage
-/api/tunnels/tailscale/enable,POST,uncompared,200 403,,,,stage
-/api/tunnels/tailscale/install,POST,uncompared,200,,,,stage
-/api/tunnels/tailscale/login,POST,uncompared,200,,,,stage
-/api/tunnels/tailscale/start-daemon,POST,uncompared,200,,,,stage
-/api/v1/antigravity,POST,uncompared,200 403,,,,stage
-/api/webhooks/[id]/test,POST,uncompared,200,,,,dashboard

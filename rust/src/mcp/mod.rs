@@ -251,8 +251,16 @@ pub async fn call(
 fn catalog_and_validation() {
     let scopes = vec!["read:health".to_string()];
     let get = |n: &str| definitions().iter().find(|t| t["name"] == n).unwrap();
-    assert_eq!(dashboard()["total"], 44);
-    assert_eq!(definitions().len(), 51);
+    assert_eq!(dashboard()["total"], 45);
+    assert_eq!(definitions().len(), 52);
+    let rotate = get("omniroute_oneproxy_rotate");
+    assert!(!allowed(rotate, &scopes));
+    assert!(allowed(rotate, &["read:proxies".to_owned()]));
+    assert!(!valid(
+        &json!({"strategy":"unsupported"}),
+        &rotate["inputSchema"],
+        1_048_576
+    ));
     assert!(!allowed(get("omniroute_cache_flush"), &scopes));
     assert!(!allowed(get("omniroute_simulate_route"), &scopes));
     let route = &get("omniroute_route_request")["inputSchema"];

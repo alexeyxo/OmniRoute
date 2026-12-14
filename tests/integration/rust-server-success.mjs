@@ -187,17 +187,9 @@ async function main() {
     }
     return;
   }
-  const [ts, rs] = await Promise.all(sides.map((s) => s("/api/mcp/tools", "GET")));
-  assert.equal(ts.status, 200);
-  assert.equal(rs.status, 200);
-  const publicTools = ts.value.tools.filter((t) => t.name !== "omniroute_oneproxy_rotate");
-  assert.equal(publicTools.length, 44);
-  assert.deepEqual(rs.value, {
-    ...ts.value,
-    total: publicTools.length,
-    mappedTotal: publicTools.length,
-    tools: publicTools,
-  });
+  const [catalog] = await check("/api/mcp/tools");
+  assert.equal(catalog.total, 45);
+  assert.equal(catalog.tools.length, 45);
   await check("/docs/api/search?query=quick%20start&limit=4");
   await check("/api/skills/collect/detect");
   await check("/api/v1", undefined, {
@@ -482,6 +474,38 @@ async function routing(headers) {
     connections.push(connection.id);
   }
   const model = "stageprovider/demo";
+  for (const message of ["usage-stream-test", "stream-split-test", "cloud-tool-test"]) {
+    const path = "/api/v1/antigravity";
+    const replies = await Promise.all(
+      sides.map((send) =>
+        send(
+          path,
+          "POST",
+          {
+            model,
+            project: "local-test",
+            request: { contents: [{ role: "user", parts: [{ text: message }] }] },
+          },
+          headers
+        )
+      )
+    );
+    const events = replies.map((reply) => {
+      assert.equal(reply.status, 200, JSON.stringify(reply.value).slice(0, 380));
+      assert.equal(reply.mime, "text/event-stream");
+      return reply.value
+        .trim()
+        .split(/\r?\n/)
+        .filter(Boolean)
+        .map((line) => {
+          assert.match(line, /^data: /);
+          return line === "data: [DONE]" ? "[DONE]" : JSON.parse(line.slice(6));
+        });
+    });
+    assert.deepEqual(events[1], events[0]);
+    assert.ok(events[0].some((e) => e.response?.candidates?.[0]?.finishReason));
+    paired("POST", path, 200);
+  }
   for (const [path, field] of [
     ["audio/translations", "file"],
     ["images/edits", "image"],

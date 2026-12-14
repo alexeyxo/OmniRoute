@@ -33,7 +33,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/assess,GET,200,200,,,batch
 /api/assess,POST,200,200,,,batch success
 /api/auth/csrf,GET,200 401,200,,,console http
-/api/auth/login,POST,200 401 403 429,200,,,actions auth batch ccr combos console dashboard expansion http jobs lifecycle media policies relay releases remaining rotation rtk stage success video wave
+/api/auth/login,POST,200 401 403 429,200,,,actions auth batch ccr combos console dashboard expansion http jobs lifecycle media packages policies relay releases remaining rotation rtk stage success tunnels video wave
 /api/auth/logout,POST,200 503,200,,,auth dashboard http
 /api/auth/mfa/disable,POST,200 400 409,200 400 409,,,auth
 /api/auth/mfa/enable,POST,200 400 401 409,200 400 401 409,,,auth
@@ -361,7 +361,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/mcp/stream,DELETE,200 404,200,,,actions dashboard rtk
 /api/mcp/stream,GET,200 404,200,,,actions dashboard rtk
 /api/mcp/stream,POST,200 401 403,200,,,actions dashboard rtk
-/api/mcp/tools,GET,200,,200,,dashboard http success
+/api/mcp/tools,GET,200,200,,,dashboard http success
 /api/memory,GET,200,200,,,console dashboard http
 /api/memory,POST,200 400,200 400,,,console dashboard
 /api/memory/[id],DELETE,200 404,200 404,,,console dashboard
@@ -459,7 +459,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/plugins/marketplace,GET,200,200,,,wave
 /api/plugins/marketplace,OPTIONS,204,204,,,http wave
 /api/plugins/marketplace/install,OPTIONS,204,204,,,http wave
-/api/plugins/marketplace/install,POST,201 409,,,,stage
+/api/plugins/marketplace/install,POST,201 400 409,201 400 409,,,packages stage
 /api/plugins/scan,OPTIONS,204,204,,,http wave
 /api/plugins/scan,POST,200,200,,,wave
 /api/policies,GET,200,200,,,dashboard http
@@ -703,12 +703,12 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/services/openwa/update,POST,200,200,,,wave
 /api/services/singbox/auto-restart-adopted,POST,204 400 403,204 400,,,expansion
 /api/services/singbox/auto-start,POST,204 400 403,204 400,,,expansion
-/api/services/singbox/install,POST,400,400,,,wave
+/api/services/singbox/install,POST,200 400 500,200 400,,,packages wave
 /api/services/singbox/restart,POST,200 409,200 409,,,wave
 /api/services/singbox/start,POST,200 409,200 409,,,wave
 /api/services/singbox/status,GET,200,200,,,wave
 /api/services/singbox/stop,POST,200,200,,,wave
-/api/services/singbox/update,POST,200,,,,wave
+/api/services/singbox/update,POST,200,200,,,packages wave
 /api/session-pools,GET,200,200,,,wave
 /api/session-pools/[provider],GET,200,200,,,wave
 /api/sessions,GET,200,200,,,http
@@ -846,7 +846,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/settings/reasoning-routing-rules/[id],GET,200 404,200 404,,,console
 /api/settings/reasoning-routing-rules/[id],PATCH,200 400 404,200 400 404,,,console
 /api/settings/reasoning-routing-rules/simulate,POST,200 400 404,200 400 404,,,console
-/api/settings/require-login,GET,200,200,,,actions dashboard http lifecycle media releases rotation success video
+/api/settings/require-login,GET,200,200,,,actions dashboard http lifecycle media packages releases rotation success tunnels video
 /api/settings/require-login,POST,200,200,,,http
 /api/settings/system-prompt,GET,200,200,,,dashboard http
 /api/settings/system-prompt,PUT,200,200,,,dashboard http
@@ -904,17 +904,17 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/telemetry/summary,GET,200,200,,,dashboard http
 /api/token-health,GET,200,200,,,http
 /api/token-health,POST,200,200,,,stage
-/api/tools/traffic-inspector/export.har,GET,200,,,,stage
+/api/tools/traffic-inspector/export.har,GET,200,200,,,stage
 /api/tools/traffic-inspector/requests,DELETE,204,204,,,stage
 /api/tools/traffic-inspector/requests,GET,200,200,,,stage
-/api/tools/traffic-inspector/requests/[id],GET,200 404,404,,,stage
-/api/tools/traffic-inspector/requests/[id]/annotation,PUT,200 404,404,,,stage
+/api/tools/traffic-inspector/requests/[id],GET,200 404,200 404,,,stage
+/api/tools/traffic-inspector/requests/[id]/annotation,PUT,200 404,200 404,,,stage
 /api/tools/traffic-inspector/sessions,GET,200,200,,,stage
-/api/tools/traffic-inspector/sessions,POST,201,,,,stage
+/api/tools/traffic-inspector/sessions,POST,201,201,,,stage
 /api/tools/traffic-inspector/sessions/[id],DELETE,204 404,204 404,,,stage
 /api/tools/traffic-inspector/sessions/[id],GET,200 404,200 404,,,stage
 /api/tools/traffic-inspector/sessions/[id],PATCH,200,200,,,stage
-/api/tools/traffic-inspector/sessions/[id]/export.har,GET,200 404,404,,,stage
+/api/tools/traffic-inspector/sessions/[id]/export.har,GET,200 404,200 404,,,stage
 /api/tools/traffic-inspector/sessions/[id]/requests,POST,201 404,201 404,,,stage
 /api/translator/detect,POST,200,200,,,dashboard http
 /api/translator/history,GET,200,200,,,dashboard http
@@ -924,14 +924,14 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/tunnels/cloudflared,GET,200,200,,,dashboard media
 /api/tunnels/cloudflared,POST,200,200,,,dashboard media
 /api/tunnels/ngrok,GET,200,200,,,stage success
-/api/tunnels/ngrok,POST,200,,,,stage
+/api/tunnels/ngrok,POST,200,200,,,stage tunnels
 /api/tunnels/tailscale,GET,200,200,,,media stage
 /api/tunnels/tailscale/check,GET,200,200,,,media stage
-/api/tunnels/tailscale/disable,POST,200,,,,stage
-/api/tunnels/tailscale/enable,POST,200 403,,,,stage
-/api/tunnels/tailscale/install,POST,200,,,,stage
-/api/tunnels/tailscale/login,POST,200,,,,stage
-/api/tunnels/tailscale/start-daemon,POST,200,,,,stage
+/api/tunnels/tailscale/disable,POST,200,200,,,stage tunnels
+/api/tunnels/tailscale/enable,POST,200 403,200,,,stage tunnels
+/api/tunnels/tailscale/install,POST,200,200,,,stage tunnels
+/api/tunnels/tailscale/login,POST,200,200,,,stage tunnels
+/api/tunnels/tailscale/start-daemon,POST,200,200,,,stage tunnels
 /api/upstream-proxy/[providerId],DELETE,200,200,,,expansion
 /api/upstream-proxy/[providerId],GET,200,200,,,expansion
 /api/upstream-proxy/[providerId],PUT,200 400,200 400,,,expansion
@@ -1010,7 +1010,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/v1/alpha/search,OPTIONS,200 204,200 204,,,http wave
 /api/v1/alpha/search,POST,200 400,200 400,,,batch success
 /api/v1/antigravity,OPTIONS,200 204,200 204,,,http wave
-/api/v1/antigravity,POST,200 403,,,,stage
+/api/v1/antigravity,POST,200 403,200,,,stage success
 /api/v1/api/chat,OPTIONS,204,204,,,http
 /api/v1/api/chat,POST,200,200,,,http
 /api/v1/audio/speech,OPTIONS,204,204,,,http
@@ -1272,7 +1272,7 @@ route,method,rust_status,paired_status,shape_status,different_ts_rust,suites
 /api/webhooks/[id],GET,200,200,,,http
 /api/webhooks/[id],PUT,200,200,,,http
 /api/webhooks/[id]/deliveries,GET,200 404,200 404,,,actions wave
-/api/webhooks/[id]/test,POST,200,,,,dashboard
+/api/webhooks/[id]/test,POST,200,200,,,console dashboard
 /api/webhooks/validate-url,POST,200,200,,,batch
 /authorize,GET,200,200,,,releases stage
 /dashboard/providers/services/[name]/embed/[[...path]],DELETE,200,200,,,wave

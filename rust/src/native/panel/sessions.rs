@@ -15,7 +15,13 @@ fn har(rows: &[Value], name: &str) -> Result<Response> {
  let time=r["totalLatencyMs"].as_u64().unwrap_or_default();let wait=r["upstreamLatencyMs"].as_u64().unwrap_or_default();
  let path=r["path"].as_str().unwrap_or("/").split(['?','#']).next().unwrap_or("/");
  let host=r["host"].as_str().filter(|s|s.bytes().all(|b|b.is_ascii_alphanumeric()||b".:-".contains(&b))).unwrap_or("redacted");
- json!({"startedDateTime":r["timestamp"],"time":time,"request":{"method":r["method"],"url":format!("https://{host}{path}"),"httpVersion":"HTTP/1.1","headers":[],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":r["requestSize"].as_i64().unwrap_or(-1)},"response":{"status":r["status"].as_i64().unwrap_or_default(),"statusText":r["status"].as_str().unwrap_or_default(),"httpVersion":"HTTP/1.1","headers":[],"cookies":[],"content":{"size":r["responseSize"].as_i64().unwrap_or_default(),"mimeType":"application/octet-stream"},"redirectURL":"","headersSize":-1,"bodySize":r["responseSize"].as_i64().unwrap_or(-1)},"cache":{},"timings":{"send":0,"wait":wait,"receive":time.saturating_sub(wait)},"_source":r["source"],"_omniRouteId":r["id"]})
+ let mut entry=json!({"startedDateTime":r["timestamp"],"time":time,"request":{"method":r["method"],"url":format!("https://{host}{path}"),"httpVersion":"HTTP/1.1","headers":[],"queryString":[],"cookies":[],"headersSize":-1,"bodySize":r["requestSize"].as_i64().unwrap_or(-1)},"response":{"status":r["status"].as_i64().unwrap_or_default(),"statusText":r["status"].as_str().unwrap_or_default(),"httpVersion":"HTTP/1.1","headers":[],"cookies":[],"content":{"size":r["responseSize"].as_i64().unwrap_or_default(),"mimeType":"application/octet-stream"},"redirectURL":"","headersSize":-1,"bodySize":r["responseSize"].as_i64().unwrap_or(-1)},"cache":{},"timings":{"send":0,"wait":wait,"receive":time.saturating_sub(wait)},"_source":r["source"],"_omniRouteId":r["id"]});
+ for key in ["sessionId","agent","detectedKind","annotation"] {
+     if let Some(value)=r[key].as_str().filter(|v|!v.is_empty()){
+         entry[format!("_{key}")]=json!(value);
+     }
+ }
+ entry
  }).collect();
     let name: String = name
         .chars()
@@ -28,7 +34,7 @@ fn har(rows: &[Value], name: &str) -> Result<Response> {
             }
         })
         .collect();
-    Ok(([(header::CONTENT_DISPOSITION,format!("attachment; filename=\"{name}.har\""))],Json(json!({"log":{"version":"1.2","creator":{"name":"OmniRoute","version":"3.8.56"},"entries":entries}}))).into_response())
+    Ok(([(header::CACHE_CONTROL,"no-store".to_owned()),(header::CONTENT_DISPOSITION,format!("attachment; filename=\"{name}.har\""))],Json(json!({"log":{"version":"1.2","creator":{"name":"OmniRoute Traffic Inspector","version":"3.8.6"},"entries":entries}}))).into_response())
 }
 pub(super) fn handle(db: &Connection, i: &Input) -> Result<Response> {
     if i.path().starts_with("tools/traffic-inspector/requests")
@@ -266,12 +272,24 @@ fn wake(db: &Connection, i: &Input) -> Result<Response> {
 // Only explicit uploads enter this view. Do not retain bodies, headers or URL parameters.
 fn remember(i: &Input, session: &str, v: &Value) -> Result<()> {
     let mut item = json!({"sessionId":session,"id":uuid::Uuid::new_v4().to_string()});
+    // Keep the shape of an imported record without retaining its headers or bodies.
+    for field in ["requestHeaders", "responseHeaders"] {
+        if v[field].is_object() {
+            item[field] = json!({});
+        }
+    }
+    for field in ["requestBody", "responseBody"] {
+        if v.get(field).is_some() {
+            item[field] = Value::Null;
+        }
+    }
     for k in [
         "timestamp",
         "method",
         "host",
         "path",
         "agent",
+        "detectedKind",
         "source",
         "profile",
         "status",

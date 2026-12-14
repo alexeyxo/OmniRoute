@@ -183,6 +183,7 @@ function start() {
       stdio: "inherit",
       env: {
         PATH: process.env.PATH,
+        OMNIROUTE_ALLOW_PRIVATE_PROVIDER_URLS: "true",
         ARENA_ELO_SYNC_ENABLED: "false",
         OPENROUTER_PROVIDER_STATS_ENABLED: "false",
         API_PORT: port,
@@ -456,7 +457,7 @@ try {
     await (
       await import("./contracts.mjs")
     ).contracts({ request, root, cookie, provider: node.id, data });
-    await (await import("./mcp.mjs")).check({ request, provider: node.id });
+    await (await import("./mcp.mjs")).check({ request, provider: node.id, data });
     await (
       await import("./handoff.mjs")
     ).check({ request, data, cookie, root, provider: node.id, connection: connections[0].id });

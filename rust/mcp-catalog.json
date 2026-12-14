@@ -1113,6 +1113,24 @@
       }
     },
     {
+      "name": "omniroute_oneproxy_rotate",
+      "description": "Get the next available free proxy from the 1proxy pool using the specified rotation strategy.",
+      "scopes": ["read:proxies"],
+      "auditLevel": "basic",
+      "phase": 2,
+      "sourceEndpoints": ["/api/settings/oneproxy/rotate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "strategy": {
+            "description": "Rotation strategy: quality (best first), random, or sequential",
+            "type": "string",
+            "enum": ["random", "quality", "sequential"]
+          }
+        }
+      }
+    },
+    {
       "name": "omniroute_oneproxy_stats",
       "description": "Returns 1proxy sync status and statistics: total proxies, average quality, sync history, and distribution by protocol and country.",
       "scopes": ["read:proxies"],
@@ -1470,6 +1488,7 @@
     "omniroute_ccr_delete": "omniroute_ccr_delete(args: { hash: string })",
     "omniroute_ccr_stats": "omniroute_ccr_stats()",
     "omniroute_oneproxy_fetch": "omniroute_oneproxy_fetch(args: { protocol?: string; countryCode?: string; minQuality?: number; limit?: number })",
+    "omniroute_oneproxy_rotate": "omniroute_oneproxy_rotate(args: { strategy?: 'random' | 'quality' | 'sequential' })",
     "omniroute_oneproxy_stats": "omniroute_oneproxy_stats()",
     "omniroute_agent_skills_list": "omniroute_agent_skills_list(args: { category?: 'api' | 'cli' | 'config'; area?: string })",
     "omniroute_agent_skills_get": "omniroute_agent_skills_get(args: { id: string })",

@@ -8,7 +8,7 @@ import { pluginRegistration } from "./pluginRegistration";
  * @module plugins/manager
  */
 
-import { mkdir, cp, rm, rename, realpath, readFile } from "fs/promises";
+import { mkdir, cp, rm, rename, realpath, readFile, lstat } from "fs/promises";
 import { join, dirname, resolve, sep } from "path";
 import { randomUUID } from "crypto";
 import { logger } from "../../../open-sse/utils/logger.ts";
@@ -23,7 +23,6 @@ import {
   getPluginByName,
   listPlugins as dbListPlugins,
   updatePluginStatus,
-  updatePluginConfig,
   updatePluginManifest,
   deletePlugin as dbDeletePlugin,
   pluginExists,
@@ -144,7 +143,7 @@ class PluginManager {
    * Copies to a staging dir first, validates manifest.main containment, then
    * atomically renames into place. Cleans up staging dir on any failure.
    */
-  async install(sourceDir: string): Promise<PluginRow> {
+  async install(sourceDir: string, options: { installOnly?: boolean } = {}): Promise<PluginRow> {
     // Check if sourceDir itself contains plugin.json (direct plugin dir)
     const { safeValidateManifest } = await import("./manifest");
     const { readFile: readFileFs } = await import("fs/promises");
@@ -187,7 +186,7 @@ class PluginManager {
     // If already installed, auto-upgrade when source is strictly newer; reject otherwise.
     if (pluginExists(name)) {
       const existing = getPluginByName(name)!;
-      if (compareSemver(manifest.version, existing.version) > 0) {
+      if (!options.installOnly && compareSemver(manifest.version, existing.version) > 0) {
         // Source is newer — delegate to upgrade()
         return this.upgrade(sourceDir);
       }
@@ -206,7 +205,17 @@ class PluginManager {
     // make the atomic rename below fail with ENOTEMPTY — remove it first, guarded
     // by path containment so we never rm outside the plugin directory.
     assertWithinPluginDir(this.pluginDir, destDir);
-    await rm(destDir, { recursive: true, force: true }).catch(() => {});
+    if (options.installOnly) {
+      const exists = await lstat(destDir).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== "ENOENT") throw err;
+        return null;
+      });
+      if (exists || (await lstat(this.pluginDir)).isSymbolicLink()) {
+        throw new Error("Plugin already installed or unsafe path");
+      }
+    } else {
+      await rm(destDir, { recursive: true, force: true }).catch(() => {});
+    }
     await cp(srcDir, stagingDir, { recursive: true });
 
     try {
@@ -223,7 +232,10 @@ class PluginManager {
     }
 
     // Register in DB (destDir is now in place)
-    const row = insertPlugin(pluginRegistration(manifest, name, destDir, randomUUID()));
+    const registration = pluginRegistration(manifest, name, destDir, randomUUID());
+    if (options.installOnly) registration.enabled = false;
+    const row = insertPlugin(registration);
+    if (options.installOnly) return row;
 
     log.info("manager.installed", { name, version: manifest.version });
 

@@ -23,6 +23,7 @@ const implemented = [
   "omniroute_set_compression_engine",
   "omniroute_compression_combo_stats",
   "omniroute_oneproxy_fetch",
+  "omniroute_oneproxy_rotate",
   "omniroute_oneproxy_stats",
   "omniroute_get_health",
   "omniroute_list_combos",

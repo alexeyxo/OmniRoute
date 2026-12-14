@@ -179,6 +179,7 @@ pub(super) async fn invoke(app: &App, s: Arc<Snapshot>, tool: &str, args: Value)
         | "web_fetch"
         | "tool_search"
         | "oneproxy_fetch"
+        | "oneproxy_rotate"
         | "oneproxy_stats" => extra::invoke(app, tool, args).await,
         "switch_combo" | "set_routing_strategy" => patch_combo(app, &s, tool, &args).await,
         "cache_flush" => {

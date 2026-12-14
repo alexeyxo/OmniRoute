@@ -67,9 +67,16 @@ async fn singbox(stage: &Path, ver: &str) -> Result<()> {
         _ => anyhow::bail!("Unsupported platform"),
     };
     let bytes=versions::download(format!("https://github.com/SagerNet/sing-box/releases/download/v{ver}/sing-box-{ver}-{platform}.tar.gz"),100*1024*1024).await?;
-    let binary =
-        tokio::task::spawn_blocking(move || versions::unpack(bytes, digest, &["sing-box"]))
-            .await??;
+    let binary = tokio::task::spawn_blocking(move || {
+        // Only the isolated cargo-test server can use the inert local fixture.
+        #[cfg(test)]
+        let fixture = std::env::var_os("FIXTURE_ORIGIN")
+            .and_then(|_| std::env::var("SINGBOX_TEST_SHA256").ok());
+        #[cfg(test)]
+        let digest = fixture.as_deref().unwrap_or(digest);
+        versions::unpack(bytes, digest, &["sing-box"])
+    })
+    .await??;
     let file = stage.join("sing-box");
     fs::write(&file, binary).await?;
     #[cfg(unix)]
@@ -88,7 +95,32 @@ async fn prepare(spec: &Spec, stage: &Path, ver: &str) -> Result<(String, Vec<&'
         }
         "singbox" => {
             singbox(stage, ver).await?;
-            Ok((ver.into(), vec![spec.entry]))
+            fs::write(
+                stage.join("package.json"),
+                serde_json::to_vec_pretty(&json!({
+                    "name":"omniroute-singbox-host","version":ver,"private":true
+                }))?,
+            )
+            .await?;
+            let mut files = vec![spec.entry, "package.json"];
+            let config = stage.parent().unwrap().join("config.json");
+            ensure!(!config.is_symlink(), "Symlinked service configuration");
+            if !config.try_exists()? {
+                let config = json!({
+                    "log":{"level":"warn","timestamp":true},
+                    "inbounds":[
+                        {"type":"mixed","tag":"mixed-in","listen":"127.0.0.1","listen_port":spec.port+1}
+                    ],
+                    "outbounds":[{"type":"direct","tag":"direct"}]
+                });
+                fs::write(
+                    stage.join("config.json"),
+                    serde_json::to_vec_pretty(&config)?,
+                )
+                .await?;
+                files.push("config.json");
+            }
+            Ok((ver.into(), files))
         }
         _ => {
             fs::write(stage.join("package.json"), br#"{"private":true}"#).await?;
@@ -229,7 +261,7 @@ pub(super) async fn run(app: &App, i: usize, update: bool, version: &str) -> Res
                 VALUES(?,?,?,?,?) ON CONFLICT(tool) DO UPDATE SET
                 status=excluded.status,installed_version=excluded.installed_version,
                 binary_path=excluded.binary_path,error_message=NULL,pid=NULL,updated_at=datetime('now')";
-            db.execute(sql,params![spec.id,current,path.to_string_lossy(),if spec.id=="cliproxy" {"stopped"}else{"installed"},spec.port()])?;
+            db.execute(sql,params![spec.id,current,path.to_string_lossy(),if matches!(spec.id,"cliproxy"|"singbox") {"stopped"}else{"installed"},spec.port()])?;
             Ok(())
         }).await?;
         swap.commit = true;

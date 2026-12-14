@@ -1,18 +1,17 @@
 use super::*;
 use axum::{
     body::{Body, Bytes, to_bytes},
-    extract::{Path, Query},
+    extract::Query,
     response::Redirect,
 };
-use hmac::{Hmac, Mac};
-use rusqlite::{OptionalExtension, params};
+mod webhook;
 use std::collections::BTreeMap;
 
 pub fn routes() -> Router<App> {
     Router::new()
         .route("/api/combos/test", post(combo))
         .route("/api/providers/test-batch", post(batch))
-        .route("/api/webhooks/{id}/test", post(webhook))
+        .route("/api/webhooks/{id}/test", post(webhook::test))
         .route("/api/rate-limit", get(redirect).post(redirect))
         .route("/api/cache", axum::routing::delete(clear))
         .route("/api/cache/entries", axum::routing::delete(clear))
@@ -107,54 +106,6 @@ pub(crate) async fn clear(
         })
         .await
         .unwrap_or_else(internal)
-}
-async fn webhook(State(app): State<App>, Path(id): Path<String>) -> Response {
-    let key = id.clone();
-    let (url, secret) = match app
-        .store
-        .run(move |db| {
-            Ok(db
-                .query_row("SELECT url,secret FROM webhooks WHERE id=?", [key], |r| {
-                    Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
-                })
-                .optional()?)
-        })
-        .await
-    {
-        Ok(Some(v)) => v,
-        Ok(None) => return admin::missing(),
-        Err(e) => return internal(e),
-    };
-    let timestamp = chrono::Utc::now().to_rfc3339();
-    let body=json!({"event":"test.ping","timestamp":timestamp,"data":{"message":"Test webhook delivery from OmniRoute","webhookId":id}}).to_string();
-    let mut req = app
-        .client
-        .post(url)
-        .timeout(Duration::from_secs(10))
-        .header("User-Agent", "OmniRoute-Webhook/1.0")
-        .header("content-type", "application/json")
-        .header("X-Webhook-Event", "test.ping")
-        .header("X-Webhook-Timestamp", &timestamp);
-    if let Some(secret) = secret.filter(|s| !s.is_empty()) {
-        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
-        mac.update(body.as_bytes());
-        req = req.header(
-            "X-Webhook-Signature",
-            format!("sha256={}", hex::encode(mac.finalize().into_bytes())),
-        );
-    }
-    let status = req
-        .body(body)
-        .send()
-        .await
-        .map(|r| r.status().as_u16())
-        .unwrap_or(0);
-    let ok = (200..300).contains(&status);
-    let handle = move |db: &rusqlite::Connection| -> Result<Response> {
-        db.execute("UPDATE webhooks SET last_triggered_at=?,last_status=?,failure_count=CASE WHEN ? THEN 0 ELSE failure_count+1 END WHERE id=?",params![timestamp,status,ok,id])?;
-        Ok(Json(json!({"delivered":ok,"status":status,"error":if ok{None}else{Some("Delivery failed")}})).into_response())
-    };
-    app.store.run(handle).await.unwrap_or_else(internal)
 }
 async fn combo(State(app): State<App>, Json(v): Json<Value>) -> Response {
     let Ok(s) = app.current().await else {

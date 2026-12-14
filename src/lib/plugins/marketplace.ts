@@ -3,8 +3,9 @@ import dns from "node:dns/promises";
 import { isPrivateHost } from "@/shared/network/outboundUrlGuard";
 import { safeOutboundFetch } from "@/shared/network/safeOutboundFetch";
 import { pluginManager } from "./manager";
+import { pluginExists } from "../db/plugins";
 import { createHash, type KeyObject } from "node:crypto";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { isFeatureFlagEnabled } from "@/shared/utils/featureFlags";
@@ -421,9 +422,8 @@ async function installVerifiedMarketplacePlugin(
  * Install a plugin from the marketplace by name.
  *
  * With `PLUGIN_MARKETPLACE_INTEGRITY_ENABLED` on, only the signed official index is used and
- * a version is required (see {@link installVerifiedMarketplacePlugin}); with it off, the
- * original behaviour below is unchanged. The flag is read without a catch: if it cannot be
- * resolved the install fails, it does not fall back to the unsigned path.
+ * a version is required. With the flag off, the two local examples use pinned release
+ * assets. A flag lookup failure stops installation before selecting either path.
  */
 export async function installMarketplacePlugin(
   input: string | MarketplaceInstallRequest
@@ -432,20 +432,61 @@ export async function installMarketplacePlugin(
   if (isFeatureFlagEnabled(INTEGRITY_FLAG)) {
     return installVerifiedMarketplacePlugin(request);
   }
-  return installUnverifiedMarketplacePlugin(request.name);
+  return installUnverifiedMarketplacePlugin(request.name, request.version);
+}
+
+// SHA-256 of plugin.json followed by index.mjs from this release. Only the
+// built-in registry can use these assets, never a namesake in a custom index.
+const BUNDLED_DIGESTS = new Map([
+  ["theme-manager", "b05dbd96c55b062f5db6a7302fea593bcf7ad5917034c014c2d811cac45d1205"],
+  ["request-logger", "637e00b70626a1a04c36f73d87a1d6f49ed0a45c604e5d76b1eee4f246e4e8a5"],
+]);
+
+export class BundledPluginConflict extends Error {
+  constructor() {
+    super("Plugin already installed or unsafe path");
+  }
+}
+
+async function installBundledPlugin(entry: MarketplaceEntry, version?: string) {
+  const { name } = entry;
+  const digest = BUNDLED_DIGESTS.get(name);
+  if (!digest || (version && version !== entry.version))
+    throw new Error("Plugin version unavailable");
+  if (pluginExists(name)) throw new BundledPluginConflict();
+  const root = join(process.cwd(), "examples", "plugins", name);
+  const manifest = await readFile(join(root, "plugin.json"));
+  const code = await readFile(join(root, "index.mjs"));
+  if (createHash("sha256").update(manifest).update(code).digest("hex") !== digest) {
+    throw new Error("Bundled plugin integrity check failed");
+  }
+  const dir = await mkdtemp(join(tmpdir(), "plugin-bundled-"));
+  try {
+    await writeFile(join(dir, "plugin.json"), manifest);
+    await writeFile(join(dir, "index.mjs"), code);
+    const installed = await pluginManager.install(dir, { installOnly: true });
+    return { name: installed.name, version: installed.version };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 /**
- * Install a plugin from the marketplace by name (flag off: the unchanged original contract).
+ * Install a plugin from the marketplace by name when signed mode is off.
  * Downloads the plugin archive, verifies checksum if present, and installs via PluginManager.
  */
 async function installUnverifiedMarketplacePlugin(
-  name: string
+  name: string,
+  version?: string
 ): Promise<{ name: string; version: string }> {
   const plugins = await listMarketplacePlugins();
   const entry = plugins.find((p) => p.name === name);
   if (!entry) {
     throw new Error(`Plugin '${name}' not found in marketplace`);
+  }
+
+  if (!entry.downloadUrl && SEED_REGISTRY.includes(entry) && BUNDLED_DIGESTS.has(name)) {
+    return installBundledPlugin(entry, version);
   }
 
   // Create temp dir for download
