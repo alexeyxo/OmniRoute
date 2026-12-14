@@ -9,14 +9,17 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { accessSync } from "node:fs";
+import { firstText, pauseMs } from "./first-text.mjs";
 
 const chatOnly = process.argv[2] === "chat";
 const binary = resolve((chatOnly && process.env.RUST_BINARY) || "target/release/omniroute");
 const server = resolve(".build/next/standalone/server.js");
 const random = () => randomBytes(32).toString("hex");
 const password = random();
-const mode = process.argv[2] || "load";
-assert(["smoke", "load", "stress", "soak", "chat"].includes(mode));
+const suite = process.argv[2] || "load";
+const mode = suite === "paired" ? "load" : suite;
+assert(["smoke", "load", "stress", "soak", "chat", "first-text"].includes(mode));
+const rounds = ["paired", "first-text"].includes(suite) ? 3 : 1;
 const results = [];
 let hits = 0,
   wrong = 0;
@@ -76,6 +79,7 @@ const mock = createServer(async (req, res) => {
         }) +
         "\n\n"
     );
+    if (i === 0 && mode === "first-text") await delay(pauseMs);
   }
   res.end("data: [DONE]\n\n");
 });
@@ -85,7 +89,7 @@ async function listen(server) {
   return server.address().port;
 }
 const upstream = await listen(mock);
-async function bench(name) {
+async function bench(name, trial) {
   const tmp = await realpath(await mkdtemp(join(tmpdir(), "omni-perf-")));
   const probe = createServer();
   const port = await listen(probe);
@@ -161,6 +165,7 @@ async function bench(name) {
     });
     async function profile(scenario, clients, phase) {
       const result = join(tmp, "metrics.json");
+      await rm(result, { force: true });
       const before = hits;
       const runner = spawn(
         process.env.K6_BIN || "k6",
@@ -190,11 +195,13 @@ async function bench(name) {
       assert.equal(metrics.checks.passes, requests);
       assert.equal(metrics.checks.fails, 0);
       assert.equal(metrics.http_req_failed.rate, 0);
+      assert.equal(metrics.dropped_iterations?.count ?? 0, 0);
       assert.equal(wrong, 0);
       assert.equal(hits - before, scenario === "settings" ? 0 : requests);
       const round = (v) => Number(v.toFixed(3));
       const row = {
         name,
+        ...(rounds > 1 && { trial }),
         scenario,
         clients: phase === "stress" ? "1-32" : clients,
         requests,
@@ -221,6 +228,19 @@ async function bench(name) {
       (await limits.json()).connections.find((c) => c.connectionId === connection.id)?.enabled,
       false
     );
+    if (mode === "first-text") {
+      for (const clients of [1, 8]) {
+        await profile("sse", clients, "smoke");
+        const before = hits;
+        const stats = await firstText(base, cookie, clients);
+        assert.equal(wrong, 0);
+        assert.equal(hits - before, stats.requests);
+        const row = { name, trial, clients, ...stats };
+        results.push(row);
+        console.log(JSON.stringify(row));
+      }
+      return;
+    }
     if (chatOnly) {
       // A short paired Rust comparison. Keep the database for the whole trial.
       for (const [scenario, clients] of [
@@ -252,8 +272,11 @@ async function bench(name) {
 try {
   if (!chatOnly) accessSync(server);
   accessSync(binary);
-  for (const name of chatOnly ? ["rust"] : ["ts", "rust"]) await bench(name);
-  await writeFile("target/perf-" + mode + ".json", JSON.stringify(results, null, 2) + "\n");
+  for (let trial = 1; trial <= rounds; trial++) {
+    const order = trial % 2 ? ["ts", "rust"] : ["rust", "ts"];
+    for (const name of chatOnly ? ["rust"] : order) await bench(name, trial);
+  }
+  await writeFile("target/perf-" + suite + ".json", JSON.stringify(results, null, 2) + "\n");
 } finally {
   mock.closeAllConnections();
   mock.close();

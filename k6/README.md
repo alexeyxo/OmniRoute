@@ -1,21 +1,53 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
+## Server Edition after contract verification
+
+Both production servers were built from [76cf02e5a4](https://github.com/alexeyxo/OmniRoute/commit/76cf02e5a4f17332f4d8b39ed5f6c802bdd5efd2) and measured on 15 December 2026 (Moscow time). The [raw results](results-76cf02e5.json) separate the smoke check, the three load trials and the first-text probe. The machine was an Apple M3 Pro with 11 cores and 18 GiB RAM running macOS 27.0.1 arm64, Node.js 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0.
+
+### Throughput and complete response time
+
+The table shows the median of three 20-second windows for each metric. Latency cells show TypeScript / Rust in milliseconds. The throughput ratio divides the Rust median by the TypeScript median. SSE includes the final event. The provider replied immediately in these windows.
+
+| Operation | Clients | TypeScript req/s | Rust req/s | Rust / TS | p50 (TS / Rust) | p95 (TS / Rust) |  p99 (TS / Rust) |
+| --------- | ------: | ---------------: | ---------: | --------: | --------------: | --------------: | ---------------: |
+| Chat      |       1 |            113.8 |      980.1 |     8.61× |   8.424 / 0.771 |  10.827 / 3.061 |   13.010 / 5.395 |
+| Chat      |       8 |            117.8 |    1,235.8 |    10.49× |  67.233 / 4.437 |  76.545 / 9.921 |  90.388 / 10.470 |
+| SSE       |       1 |             79.3 |      969.9 |    12.23× |  11.849 / 0.677 |  15.941 / 1.046 |   18.080 / 7.151 |
+| SSE       |       8 |             88.3 |    1,457.5 |    16.50× |  89.895 / 3.324 | 99.876 / 10.234 | 110.404 / 10.983 |
+| Settings  |       1 |          1,135.4 |    5,420.1 |     4.77× |   0.714 / 0.115 |   1.567 / 0.131 |    2.157 / 0.174 |
+| Settings  |       8 |          1,370.2 |   24,480.4 |    17.87× |   5.772 / 0.235 |   7.090 / 0.376 |    7.783 / 0.544 |
+
+All 2,245,313 measured requests passed with zero HTTP failures, failed response checks or dropped iterations. The synthetic provider handled 302,299 calls, exactly one per chat and SSE request. Settings reads generated none. All 162 separate smoke checks passed. These totals exclude warm-ups and the first-text probe.
+
+With eight clients, chat throughput ranged from 116.1 to 118.8 requests/s on TypeScript and from 1,230.0 to 1,242.1 on Rust. At one client, Rust SSE p99 reached 7.151 ms even though p95 was 1.046 ms. The benchmark does not identify the cause of these slower responses. At eight clients, the median of the three mean response lengths for TypeScript and Rust rounded to 413 and 414 characters for chat, 765 and 766 for SSE, and 3,990 and 4,004 for settings, respectively.
+
+### Time to the first text event
+
+All 2,700 streams delivered the first nonempty text at least 30 ms before `[DONE]` with a 60 ms pause at the provider. The table gives the median of three per-trial percentiles, in milliseconds. Each backend served 150 streams with one client and 1,200 with eight. These measurements include the local Node client. They exclude remote inference and UI rendering.
+
+| Clients | Server     | First text p50 | First text p95 | End marker p95 | Median gap |
+| ------: | ---------- | -------------: | -------------: | -------------: | ---------: |
+|       1 | TypeScript |         17.756 |         24.026 |         88.578 |     65.099 |
+|       1 | Rust       |          5.451 |          7.222 |         68.852 |     61.620 |
+|       8 | TypeScript |         32.257 |         48.996 |        111.194 |     63.885 |
+|       8 | Rust       |          9.569 |         15.615 |         78.061 |     62.611 |
+
 ## Chat latency
 
-The [Rust chat investigation](PERF_TEST.md) compares single requests and eight-turn conversations before and after the database changes. Use `node k6/run.mjs chat` for the focused Rust trial. The comparison with TypeScript below predates those changes.
+The [Rust chat investigation](PERF_TEST.md) compares single requests and eight-turn conversations before and after the database changes. Use `node k6/run.mjs chat` for the focused Rust trial. The historical Server Edition results below predate those changes.
 
-## Server Edition
+## Previous Server Edition run
 
 [Results for 33243e915d](results-server-edition.json) compare the Rust release binary with the Next.js production server built from `c86aea9475`. The TypeScript backend was unchanged. Both servers ran on an Apple M3 Pro with macOS arm64, Node.js 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0. Each row covers one 20-second run per server with a local provider that immediately echoes the prompt.
 
 | Operation | Clients | TypeScript req/s | Rust req/s | Rust / TS | TS p95 ms | Rust p95 ms |
-|---|---:|---:|---:|---:|---:|---:|
-| Chat | 1 | 110.0 | 762.5 | 6.93× | 11.721 | 3.388 |
-| Chat | 8 | 99.3 | 1,013.3 | 10.21× | 96.057 | 11.655 |
-| SSE | 1 | 72.3 | 777.5 | 10.75× | 17.492 | 1.384 |
-| SSE | 8 | 80.4 | 1,183.3 | 14.72× | 106.901 | 11.938 |
-| Settings | 1 | 913.9 | 5,202.2 | 5.69× | 1.929 | 0.152 |
-| Settings | 8 | 1,141.9 | 22,285.9 | 19.52× | 8.667 | 0.424 |
+| --------- | ------: | ---------------: | ---------: | --------: | --------: | ----------: |
+| Chat      |       1 |            110.0 |      762.5 |     6.93× |    11.721 |       3.388 |
+| Chat      |       8 |             99.3 |    1,013.3 |    10.21× |    96.057 |      11.655 |
+| SSE       |       1 |             72.3 |      777.5 |    10.75× |    17.492 |       1.384 |
+| SSE       |       8 |             80.4 |    1,183.3 |    14.72× |   106.901 |      11.938 |
+| Settings  |       1 |            913.9 |    5,202.2 |     5.69× |     1.929 |       0.152 |
+| Settings  |       8 |          1,141.9 |   22,285.9 |    19.52× |     8.667 |       0.424 |
 
 All 672,891 measured requests and all 162 smoke requests passed the response checks. The mock received 81,996 measured requests. This measures local HTTP throughput with a dashboard session. SSE latency includes the final event. Remote model generation, time to first token, WebSockets and per-key accounting are outside the measurement. See [the server scope](../rust/README.md) for feature differences.
 
@@ -28,23 +60,23 @@ The [first Server Edition run](results-c2d8dc2e96.json) used the same protocol b
 [Results for 6728f789](results-6728f789.json) cover chat completions, streamed chat and reading dashboard settings with one and eight concurrent clients. Each row represents one 20-second window. Earlier snapshots are available for [73719613](results-v3.8.56.json) and [beb979cd](results-beb979cd.json). That run disabled Arena ELO and OpenRouter provider statistics sync on both servers.
 
 | Operation | Clients | TypeScript req/s | Rust req/s | Rust / TS | TS p95 ms | Rust p95 ms |
-|---|---:|---:|---:|---:|---:|---:|
-| Chat | 1 | 105.0 | 1,142.0 | 10.88× | 14.855 | 1.772 |
-| Chat | 8 | 112.1 | 1,846.4 | 16.48× | 105.524 | 6.364 |
-| SSE | 1 | 74.7 | 1,540.0 | 20.60× | 20.444 | 0.896 |
-| SSE | 8 | 83.6 | 2,731.5 | 32.69× | 145.114 | 5.427 |
-| Settings | 1 | 1,011.0 | 5,616.4 | 5.56× | 1.848 | 0.133 |
-| Settings | 8 | 1,255.3 | 24,971.3 | 19.89× | 8.315 | 0.400 |
+| --------- | ------: | ---------------: | ---------: | --------: | --------: | ----------: |
+| Chat      |       1 |            105.0 |    1,142.0 |    10.88× |    14.855 |       1.772 |
+| Chat      |       8 |            112.1 |    1,846.4 |    16.48× |   105.524 |       6.364 |
+| SSE       |       1 |             74.7 |    1,540.0 |    20.60× |    20.444 |       0.896 |
+| SSE       |       8 |             83.6 |    2,731.5 |    32.69× |   145.114 |       5.427 |
+| Settings  |       1 |          1,011.0 |    5,616.4 |     5.56× |     1.848 |       0.133 |
+| Settings  |       8 |          1,255.3 |   24,971.3 |    19.89× |     8.315 |       0.400 |
 
 All 809,833 measured requests passed. The loopback provider handled exactly 152,734 requests, one for each chat and SSE call. Settings reads never reached the provider. The 162 smoke requests passed separately. The TypeScript production build used `058161c2` and the Rust release binary used `6728f789` on the rust-port branch based on v3.8.56. The TypeScript backend was unchanged between those revisions. The test machine was an Apple M3 Pro running macOS arm64, Node 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0.
 
 ## What the numbers measure
 
 - Each process runs alone with a fresh temporary HOME, DATA_DIR, SQLite database, generated login and a single synthetic OpenAI-compatible connection. The client uses a dashboard cookie. The script first warms up with the default throttling, then disables and verifies the limiter for that mock connection only.
-- TypeScript runs first, followed by Rust. Each server has six consecutive 20-second constant-VU windows, two minutes of measured traffic. Each window has a separate short warm-up. Clients issue one request per iteration with no think time, redirects or retries. The client timeout is five seconds.
+- In a single `load` run TypeScript runs first, followed by Rust. The `paired` command repeats that profile three times, reversing server order on the second trial. Each server has six consecutive 20-second constant-VU windows, two minutes of measured traffic. Each window has a separate short warm-up. Clients issue one request per iteration with no think time, redirects or retries. The client timeout is five seconds.
 - The provider immediately echoes a unique prompt. k6 verifies the chat reply or all SSE text plus the terminal marker. Latency measures the complete HTTP response, including receipt of the last event. This experiment does not measure time to first token or include a remote model's generation time.
 - The settings check validates the machine identifier, process port, password state, revision, login, selected dashboard defaults, no password in the body and the cache policy. The independent settings test compares 103 fields. An earlier run with an incomplete settings payload is excluded.
-- In the previous benchmark at one client, TypeScript and Rust returned approximately 3,990 vs 3,812 characters for settings, 413 vs 270 for chat and 765 vs 622 for SSE. The benchmark uses a dashboard session and does not exercise authenticated per-key token budgets or Qdrant. The JSON field `meanBytes` uses the k6 string length, which coincides with bytes for ASCII. The Next.js server adds initialization metadata and the Rust port has outstanding feature gaps. One run per combination on a shared development machine gives a local comparison, with no confidence interval or general claim about language speed.
+- In the previous benchmark at one client, TypeScript and Rust returned approximately 3,990 vs 3,812 characters for settings, 413 vs 270 for chat and 765 vs 622 for SSE. The benchmark uses a dashboard session and does not exercise authenticated per-key token budgets or Qdrant. The JSON field `meanBytes` uses the k6 string length, which coincides with bytes for ASCII. The Next.js server adds initialization metadata and the Rust port has outstanding feature gaps. The shared development machine and short windows limit these results to a local comparison. Even three trials do not establish a general speed ratio between languages.
 
 ## Reproduce from the repository root
 
@@ -54,7 +86,12 @@ Install the project's locked dependencies and use a compatible Node runtime. A l
 OMNIROUTE_USE_TURBOPACK=0 NEXT_TELEMETRY_DISABLED=1 npm run build
 cargo build --release --locked --bin omniroute
 node k6/run.mjs smoke
-node k6/run.mjs load
+node k6/run.mjs paired
+node k6/run.mjs first-text
 ```
 
-The runner writes `target/perf-smoke.json` and `target/perf-load.json`. The smoke and load profiles were run. Optional `stress` and `soak` profiles are longer and were not run. Stress ramps to 32 users over 30 minutes and ramps down in one minute. Soak holds each configured concurrency for 30 minutes. Allow sufficient temporary disk space for the SQLite logs.
+The runner writes `target/perf-smoke.json`, `target/perf-paired.json` and `target/perf-first-text.json`. For a single four-minute comparison use `node k6/run.mjs load`, which writes `target/perf-load.json`. A paired run takes about 12 minutes plus startup and warm-up. Each server starts from a fresh database in each trial.
+
+The [first-text probe](first-text.mjs) uses a Node client because k6/http returns the complete body. The provider sends `ok-`, waits 60 ms and then sends the unique prompt, the stop event and `[DONE]`. A client times the first complete SSE event containing nonempty text and the terminal marker from the start of the same request. It verifies the full echo and measures 50 requests per client per trial after warm-up. The `early` count records arrivals at least 30 ms before the terminal marker. This probe runs separately from throughput tests and includes client-side parsing. The regular k6 provider adds no delay. Compare the two servers within each experiment. The different clients, pacing and sample sizes make subtracting the first-text results from the k6 times misleading.
+
+Optional `stress` and `soak` profiles are longer and were not run. Stress ramps to 32 users over 30 minutes and ramps down in one minute. Soak holds each configured concurrency for 30 minutes. Allow sufficient temporary disk space for the SQLite logs.
