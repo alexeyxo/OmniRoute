@@ -12,9 +12,11 @@ fn file(dir: &Path, owner: &str, input: &Value, write: bool) -> Result<Value> {
         config::valid_name(path) && !path.starts_with('.'),
         "Expected a file name"
     );
-    let base = dir.join("skill-files");
-    let root = base.join(hex::encode(Sha256::digest(owner.as_bytes())));
-    for d in [&base, &root] {
+    let hash = hex::encode(Sha256::digest(owner.as_bytes()));
+    let base = dir.join("skills");
+    let spaces = base.join("workspaces");
+    let root = spaces.join(&hash[..24]);
+    for d in [&base, &spaces, &root] {
         if !d.exists() {
             std::fs::create_dir(d)?;
         }
@@ -23,7 +25,17 @@ fn file(dir: &Path, owner: &str, input: &Value, write: bool) -> Result<Value> {
             "Not a personal directory"
         );
     }
-    let target = root.join(path);
+    let mut target = root.join(path);
+    if !write && !target.try_exists()? {
+        // Older Rust installations used the full digest in a private directory.
+        let legacy = dir.join("skill-files");
+        let old = legacy.join(hash);
+        if std::fs::symlink_metadata(&legacy).is_ok_and(|m| m.is_dir())
+            && std::fs::symlink_metadata(&old).is_ok_and(|m| m.is_dir())
+        {
+            target = old.join(path);
+        }
+    }
     if write {
         use std::io::Write;
         let content = input["content"]
@@ -45,7 +57,9 @@ fn file(dir: &Path, owner: &str, input: &Value, write: bool) -> Result<Value> {
         let meta = std::fs::symlink_metadata(&target)?;
         ensure!(meta.is_file() && meta.len() <= 1024 * 1024, "Invalid file");
         let content = std::fs::read_to_string(target)?;
-        Ok(json!({"success":true,"path":path,"content":content,"context":owner}))
+        Ok(
+            json!({"success":true,"path":path,"content":content,"bytesRead":meta.len(),"encoding":"utf8","context":owner}),
+        )
     }
 }
 
@@ -197,23 +211,39 @@ pub(crate) fn list(
         .filter(|s| matches!(*s, "skillsmp" | "skillssh" | "local"));
     let mut items = native::rows(
         db,
-        "SELECT id,name,description,version,schema,enabled,created_at,updated_at,CASE WHEN api_key_id IN ('skillsmp','skillssh') THEN api_key_id ELSE 'local' END source_provider FROM skills ORDER BY rowid",
+        "SELECT id,api_key_id,name,coalesce(description,'') description,version,schema,handler,enabled,mode,source_provider,tags,install_count,created_at,updated_at FROM skills ORDER BY rowid",
         [],
     )?;
-    items.retain(|row| {
-        let state = if row["enabled"] == true || row["enabled"] == 1 {
-            "on"
-        } else {
-            "off"
+    items.retain_mut(|row| {
+        let Ok(schema) = serde_json::from_str::<Value>(row["schema"].as_str().unwrap_or_default())
+        else {
+            return false;
         };
-        mode.is_none_or(|v| v == state)
-            && source.is_none_or(|s| row["sourceProvider"] == s)
+        row["schema"] = schema;
+        let tags = row["tags"]
+            .as_str()
+            .and_then(|s| serde_json::from_str::<Vec<Value>>(s).ok())
+            .unwrap_or_default();
+        row["tags"] = Value::Array(tags.into_iter().filter(Value::is_string).collect());
+        if !matches!(row["mode"].as_str(), Some("off" | "auto")) {
+            row["mode"] = json!("on");
+        }
+        let origin = row["sourceProvider"].as_str().unwrap_or_default();
+        if !origin.is_empty() && !matches!(origin, "skillsmp" | "skillssh") {
+            row["sourceProvider"] = json!("local");
+        }
+        mode.is_none_or(|v| row["mode"] == v)
+            && source.is_none_or(|s| row["sourceProvider"].as_str().unwrap_or("local") == s)
             && (query.is_empty()
-                || ["name", "description"].iter().any(|k| {
-                    row[k]
-                        .as_str()
-                        .is_some_and(|s| s.to_lowercase().contains(&query))
-                }))
+                || ["name", "description"]
+                    .iter()
+                    .map(|k| &row[*k])
+                    .chain(row["tags"].as_array().into_iter().flatten())
+                    .any(|field| {
+                        field
+                            .as_str()
+                            .is_some_and(|s| s.to_lowercase().contains(&query))
+                    }))
     });
     let total = items.len();
     let data = items

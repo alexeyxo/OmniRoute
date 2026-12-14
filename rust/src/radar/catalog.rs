@@ -166,7 +166,7 @@ fn merged(feed: &Value, local: &Value, older: bool) -> Vec<Value> {
         .collect()
 }
 
-pub(super) fn load(db: &Connection) -> Result<Value> {
+pub(crate) fn load(db: &Connection) -> Result<Value> {
     if feeds::opted_in(db)?
         && let Some((mut meta, payload)) = feeds::read(db, "catalog")?
         && let Ok(feed) = serde_json::from_str::<Value>(&payload)

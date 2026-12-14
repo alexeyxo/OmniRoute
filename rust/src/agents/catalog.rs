@@ -2,6 +2,7 @@ pub(super) mod generate;
 // Management API for the curated release catalog. All paths and remote URLs
 // originate from the embedded registry, never from a request parameter.
 use super::*;
+use anyhow::Context;
 use axum::extract::Path;
 use discovery::DATA;
 use std::path::PathBuf;
@@ -24,7 +25,7 @@ fn file(id: &str) -> Option<PathBuf> {
     }
     Some(path)
 }
-pub(super) fn report() -> Value {
+pub(crate) fn report() -> Value {
     let mut result = json!({});
     let mut total = 0;
     for (i, category) in ["api", "cli", "config"].iter().enumerate() {
@@ -55,7 +56,7 @@ fn fail(status: StatusCode, message: &str) -> Response {
     )
         .into_response()
 }
-pub(super) async fn list(Query(q): Query<Vec<(String, String)>>) -> Response {
+pub(crate) async fn list(Query(q): Query<Vec<(String, String)>>) -> Response {
     let arg = |name: &str| q.iter().find(|(key, _)| key == name).map(|p| p.1.as_str());
     let category = arg("category");
     if category.is_some_and(|v| !matches!(v, "api" | "cli" | "config")) {
@@ -83,18 +84,18 @@ pub(super) async fn detail(Path(id): Path<String>) -> Response {
     find(&id).map_or_else(|| missing(&id), |v| Json(v).into_response())
 }
 
-fn render(raw: String) -> String {
+fn frontmatter(raw: &str) -> (&str, &str, &str) {
     let Some(rest) = raw
         .strip_prefix("---\n")
         .or_else(|| raw.strip_prefix("---\r\n"))
     else {
-        return raw;
+        return ("", "", raw);
     };
     let Some((yaml, body)) = rest
         .split_once("\n---\n")
         .or_else(|| rest.split_once("\n---\r\n"))
     else {
-        return raw;
+        return ("", "", raw);
     };
     let field = |prefix: &str| {
         yaml.lines()
@@ -103,13 +104,16 @@ fn render(raw: String) -> String {
             .trim()
             .trim_matches(['\'', '"'])
     };
-    let name = field("name:");
+    (field("name:"), field("description:"), body)
+}
+fn render(raw: String) -> String {
+    let (name, description, body) = frontmatter(&raw);
     if name.is_empty() {
         return body.to_owned();
     }
     format!(
         "---\nname: {name}\ndescription: {}\n---\n{body}",
-        field("description:")
+        description
     )
 }
 
@@ -136,19 +140,26 @@ async fn fallback(skill: &Value) -> Option<String> {
     }
     String::from_utf8(bytes).ok()
 }
+async fn markdown(skill: &Value) -> Option<(&'static str, String)> {
+    if let Some(path) = file(skill["id"].as_str()?)
+        && let Ok(text) = tokio::fs::read_to_string(path).await
+    {
+        return Some(("filesystem", text));
+    }
+    fallback(skill).await.map(|v| ("github", v))
+}
+pub(crate) async fn skill(id: &str) -> Result<Value> {
+    let mut skill = find(id).context("Skill not found")?.clone();
+    let (source, text) = markdown(&skill).await.context("Skill unavailable")?;
+    let (name, description, body) = frontmatter(&text);
+    skill["markdown"] = json!({"id":id,"frontmatter":{"name":name,"description":description},"body":body,"source":source,"fetchedAt":now()});
+    Ok(skill)
+}
 pub(super) async fn raw(Path(id): Path<String>) -> Response {
     let Some(skill) = find(&id) else {
         return missing(&id);
     };
-    let local = match file(skill["id"].as_str().unwrap()) {
-        Some(path) => tokio::fs::read_to_string(path).await.ok(),
-        None => None,
-    };
-    let (source, text) = if let Some(text) = local {
-        ("filesystem", text)
-    } else if let Some(text) = fallback(skill).await {
-        ("github", text)
-    } else {
+    let Some((source, text)) = markdown(skill).await else {
         return fail(
             StatusCode::BAD_GATEWAY,
             "Upstream fetch failed — try again later",

@@ -228,6 +228,8 @@ class SkillExecutor {
       throw new Error("Skills execution is disabled. Enable Skills in Settings > AI.");
     }
 
+    // Execution may be the first request after a restart, before the dashboard lists skills.
+    await skillRegistry.loadFromDatabase(context.apiKeyId);
     const skill = skillRegistry.getSkill(skillName, context.apiKeyId);
     if (!skill) {
       throw new Error(`Skill not found: ${skillName}`);

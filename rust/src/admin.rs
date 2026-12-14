@@ -159,7 +159,7 @@ fn edit(
     };
     Ok((status, result))
 }
-async fn change_combo(State(app): State<App>, req: Request) -> Response {
+pub(crate) async fn change_combo(State(app): State<App>, req: Request) -> Response {
     let id = req.uri().path().rsplit('/').next().unwrap().to_owned();
     let method = req.method().clone();
     let patch = if method == Method::DELETE {
@@ -249,7 +249,14 @@ pub fn row_value(row: &rusqlite::Row, raw: bool) -> rusqlite::Result<Value> {
                 }
             }
             ValueRef::Integer(i)
-                if matches!(*col, "is_active" | "rate_limit_protection" | "enabled") =>
+                if matches!(
+                    *col,
+                    "is_active"
+                        | "rate_limit_protection"
+                        | "enabled"
+                        | "proxy_enabled"
+                        | "per_key_proxy_enabled"
+                ) =>
             {
                 json!(i == 1)
             }

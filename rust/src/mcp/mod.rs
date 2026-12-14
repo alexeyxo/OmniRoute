@@ -1,8 +1,11 @@
 // The dashboard advertises the original registry. Runtime tools also include
 // the memory and skills extensions. The caller cannot grant itself scopes.
+mod compress;
 mod data;
+mod extra;
 mod run;
 pub(crate) mod selection;
+mod speed;
 use super::*;
 use agents::{rpc, rpc_error};
 use native::rows;
@@ -118,9 +121,11 @@ fn valid(v: &Value, s: &Value, limit: u64) -> bool {
                 true
             }
         }),
-        Some("array") => v
-            .as_array()
-            .is_some_and(|a| a.len() <= 4096 && a.iter().all(|v| valid(v, &s["items"], limit))),
+        Some("array") => v.as_array().is_some_and(|a| {
+            a.len() >= s["minItems"].as_u64().unwrap_or(0) as usize
+                && a.len() <= s["maxItems"].as_u64().unwrap_or(4096).min(4096) as usize
+                && a.iter().all(|v| valid(v, &s["items"], limit))
+        }),
         Some("string") => v.as_str().is_some_and(|text| {
             let len = text.encode_utf16().count() as u64;
             len >= s["minLength"].as_u64().unwrap_or(0)
@@ -246,8 +251,8 @@ pub async fn call(
 fn catalog_and_validation() {
     let scopes = vec!["read:health".to_string()];
     let get = |n: &str| definitions().iter().find(|t| t["name"] == n).unwrap();
-    assert_eq!(dashboard()["total"], 27);
-    assert_eq!(definitions().len(), 34);
+    assert_eq!(dashboard()["total"], 44);
+    assert_eq!(definitions().len(), 51);
     assert!(!allowed(get("omniroute_cache_flush"), &scopes));
     assert!(!allowed(get("omniroute_simulate_route"), &scopes));
     let route = &get("omniroute_route_request")["inputSchema"];

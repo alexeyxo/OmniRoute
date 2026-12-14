@@ -253,6 +253,7 @@ async fn forward_inner(
         && suffix.is_none())
     .then(|| keys::devices::Device::from_headers(req.headers()));
     let session = cache.relay_session(req.headers());
+    let proxy_session = egress::rotation::header_key(req.headers());
     let identity = conversations::Identity::new(req.headers());
     // Keep the run-receipt digest independent from conversation grouping.
     let run_hash = req
@@ -305,6 +306,11 @@ async fn forward_inner(
     if *endpoint == "completions" && !preview {
         *legacy = body["model"].as_str().map(str::to_owned);
     }
+    let proxy_session = proxy_session.or_else(|| {
+        app.server
+            .as_ref()
+            .and_then(|_| egress::rotation::body_key(&body))
+    });
     let validation = normalize(endpoint, &mut body);
     if pin.is_some()
         && (validation.is_err() || body["model"].as_str().is_none_or(|s| s.trim().is_empty()))
@@ -879,6 +885,7 @@ async fn forward_inner(
             provider,
             requested,
             policy.as_ref().and_then(|p| p.restrictions.proxy.clone()),
+            proxy_session.clone(),
         )
         .await
         {

@@ -21,6 +21,7 @@ export async function prepare(ctx) {
   await baseStage.prepare(ctx);
   if (ctx.round === 2) return prepareUpgrade(ctx);
   const { env, tmp, dir, ts, info } = ctx;
+  env.OMNIROUTE_PROXY_ECHO_URL = env.FIXTURE_ORIGIN + "/fixture/api.ipify.org/";
   const version = JSON.parse(await readFile(join(dir, "package.json"), "utf8")).version;
   await writeFile(
     join(tmp, "bin/npm"),
@@ -182,7 +183,10 @@ export async function sample({ base, cookie, home, native, upstream }) {
       assert.equal(skill.execution.apiKeyId, key.id);
       assert.equal(skill.execution.output.context, key.id);
       assert.equal(
-        await readFile(join(home, "data/skill-files", digest(key.id), "sample.txt"), "utf8"),
+        await readFile(
+          join(home, "data/skills/workspaces", digest(key.id).slice(0, 24), "sample.txt"),
+          "utf8"
+        ),
         "hello мир"
       );
       assert.equal(

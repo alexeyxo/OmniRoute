@@ -7,7 +7,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/api/v1/images/upscale", post(upscale))
         .route("/api/v1/web/fetch", post(web))
 }
-async fn web(
+pub(crate) async fn web(
     State(app): State<App>,
     policy: Policy,
     fixture: Fixture,

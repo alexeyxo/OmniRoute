@@ -43,7 +43,7 @@ fn metrics(db: &Connection, name: &str) -> Result<Value> {
     )?);
     Ok(result)
 }
-fn provider_metrics(db: &Connection, name: &str) -> Result<Value> {
+pub(super) fn provider_metrics(db: &Connection, name: &str) -> Result<Value> {
     let mut r=rows(db,"SELECT count(*) request_count,coalesce(avg(success),1) success_rate,coalesce(avg(1-success),0) error_rate,coalesce(avg(latency_ms),0) avg_latency_ms FROM usage_history WHERE provider=?",[name])?.pop().unwrap();
     let latencies = rows(
         db,
@@ -121,7 +121,7 @@ fn skills(db: &Connection, tool: &str, args: &Value) -> Result<Value> {
         "skills_enable" => {
             let id = args["skillId"].as_str();
             let enabled = args["enabled"].as_bool();
-            ensure!(db.execute("UPDATE skills SET enabled=?,updated_at=datetime('now') WHERE id=? AND api_key_id=?",params![enabled,id,key])?==1,"Skill not found");
+            ensure!(db.execute("UPDATE skills SET enabled=?1,mode=CASE WHEN ?1 THEN 'on' ELSE 'off' END,updated_at=datetime('now') WHERE id=?2 AND api_key_id=?3",params![enabled,id,key])?==1,"Skill not found");
             Ok(json!({"success":true,"skillId":id,"enabled":enabled}))
         }
         "skills_executions" => {

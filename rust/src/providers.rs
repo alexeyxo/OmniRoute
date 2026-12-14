@@ -140,7 +140,7 @@ pub async fn probe(
     };
     if provider.kiro_profile.is_some() {
         if test {
-            let (client, _) = match egress::client(&app, &provider, "", None).await {
+            let (client, _) = match egress::client(&app, &provider, "", None, None).await {
                 Ok(c) => c,
                 Err(e) => return internal(e),
             };
@@ -210,7 +210,7 @@ pub async fn probe(
     {
         return bad("Invalid URL");
     }
-    let (client, _) = match egress::client(&app, &provider, "", None).await {
+    let (client, _) = match egress::client(&app, &provider, "", None, None).await {
         Ok(pair) => pair,
         Err(e) => return internal(e),
     };

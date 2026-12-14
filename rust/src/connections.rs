@@ -14,6 +14,8 @@ const FIELDS: &[(&str, &str)] = &[
     ("globalPriority", "global_priority"),
     ("defaultModel", "default_model"),
     ("isActive", "is_active"),
+    ("proxyEnabled", "proxy_enabled"),
+    ("perKeyProxyEnabled", "per_key_proxy_enabled"),
     ("apiKey", "api_key"),
     ("testStatus", "test_status"),
     ("lastError", "last_error"),
@@ -147,6 +149,9 @@ fn change(
             let Some(value) = patch.get(name) else {
                 continue;
             };
+            if matches!(name, "proxyEnabled" | "perKeyProxyEnabled") && !value.is_boolean() {
+                return Ok(bad("Expected a boolean proxy setting"));
+            }
             let sql_value = match (name, value) {
                 ("apiKey", Value::String(key)) => {
                     rusqlite::types::Value::Text(secrets.encode(key)?)

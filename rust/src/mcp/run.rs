@@ -12,7 +12,7 @@ pub struct RouteInfo {
     pub provider: String,
     pub model: String,
 }
-async fn read(response: Response) -> Result<Value> {
+pub(super) async fn read(response: Response) -> Result<Value> {
     ensure!(
         response.status().is_success(),
         "Backend returned {}",
@@ -114,7 +114,12 @@ async fn test_combo(app: &App, s: &Snapshot, a: &Value) -> Result<Value> {
         json!({"results":results,"summary":{"totalProviders":results.len(),"successful":success.len(),"fastestProvider":fastest,"cheapestProvider":cheapest}}),
     )
 }
-async fn patch_combo(app: &App, s: &Snapshot, tool: &str, args: &Value) -> Result<Value> {
+pub(super) async fn patch_combo(
+    app: &App,
+    s: &Snapshot,
+    tool: &str,
+    args: &Value,
+) -> Result<Value> {
     let combo = data::combo(s, args["comboId"].as_str().unwrap())?;
     let id = combo.id.clone();
     let patch = if tool == "switch_combo" {
@@ -154,6 +159,27 @@ pub(super) async fn invoke(app: &App, s: Arc<Snapshot>, tool: &str, args: Value)
     let server = app.server.as_ref().unwrap();
     let uptime = server.started.elapsed().as_secs();
     match tool {
+        "pick_fastest_model" => speed::pick(app, &s, args).await,
+        "x_search" => {
+            let mut search_args = args;
+            search_args["search_type"] = json!("x");
+            read(search::run(app.clone(), None, search_args, &search::PROVIDERS).await).await
+        }
+        "compression_status"
+        | "compression_configure"
+        | "list_compression_combos"
+        | "compression_combo_stats"
+        | "set_compression_engine" => compress::invoke(app, tool, args).await,
+        "create_combo"
+        | "agent_skills_list"
+        | "agent_skills_get"
+        | "agent_skills_coverage"
+        | "radar_catalog"
+        | "db_health_check"
+        | "web_fetch"
+        | "tool_search"
+        | "oneproxy_fetch"
+        | "oneproxy_stats" => extra::invoke(app, tool, args).await,
         "switch_combo" | "set_routing_strategy" => patch_combo(app, &s, tool, &args).await,
         "cache_flush" => {
             read(

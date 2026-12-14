@@ -260,7 +260,13 @@ test("loadFromDatabase picks up rows written outside the registry", async () => 
 
   assert.equal(skillRegistry.getSkill(name, "char-loader"), undefined);
   skillRegistry.invalidateCache();
-  await skillRegistry.loadFromDatabase("char-loader");
+  const execution = await skillExecutor.execute(
+    name,
+    { text: "cold" },
+    { apiKeyId: "char-loader" }
+  );
+  assert.equal(execution.status, SkillStatus.SUCCESS);
+  assert.deepEqual(execution.output, { echoed: "cold" });
 
   const loaded = skillRegistry.getSkill(name, "char-loader");
   assert.ok(loaded);

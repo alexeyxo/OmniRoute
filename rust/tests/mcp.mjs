@@ -4,8 +4,8 @@ export async function check({ request, provider }) {
   const rpc = (method, params) =>
     request("/api/mcp/stream", { jsonrpc: "2.0", id: ++id, method, params });
   const catalog = (await rpc("tools/list", {})).result.tools;
-  assert.equal(catalog.length, 34);
-  assert.equal((await request("/api/mcp/tools")).total, 27);
+  assert.equal(catalog.length, 51);
+  assert.equal((await request("/api/mcp/tools")).total, 44);
   const names = new Set(catalog.map((t) => t.name));
   async function call(short, args = {}, fails = false) {
     const name = "omniroute_" + short;
@@ -15,8 +15,77 @@ export async function check({ request, provider }) {
     if (!fails) return JSON.parse(out.result.content[0].text);
   }
   const del = (path) => request(path, undefined, true, "DELETE");
-  const combo = await request("/api/combos", { name: "fixture-mcp", models: ["test/synced"] });
+  const combo = await call("create_combo", {
+    name: "fixture-mcp",
+    models: [{ provider: "test", model: "synced" }],
+  });
+  assert.ok(combo.id);
+  const hits = await call("tool_search", { query: "agent_skills_list", limit: 1 });
+  assert.equal(hits.tools[0].name, "omniroute_agent_skills_list");
+  assert.match(hits.tools[0].signature, /category/);
+  const list = await call("agent_skills_list", { category: "api" });
+  assert.ok(list.count > 0 && list.skills.every((v) => v.category === "api"));
+  const detail = await call("agent_skills_get", { id: list.skills[0].id });
+  assert.ok(detail.markdown.body.length > 0);
+  assert.equal(detail.markdown.id, list.skills[0].id);
+  assert.equal((await call("agent_skills_coverage")).api.have, list.coverage.api.have);
+  const radar = await call("radar_catalog");
+  assert.ok(radar.models.length > 0);
+  assert.ok(radar.models.every((v) => v.enabled && !("setup" in v)));
+  const filtered = await call("radar_catalog", { provider: radar.models[0].provider });
+  assert.deepEqual(
+    filtered.models,
+    radar.models.filter((v) => v.provider === radar.models[0].provider)
+  );
+  const health = await call("db_health_check");
+  assert.equal(health.autoRepair, false);
+  assert.equal(typeof health.isHealthy, "boolean");
+  assert.ok(Array.isArray((await call("oneproxy_fetch")).items));
+  assert.ok(Number.isInteger((await call("oneproxy_stats")).stats.total));
+  await call("web_fetch", { url: "http://127.0.0.1/" }, true);
+  const status = await call("compression_status");
+  assert.ok(Number.isInteger(status.analytics.totalRequests));
+  const initial = await request("/api/settings/compression");
+  try {
+    const configured = await call("compression_configure", {
+      enabled: true,
+      strategy: "standard",
+      maxTokens: 4096,
+    });
+    assert.equal(configured.updated.autoTriggerTokens, 4096);
+    assert.equal((await request("/api/settings/compression")).autoTriggerTokens, 4096);
+    const engine = await call("set_compression_engine", { engine: "rtk", rtkIntensity: "minimal" });
+    assert.equal(engine.settings.engines.rtk.enabled, true);
+    assert.equal((await call("compression_status")).strategy, "rtk");
+    assert.ok(Array.isArray((await call("list_compression_combos")).combos));
+    const stats = await call("compression_combo_stats", { comboId: "missing", since: "7d" });
+    assert.equal(stats.combo.count, 0);
+    assert.ok(stats.summary.byEngine);
+  } finally {
+    await request("/api/settings/compression", initial, true, "PUT");
+  }
+
   const comboId = combo.id;
+  const speed = await call("pick_fastest_model", {
+    comboId,
+    weights: { ttft: 0.5 },
+    applyToCombo: true,
+  });
+  assert.equal(speed.ranked.length, 1);
+  assert.equal(speed.fastest.model, "test/synced");
+  assert.equal(speed.weights.ttft, 0.5);
+  const { tsImport } = await import("tsx/esm/api");
+  const { rankBySpeed } = await tsImport(
+    "../../open-sse/services/autoCombo/speedRanking.ts",
+    import.meta.url
+  );
+  const expected = rankBySpeed(
+    speed.ranked.map((r) => ({ ...r.metrics, provider: r.provider, model: r.model })),
+    speed.weights
+  );
+  assert.deepEqual(speed.ranked, JSON.parse(JSON.stringify(expected)));
+  assert.equal(speed.appliedToCombo.autoRoutingStrategy, "latency");
+  await call("x_search", { query: "fixture" }, true);
   assert.equal((await call("get_health")).status, "healthy");
   assert.ok((await call("list_combos")).combos.some((c) => c.id === comboId));
   for (const active of [false, true])
@@ -157,7 +226,5 @@ export async function check({ request, provider }) {
   await del("/api/keys/" + apiKeyId);
   await del("/api/combos/" + comboId);
   await request("/api/settings", { skillsEnabled: false }, true, "PATCH");
-  console.log(
-    "MCP HTTP, 34 tools including two offline error paths, audit and budget checks passed"
-  );
+  console.log("MCP HTTP, 51 tools including offline error paths, audit and budget checks passed");
 }

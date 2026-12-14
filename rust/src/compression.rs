@@ -12,6 +12,7 @@ static CATALOG: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../schema/compression.json")).expect("compression catalog")
 });
 mod analytics;
+pub(crate) use analytics::totals;
 pub(crate) mod ccr;
 pub(crate) mod memo;
 mod retrieve;
@@ -76,7 +77,7 @@ fn input(kind: &str, bytes: &[u8]) -> std::result::Result<Value, Response> {
     validation::parse(v, &CATALOG["schemas"][kind])
         .map_err(|e| validation::invalid(vec![json!({"field":"body","message":e.to_string()})]))
 }
-fn combos(db: &Connection, id: Option<&str>) -> Result<Vec<Value>> {
+pub(crate) fn combos(db: &Connection, id: Option<&str>) -> Result<Vec<Value>> {
     let mut items = native::rows(
         db,
         "SELECT * FROM compression_combos WHERE ?1 IS NULL OR id=?1 ORDER BY is_default DESC,name COLLATE NOCASE",
@@ -230,7 +231,7 @@ async fn assignments(
     }).await.unwrap_or_else(internal)
 }
 
-fn read_config(db: &Connection, key: &str) -> Result<Value> {
+pub(crate) fn read_config(db: &Connection, key: &str) -> Result<Value> {
     let mut config = CATALOG[key].clone();
     if let Some(stored) = dashboard::values(db, "compression")?.get(key) {
         merge(&mut config, stored);
@@ -272,7 +273,19 @@ fn read_config(db: &Connection, key: &str) -> Result<Value> {
     Ok(config)
 }
 
-fn merge(current: &mut Value, update: &Value) {
+pub(crate) fn prepare_patch(config: &Value, patch: &mut Value) {
+    patch.as_object_mut().unwrap().remove("enginesExplicit");
+    if let Some(toggles) = patch.get_mut("engines").and_then(Value::as_object_mut) {
+        toggles.retain(|name, _| config["engines"].get(name).is_some());
+        patch["enginesExplicit"] = true.into();
+    }
+    if let Some(v) = patch.get("preserveSystemPrompt").and_then(Value::as_bool)
+        && patch.get("preserveSystemPromptMode").is_none()
+    {
+        patch["preserveSystemPromptMode"] = if v { "always" } else { "never" }.into();
+    }
+}
+pub(crate) fn merge(current: &mut Value, update: &Value) {
     if let (Some(fields), Some(incoming)) = (current.as_object_mut(), update.as_object()) {
         for (key, v) in incoming {
             merge(fields.entry(key).or_insert(Value::Null), v);
@@ -303,17 +316,7 @@ async fn settings(State(app): State<App>, uri: Uri, method: Method, body: Bytes)
                         patch["maxTextChars"] = CATALOG[key]["maxTextChars"].clone();
                     }
                 } else {
-                    patch.as_object_mut().unwrap().remove("enginesExplicit");
-                    if let Some(toggles) = patch.get_mut("engines").and_then(Value::as_object_mut) {
-                        toggles.retain(|name, _| config["engines"].get(name).is_some());
-                        patch["enginesExplicit"] = true.into();
-                    }
-                    if let Some(v) = patch.get("preserveSystemPrompt").and_then(Value::as_bool)
-                        && patch.get("preserveSystemPromptMode").is_none()
-                    {
-                        patch["preserveSystemPromptMode"] =
-                            if v { "always" } else { "never" }.into();
-                    }
+                    prepare_patch(&config, &mut patch);
                 }
                 merge(&mut config, &patch);
                 if config["lite"].get("maxToolLength") == Some(&Value::Null) {

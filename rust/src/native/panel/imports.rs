@@ -155,7 +155,7 @@ fn public_import(
 ) -> Result<Value> {
     let id = text(&value["id"]).to_owned();
     let stored=db.query_row(
-        "SELECT created_at,updated_at,priority,backoff_level,consecutive_use_count,rate_limit_protection,max_concurrent,rate_limit_overrides_json,quota_window_thresholds_json FROM provider_connections WHERE id=?",
+        "SELECT created_at,updated_at,priority,proxy_enabled,per_key_proxy_enabled,backoff_level,consecutive_use_count,rate_limit_protection,max_concurrent,rate_limit_overrides_json,quota_window_thresholds_json FROM provider_connections WHERE id=?",
         [&id], |row|crate::admin::row_value(row,false))?;
     value.as_object_mut().unwrap().retain(|_, v| !v.is_null());
     for k in [
@@ -168,8 +168,8 @@ fn public_import(
         value[k] = stored[k].clone();
     }
     value["providerSpecificData"] = metadata.clone();
-    value["proxyEnabled"] = json!(true);
-    value["perKeyProxyEnabled"] = json!(false);
+    value["proxyEnabled"] = stored["proxyEnabled"].clone();
+    value["perKeyProxyEnabled"] = stored["perKeyProxyEnabled"].clone();
     value["quotaVisible"] = json!(true);
     if replaced {
         for k in [

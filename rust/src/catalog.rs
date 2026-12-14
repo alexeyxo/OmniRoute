@@ -118,7 +118,7 @@ async fn install(
             data["apiKeyId"].as_str().unwrap_or("system")
         };
         // These handlers are stored as data. The Rust process does not evaluate user JavaScript.
-        db.execute("INSERT INTO skills(id,api_key_id,name,version,description,schema,handler,enabled) VALUES(?,?,?,?,?,?,?,1)",params![id,owner,name,version,data["description"].as_str(),schema.to_string(),handler])?;
+        db.execute("INSERT INTO skills(id,api_key_id,name,version,description,schema,handler,enabled,mode,source_provider) VALUES(?,?,?,?,?,?,?,1,'on',?)",params![id,owner,name,version,data["description"].as_str(),schema.to_string(),handler,market.then_some("skillsmp")])?;
         Ok(Json(json!({"success":true,"id":id})).into_response())
     };
     app.store.run(action).await.unwrap_or_else(internal)

@@ -1,4 +1,5 @@
 mod catalog;
+pub(crate) use catalog::load as load_catalog;
 mod summary;
 mod sync;
 #[derive(Clone)]

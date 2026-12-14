@@ -16,6 +16,7 @@ mod fal;
 pub(crate) use chatgpt::SignIns;
 pub(crate) use fal::FalSockets;
 mod media_ops;
+pub(crate) use media_ops::web;
 mod metadata;
 mod playground;
 mod telegram;

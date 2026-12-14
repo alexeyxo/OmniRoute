@@ -88,5 +88,36 @@
     "maxMaxResults": 20,
     "timeoutMs": 10000,
     "cacheTTLMs": 300000
+  },
+  "x-search": {
+    "id": "x-search",
+    "name": "X Search (Grok)",
+    "baseUrl": "https://api.x.ai/v1/responses",
+    "method": "POST",
+    "authType": "apikey",
+    "authHeader": "bearer",
+    "costPerQuery": 0,
+    "freeMonthlyQuota": 0,
+    "searchTypes": ["x"],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 20,
+    "timeoutMs": 60000,
+    "cacheTTLMs": 300000
+  },
+  "xquik-search": {
+    "id": "xquik-search",
+    "name": "Xquik X Search",
+    "baseUrl": "https://xquik.com/api/v1/x/tweets/search",
+    "method": "GET",
+    "authType": "apikey",
+    "authHeader": "x-api-key",
+    "costPerQuery": 0.00075,
+    "freeMonthlyQuota": 0,
+    "searchTypes": ["x"],
+    "defaultMaxResults": 5,
+    "maxMaxResults": 20,
+    "timeoutMs": 15000,
+    "cacheTTLMs": 300000,
+    "fallbackOnly": true
   }
 }

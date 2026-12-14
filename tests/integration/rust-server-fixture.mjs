@@ -51,6 +51,10 @@ const fixture = createServer(async (req, res) => {
       task.id = null;
     return res.end(JSON.stringify(req.url === "/v1/tasks" && req.method === "GET" ? [task] : task));
   }
+  if ([local + "/fixture/api.ipify.org/", "/fixture/api.ipify.org/"].includes(req.url)) {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ ip: "192.0.2.42" }));
+  }
   const endpoint = req.url.split("?")[0].replace(/^\/fixture\//, "/");
   if (
     endpoint.endsWith("/rate-limit-reset-credits/consume") ||
@@ -312,6 +316,14 @@ const fixture = createServer(async (req, res) => {
   await upstream(req, res);
 });
 const local = "http://127.0.0.1:" + (await listen(fixture));
+// Undici uses CONNECT for its local echo probe. Serve only this fixture and
+// never open a connection to an address provided by a client.
+fixture.on("connect", (req, socket, head) => {
+  if (req.url !== new URL(local).host) return socket.destroy();
+  socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+  if (head.length) socket.unshift(head);
+  fixture.emit("connection", socket);
+});
 async function start(native, commands = [], { media = false, setup } = {}) {
   const dir = await mkdtemp(join(temp, native ? "native-" : "reference-"));
   const bin = join(dir, "bin");

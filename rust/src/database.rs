@@ -274,7 +274,7 @@ fn integrity(db: &Connection) -> Result<Value> {
     )?;
     Ok(json!({"integrityCheck":status,"lastIntegrityCheckAt":checked}))
 }
-fn health(db: &Connection, dir: &Path, repair: bool) -> Result<Value> {
+pub(crate) fn health(db: &Connection, dir: &Path, repair: bool) -> Result<Value> {
     let mut issues = Vec::new();
     let mut repaired = 0;
     let mut backed = false;

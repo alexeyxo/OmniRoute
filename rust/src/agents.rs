@@ -1,4 +1,4 @@
-mod catalog;
+pub(crate) mod catalog;
 pub(crate) mod discovery;
 mod execution;
 mod insights;
@@ -428,13 +428,27 @@ async fn read(
                 let mut result = json!({"success":true});
                 let n = if method == Method::PUT {
                     let v: Value = serde_json::from_slice(&body).unwrap_or_default();
-                    let Some(enabled) = v["enabled"].as_bool() else {
-                        return Ok(bad("Expected enabled flag"));
+                    let enabled = v["enabled"].as_bool();
+                    let mode = v["mode"].as_str();
+                    if (v.get("enabled").is_some() && enabled.is_none())
+                        || (v.get("mode").is_some() && !matches!(mode, Some("on" | "off" | "auto")))
+                    {
+                        return Ok(bad("Invalid skill settings"));
+                    }
+                    if let Some(flag) = enabled {
+                        result["enabled"] = json!(flag);
+                    }
+                    if let Some(state) = mode {
+                        result["mode"] = json!(state);
+                    }
+                    let Some(state) =
+                        mode.or_else(|| enabled.map(|flag| if flag { "on" } else { "off" }))
+                    else {
+                        return Ok(bad("No update payload provided"));
                     };
-                    result["enabled"] = json!(enabled);
                     db.execute(
-                        "UPDATE skills SET enabled=? WHERE id=?",
-                        params![enabled, id],
+                        "UPDATE skills SET enabled=?,mode=?,updated_at=datetime('now') WHERE id=?",
+                        params![state != "off", state, id],
                     )?
                 } else {
                     db.execute("DELETE FROM skills WHERE id=?", [id])?

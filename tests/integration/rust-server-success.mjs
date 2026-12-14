@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { start, local, shutdown, resetCalls } from "./rust-server-fixture.mjs";
@@ -23,6 +23,7 @@ async function setup(env) {
     RADAR_FEED_URL: local,
     OMNIROUTE_BASE_URL: "http://127.0.0.1:" + env.PORT,
     OFFLINE_RELEASES: "1",
+    OMNIROUTE_PROXY_ECHO_URL: local + "/fixture/api.ipify.org/",
     CLOUD_URL: local + "/cloud",
   });
 }
@@ -33,6 +34,7 @@ async function seed(send) {
     db.exec(
       "PRAGMA busy_timeout=5000; INSERT OR REPLACE INTO key_value VALUES ('feature_flags','FAL_NATIVE_ENABLED','true')"
     );
+    db.exec("INSERT OR REPLACE INTO key_value VALUES('settings','skillsEnabled','true')");
     const plugin = join(data, "demo");
     await mkdir(plugin);
     await writeFile(join(plugin, "index.js"), "module.exports={};");
@@ -60,6 +62,9 @@ async function seed(send) {
       db.prepare(
         "INSERT INTO api_keys(id,name,key,key_hash,created_at) VALUES('key','key',?,?,datetime('now'))"
       ).run(api, digest(api));
+    db.exec(
+      "INSERT INTO skills(id,api_key_id,name,version,schema,handler,enabled) VALUES('stage-skill','key','save','1.0.0','{}','file_write',1)"
+    );
     for (const p of [
       "typesafe",
       "mistral",
@@ -182,6 +187,17 @@ async function main() {
     }
     return;
   }
+  const [ts, rs] = await Promise.all(sides.map((s) => s("/api/mcp/tools", "GET")));
+  assert.equal(ts.status, 200);
+  assert.equal(rs.status, 200);
+  const publicTools = ts.value.tools.filter((t) => t.name !== "omniroute_oneproxy_rotate");
+  assert.equal(publicTools.length, 44);
+  assert.deepEqual(rs.value, {
+    ...ts.value,
+    total: publicTools.length,
+    mappedTotal: publicTools.length,
+    tools: publicTools,
+  });
   await check("/docs/api/search?query=quick%20start&limit=4");
   await check("/api/skills/collect/detect");
   await check("/api/v1", undefined, {
@@ -211,6 +227,55 @@ async function main() {
     headers: { referer: "https://panel.example.org/stats" },
   });
   await Promise.all(sides.map(seed));
+  await check(
+    "/api/settings/proxy/test",
+    { proxy: { type: "http", host: "127.0.0.1", port: Number(new URL(local).port) } },
+    {
+      normalize: (v) => {
+        assert.equal(v.success, true);
+        assert.equal(v.publicIp, "192.0.2.42");
+        assert.equal(v.proxyUrl, local);
+        return clean(v);
+      },
+    }
+  );
+  await check("/api/skills");
+  const writes = await check("/api/skills/executions", {
+    skillName: "save",
+    apiKeyId: "key",
+    input: { path: "sample.txt", content: "hello мир" },
+    sessionId: "local",
+  });
+
+  for (const [i, v] of writes.entries()) {
+    assert.equal(v.execution?.status, "success");
+    assert.equal(v.execution.output.bytesWritten, 12);
+    assert.equal(
+      await readFile(
+        join(sides[i].home, "data/skills/workspaces", digest("key").slice(0, 24), "sample.txt"),
+        "utf8"
+      ),
+      "hello мир"
+    );
+  }
+  for (const [patch, mode] of [
+    [{ enabled: false }, "off"],
+    [{ mode: "auto" }, "auto"],
+    [{ enabled: true }, "on"],
+    [{ mode: "off", enabled: true }, "off"],
+  ]) {
+    await check("/api/skills/stage-skill", patch, { method: "PUT", template: "/api/skills/[id]" });
+    for (const side of sides) {
+      const db = new DatabaseSync(join(side.home, "data/storage.sqlite"), { readOnly: true });
+      try {
+        const row = db.prepare("SELECT enabled,mode FROM skills WHERE id='stage-skill'").get();
+        assert.equal(row.mode, mode);
+        assert.equal(row.enabled, Number(mode !== "off"));
+      } finally {
+        db.close();
+      }
+    }
+  }
   const key = { authorization: "Bearer local-test-key" };
   await check("/api/v1/media/" + media, undefined, {
     headers: key,

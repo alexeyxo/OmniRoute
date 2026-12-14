@@ -1,3 +1,4 @@
+pub(crate) mod rotation;
 use super::*;
 use axum::{extract::Query, http::Method};
 use native::rows;
@@ -96,13 +97,43 @@ fn resolve(
     connection: &str,
     provider: &str,
     combo: &str,
+    session: Option<&str>,
+    advance: bool,
 ) -> Result<Option<Value>> {
-    let selected=db.prepare_cached("SELECT p.*,a.scope AS level,a.scope_id FROM proxy_assignments a JOIN proxy_registry p ON p.id=a.proxy_id
-      WHERE p.status='active' AND ((scope='account' AND scope_id=?1) OR (scope='provider' AND scope_id=?2)
-      OR (scope='combo' AND scope_id IN (?3,(SELECT id FROM combos WHERE name=?3))) OR scope='global')
-      ORDER BY CASE scope WHEN 'account' THEN 0 WHEN 'combo' THEN 1 WHEN 'provider' THEN 2 ELSE 3 END LIMIT 1")?.query_row(params![connection,provider,combo],|row|crate::admin::row_value(row, false)).optional()?;
-    if selected.is_some() {
-        return Ok(selected);
+    if db.query_row("SELECT EXISTS(SELECT 1 FROM key_value WHERE namespace='settings' AND key='proxyEnabled' AND value='false') OR EXISTS(SELECT 1 FROM provider_connections WHERE id=? AND proxy_enabled=0)",[connection],|r|r.get::<_,bool>(0))? {return Ok(None)}
+    let mut stmt=db.prepare_cached("SELECT p.*,a.scope AS level,a.scope_id FROM proxy_assignments a JOIN proxy_registry p ON p.id=a.proxy_id
+      WHERE (scope='account' AND scope_id=?1) OR (scope='provider' AND scope_id=?2)
+      OR (scope='combo' AND scope_id IN (?3,(SELECT id FROM combos WHERE name=?3))) OR scope='global'
+      ORDER BY CASE scope WHEN 'account' THEN 0 WHEN 'provider' THEN 1 WHEN 'combo' THEN 2 ELSE 3 END, a.position, a.id")?;
+    let mut members = Vec::new();
+    let mut assigned = false;
+    let mut level = String::new();
+    for row in stmt.query_map(params![connection, provider, combo], |row| {
+        crate::admin::row_value(row, false)
+    })? {
+        let row = row?;
+        assigned = true;
+        if !level.is_empty() && row["level"] != level {
+            break;
+        }
+        if matches!(
+            row["status"]
+                .as_str()
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+                .as_str(),
+            "inactive" | "error" | "disabled" | "dead" | "down"
+        ) {
+            continue;
+        }
+        if level.is_empty() {
+            level = row["level"].as_str().unwrap().to_owned()
+        }
+        members.push(row);
+    }
+    if !members.is_empty() {
+        let index = rotation::select(db, &members, session, advance)?;
+        return Ok(Some(members.swap_remove(index)));
     }
     let settings = dashboard::values(db, "proxyConfig")?;
     for (group, id, level) in [
@@ -124,6 +155,7 @@ fn resolve(
         proxy["scopeId"] = json!(id);
         return Ok(Some(proxy));
     }
+    ensure!(!assigned || !advance, "Configured proxy pool unavailable");
     Ok(None)
 }
 pub async fn client(
@@ -131,6 +163,7 @@ pub async fn client(
     p: &config::Provider,
     combo: &str,
     key_proxy: Option<String>,
+    session: Option<String>,
 ) -> Result<(reqwest::Client, Option<Value>)> {
     if app.server.is_none() {
         return Ok((app.client.clone(), None));
@@ -151,7 +184,10 @@ pub async fn client(
                 .ok_or_else(|| anyhow::anyhow!("Configured key proxy unavailable"))?;
                 return Ok(Some(entry));
             }
-            resolve(db, &id, &name, &combo)
+            let tx = db.unchecked_transaction()?;
+            let value = resolve(&tx, &id, &name, &combo, session.as_deref(), true)?;
+            tx.commit()?;
+            Ok(value)
         })
         .await?
     else {
@@ -256,7 +292,7 @@ async fn handle(
                             |r| r.get::<_, String>(0),
                         )
                         .unwrap_or_default();
-                    let selected = resolve(&tx, conn, &provider, "")?.map(mask);
+                    let selected = resolve(&tx, conn, &provider, "", None, false)?.map(mask);
                     json!({"level":selected.as_ref().map(|v|&v["level"]),"proxy":selected})
                 } else {
                     let items = rows(
@@ -298,9 +334,18 @@ async fn handle(
                 }
                 for key in &ids {
                     tx.execute(
-                        "DELETE FROM proxy_assignments WHERE scope=? AND coalesce(scope_id,'')=?",
+                        "DELETE FROM proxy_assignments WHERE scope=?1 AND (scope='global' OR coalesce(scope_id,'')=?2)",
                         params![scope, key],
                     )?;
+                    let rotation_id = if scope == "global" { "__global__" } else { key };
+                    if proxy.is_some() {
+                        tx.execute("UPDATE proxy_scope_rotation SET cursor=0,rotated_at=NULL,updated_at=datetime('now') WHERE scope=? AND scope_id=?",params![scope,rotation_id])?;
+                    } else {
+                        tx.execute(
+                            "DELETE FROM proxy_scope_rotation WHERE scope=? AND scope_id=?",
+                            params![scope, rotation_id],
+                        )?;
+                    }
                     if let Some(proxy) = proxy {
                         tx.execute(
                             "INSERT INTO proxy_assignments(proxy_id,scope,scope_id) VALUES(?,?,?)",
@@ -479,6 +524,38 @@ async fn migrate(State(app): State<App>, Json(data): Json<Value>) -> Response {
     }).await.unwrap_or_else(internal)
 }
 
+async fn echo(
+    client: &reqwest::Client,
+    target: impl AsRef<str>,
+    seconds: u64,
+) -> Result<std::net::IpAddr> {
+    let target = reqwest::Url::parse(target.as_ref())?;
+    ensure!(
+        matches!(target.scheme(), "https" | "http")
+            && target.username().is_empty()
+            && target.password().is_none(),
+        "Invalid echo target"
+    );
+    let mut r = client
+        .get(target)
+        .timeout(Duration::from_secs(seconds))
+        .send()
+        .await?
+        .error_for_status()?;
+    let mut body = vec![];
+    while let Some(chunk) = r.chunk().await? {
+        ensure!(body.len() + chunk.len() <= 1024, "Invalid IP response");
+        body.extend_from_slice(&chunk);
+    }
+    let text = std::str::from_utf8(&body)?.trim();
+    let parsed = serde_json::from_str::<Value>(text).unwrap_or_default();
+    Ok(parsed["ip"]
+        .as_str()
+        .or_else(|| parsed.as_str())
+        .unwrap_or(text)
+        .trim()
+        .parse()?)
+}
 pub(crate) async fn test_proxy(State(app): State<App>, Json(data): Json<Value>) -> Response {
     // Always use the stored endpoint with stored credentials.
     let proxy = if let Some(id) = data["proxyId"].as_str().filter(|s| !s.is_empty()) {
@@ -526,23 +603,31 @@ pub(crate) async fn test_proxy(State(app): State<App>, Json(data): Json<Value>) 
             .timeout(Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
-        let mut r = client
-            .get(crate::endpoint("https://api.ipify.org?format=json"))
-            .send()
-            .await?
-            .error_for_status()?;
-        let mut body = vec![];
-        while let Some(chunk) = r.chunk().await? {
-            ensure!(body.len() + chunk.len() < 1024, "Invalid IP response");
-            body.extend_from_slice(&chunk);
+        let configured = env::var("OMNIROUTE_PROXY_ECHO_URL").ok();
+        if let Some(target) = configured
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            return echo(&client, target, 10).await;
         }
-        let data: Value = serde_json::from_slice(&body)?;
-        Ok::<_, anyhow::Error>(
-            data["ip"]
-                .as_str()
-                .unwrap_or_default()
-                .parse::<std::net::IpAddr>()?,
+        match echo(
+            &client,
+            crate::endpoint("https://api64.ipify.org?format=json"),
+            5,
         )
+        .await
+        {
+            Ok(ip) => Ok(ip),
+            Err(_) => {
+                echo(
+                    &client,
+                    crate::endpoint("https://api4.ipify.org?format=json"),
+                    5,
+                )
+                .await
+            }
+        }
     }
     .await;
     let mut result = json!({"success":check.is_ok(),"proxyUrl":url,"latencyMs":now.elapsed().as_millis() as u64});

@@ -207,7 +207,7 @@ fn receipts(db: &Connection, cutoff: &str) -> Result<Value> {
     Ok(out)
 }
 
-fn totals(db: &Connection, days: i64) -> Result<Value> {
+pub(crate) fn totals(db: &Connection, days: i64) -> Result<Value> {
     let now = Utc::now();
     let cutoff = if days == 0 {
         String::new()

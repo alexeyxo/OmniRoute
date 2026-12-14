@@ -4,8 +4,26 @@ import assert from "node:assert/strict";
 import ts from "typescript";
 import { z } from "zod";
 import { MCP_TOOLS } from "../open-sse/mcp-server/schemas/tools.ts";
+import { zodToTsSignature } from "../open-sse/mcp-server/toolSearch/signature.ts";
 // Only advertise tools that have a native implementation and permission checks.
 const implemented = [
+  "omniroute_tool_search",
+  "omniroute_x_search",
+  "omniroute_pick_fastest_model",
+  "omniroute_create_combo",
+  "omniroute_agent_skills_list",
+  "omniroute_agent_skills_get",
+  "omniroute_agent_skills_coverage",
+  "omniroute_radar_catalog",
+  "omniroute_db_health_check",
+  "omniroute_web_fetch",
+  "omniroute_compression_status",
+  "omniroute_compression_configure",
+  "omniroute_list_compression_combos",
+  "omniroute_set_compression_engine",
+  "omniroute_compression_combo_stats",
+  "omniroute_oneproxy_fetch",
+  "omniroute_oneproxy_stats",
   "omniroute_get_health",
   "omniroute_list_combos",
   "omniroute_get_combo_metrics",
@@ -34,16 +52,15 @@ const implemented = [
   "omniroute_ccr_delete",
   "omniroute_ccr_stats",
 ];
-const catalog = implemented
-  .map((name) => {
-    const tool = MCP_TOOLS.find((t) => t.name === name);
-    assert(tool, name);
-    return tool;
-  })
-  .map(({ outputSchema, inputSchema, ...meta }) => ({
-    ...meta,
-    inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
-  }));
+const supported = MCP_TOOLS.filter((t) => implemented.includes(t.name));
+assert.equal(supported.length, implemented.length);
+const signatures = Object.fromEntries(
+  supported.map((t) => [t.name, zodToTsSignature(t.name, t.inputSchema)])
+);
+const catalog = supported.map(({ outputSchema, inputSchema, ...meta }) => ({
+  ...meta,
+  inputSchema: z.toJSONSchema(inputSchema, { io: "input" }),
+}));
 const memoryType = z.enum(["factual", "episodic", "procedural", "semantic"]);
 const apiKeyId = z.string().min(1),
   sessionId = z.string().optional(),
@@ -137,6 +154,7 @@ for (const s of toolSource.statements)
         config[d.name.text] = literal(d.initializer);
 assert.equal(Object.keys(config).length, 2);
 const output = new URL("./mcp-catalog.json", import.meta.url);
-const data = JSON.stringify({ catalog, ...config }, null, 2) + "\n";
-if (process.argv.includes("--check")) assert.equal(data, readFileSync(output, "utf8"));
+const data = JSON.stringify({ catalog, signatures, ...config }, null, 2) + "\n";
+if (process.argv.includes("--check"))
+  assert.deepEqual(JSON.parse(data), JSON.parse(readFileSync(output, "utf8")));
 else writeFileSync(output, data);

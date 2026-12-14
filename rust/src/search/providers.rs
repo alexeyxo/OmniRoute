@@ -18,6 +18,8 @@ pub fn request(
         .as_array()
         .filter(|v| !v.is_empty());
     match name {
+        "x-search"=>app.client.post(base).bearer_auth(token).header("accept","application/json").json(&json!({"model":"grok-4.6","stream":false,"input":query,"tools":[{"type":"x_search"}]})),
+        "xquik-search"=>app.client.get(base).header("x-api-key",token).header("accept","application/json").query(&[("q",query),("queryType","Latest"),("limit",&limit.to_string())]),
         "ollama-search" => app
             .client
             .post(base)

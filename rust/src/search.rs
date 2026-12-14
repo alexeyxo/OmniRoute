@@ -1,5 +1,6 @@
 mod cache;
 mod providers;
+mod social;
 use super::*;
 pub use cache::Cache;
 use cache::Lookup;
@@ -174,7 +175,7 @@ pub(crate) async fn run(
     }
     if body
         .get("search_type")
-        .is_some_and(|v| !matches!(v.as_str(), Some("web" | "news")))
+        .is_some_and(|v| !matches!(v.as_str(), Some("web" | "news" | "x")))
         || body.get("provider").is_some_and(|v| !v.is_string())
         || body
             .get("country")
@@ -288,7 +289,13 @@ async fn attempt(
         Lookup::Hit(v) => (StatusCode::OK, v, true, None),
         lookup => {
             let req = providers::request(app, name, base, token, body, limit);
-            let parsed = match req.timeout(Duration::from_secs(10)).send().await {
+            let parsed = match req
+                .timeout(Duration::from_millis(
+                    config["timeoutMs"].as_u64().unwrap_or(10000).min(120000),
+                ))
+                .send()
+                .await
+            {
                 Ok(resp) if resp.status().is_success() => resp
                     .json::<Value>()
                     .await
@@ -305,7 +312,16 @@ async fn attempt(
             };
             match parsed {
                 Ok(v) => {
-                    let results = normalize(&v, limit as usize, name);
+                    let converted;
+                    let source = match name {
+                        "x-search" | "xquik-search" => {
+                            converted =
+                                social::hits(&v, name, body["query"].as_str().unwrap_or_default());
+                            &converted
+                        }
+                        _ => &v,
+                    };
+                    let results = normalize(source, limit as usize, name);
                     let total = match name {
                         "serper-search" => json!(v["searchParameters"]["totalResults"].as_u64()),
                         "brave-search" => json!(v["web"]["totalCount"].as_u64()),
@@ -401,6 +417,15 @@ mod tests {
             assert_eq!(body["num"],1);
             Json(json!({"organic":[{"position":1,"title":"Fixture","link":"https://example.org/","snippet":"local result"}]}))
         }));
+        let mock=mock.route("/x",post(|Json(body):Json<Value>|async move {
+            assert_eq!(body["tools"][0]["type"],"x_search");
+            assert_eq!(body["input"],"social");
+            Json(json!({"citations":["https://x.com/sample/status/42","https://example.org/"],"output_text":"Example"}))
+        })).route("/xquik",get(|axum::extract::Query(q):axum::extract::Query<BTreeMap<String,String>>|async move{
+            assert_eq!(q["q"],"social");
+            assert_eq!(q["limit"],"1");
+            Json(json!({"tweets":[{"id":"42","author":{"username":"sample"},"text":"Example"}]}))
+        }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
         let base = format!("http://{}", listener.local_addr()?);
         let handle = tokio::spawn(async move { axum::serve(listener, mock).await.unwrap() });
@@ -418,6 +443,27 @@ mod tests {
             Ok(())
         }).await?;
         let mut registry = PROVIDERS.clone();
+        for (name, path) in [("x-search", "x"), ("xquik-search", "xquik")] {
+            app.store.run(move|db|{
+                db.execute("INSERT INTO provider_connections(id,provider,auth_type,api_key,created_at,updated_at) VALUES (?1,?1,'apikey','test-only',datetime('now'),datetime('now'))",[name])?;
+                Ok(())
+            }).await?;
+            registry.get_mut(name).unwrap()["baseUrl"] = json!(base.clone() + "/" + path);
+            let v = read(
+                run(
+                    app.clone(),
+                    None,
+                    json!({"query":"social","provider":name,"max_results":1,"search_type":"x"}),
+                    &registry,
+                )
+                .await,
+            )
+            .await;
+            let hit = &v["results"][0];
+            assert_eq!(hit["title"], "@sample");
+            assert_eq!(hit["url"], "https://x.com/sample/status/42");
+            assert_eq!(hit["snippet"], "Example");
+        }
         registry.get_mut("serper-search").unwrap()["baseUrl"] = json!(base);
         let resp = run(
             app,

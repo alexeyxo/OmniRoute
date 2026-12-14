@@ -363,8 +363,20 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
                 "max_concurrent INTEGER",
                 "rate_limit_overrides_json TEXT",
                 "quota_window_thresholds_json TEXT",
+                "proxy_enabled INTEGER NOT NULL DEFAULT 1",
+                "per_key_proxy_enabled INTEGER NOT NULL DEFAULT 0",
             ][..],
         ),
+        (
+            "skills",
+            &[
+                "mode TEXT NOT NULL DEFAULT 'auto'",
+                "source_provider TEXT",
+                "tags TEXT",
+                "install_count INTEGER NOT NULL DEFAULT 0",
+            ][..],
+        ),
+        ("proxy_logs", &["attempt_issue TEXT"][..]),
         (
             "proxy_registry",
             &["rotating_egress INTEGER NOT NULL DEFAULT 0"][..],
