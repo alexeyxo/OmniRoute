@@ -854,7 +854,9 @@ fn acp(
     }
     let total = agents.len();
     let installed = agents.iter().filter(|a| a["installed"] == true).count();
-    result["summary"] = json!({"total":total,"installed":installed,"notFound":total-installed,"builtIn":built,"custom":total-built});
+    if method == Method::GET {
+        result["summary"] = json!({"total":total,"installed":installed,"notFound":total-installed,"builtIn":built,"custom":total-built});
+    }
     result["agents"] = json!(agents);
     Ok(Json(result).into_response())
 }

@@ -1017,6 +1017,9 @@ async fn forward_inner(gateway: &App, req: Request, trace: &mut Option<Trace>) -
             Ok(r) if status.is_success() && kiro.is_some() => {
                 kiro::response(r, &t.model, stream, endpoint == "messages").await
             }
+            Ok(r) if status.is_success() && responses_chat && suffix.is_none() => {
+                translate::responses::reply(r, &t.model, stream).await
+            }
             Ok(r) if status.is_success() && conversion.is_some() => {
                 translate::response(r, conversion.unwrap(), &t.model, stream).await
             }

@@ -260,7 +260,7 @@ async fn records(State(app): State<App>, Query(params): Query<Params>, req: Requ
         let s = app.snapshot.read().await;
         return match req.uri().path(){
             "/api/providers"=>Json(json!({"connections":s.routes.providers.iter().map(|p|json!({"provider":p.id,"id":p.id,"name":p.alias,"isActive":true})).collect::<Vec<_>>()})).into_response(),
-            "/api/models/alias"=>Json(json!({"aliases":s.routes.aliases})).into_response(),
+            "/api/models/alias"=>catalog::versioned(json!({"aliases":s.routes.aliases}),"model-metadata-v1:static".into()),
             _=>unsupported()
         };
     }
@@ -333,9 +333,10 @@ fn manage(
             "nodes",
         ),
         "models" => {
-            return Ok(
-                Json(json!({"aliases":dashboard::values(db,"modelAliases")?})).into_response(),
-            );
+            return Ok(catalog::versioned(
+                json!({"aliases":dashboard::values(db,"modelAliases")?}),
+                price_sync::catalog_version(db)?,
+            ));
         }
         "webhooks" => (
             "SELECT * FROM webhooks WHERE (?1 IS NULL OR id=?1) ORDER BY created_at DESC",

@@ -235,6 +235,14 @@ async fn process(
                     Some(f) => match translate::request(input, f) {
                         Ok(mut v) => {
                             v["model"] = input["model"].clone();
+                            if f == Format::Anthropic && step == "direct" {
+                                v["stream"] = json!(input["stream"] != false);
+                                for msg in v["messages"].as_array_mut().into_iter().flatten() {
+                                    if let Some(text) = msg["content"].as_str() {
+                                        msg["content"] = json!([{"type":"text","text":text}]);
+                                    }
+                                }
+                            }
                             v
                         }
                         Err(e) => return bad(e),

@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 export async function checkAvailability({ api, base, cookie, dbs }) {
@@ -28,6 +29,7 @@ export async function checkAvailability({ api, base, cookie, dbs }) {
       b.generatedAt = a.generatedAt;
     }
     assert.deepEqual(b, a);
+    comparedResponses(want, actual);
     checks++;
     return b;
   }

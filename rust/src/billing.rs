@@ -11,7 +11,13 @@ pub(crate) fn prices(db: &Connection) -> Result<Value> {
         for (provider, models) in dashboard::values(db, namespace)? {
             if let Value::Object(ms) = models {
                 for (id, m) in ms {
-                    out[&provider][id] = m;
+                    if let (Some(existing), Some(overrides)) =
+                        (out[&provider][&id].as_object_mut(), m.as_object())
+                    {
+                        existing.extend(overrides.clone());
+                    } else {
+                        out[&provider][id] = m;
+                    }
                 }
             }
         }
@@ -29,22 +35,25 @@ pub(crate) fn estimate(
 }
 fn rates(db: &Connection, provider: &str, model: &str) -> Result<Option<(f64, f64)>> {
     // Look up just this model on the request path, even with a large synced catalog.
-    let rate:Value=db.prepare_cached("SELECT coalesce((SELECT m.value FROM key_value k, json_each(k.value) m
+    let mut stmt=db.prepare_cached("SELECT m.value FROM key_value k, json_each(k.value) m
         WHERE k.key=? AND m.key=? AND k.namespace IN ('pricing','models_dev_pricing','pricing_synced')
-        ORDER BY CASE k.namespace WHEN 'pricing' THEN 1 WHEN 'models_dev_pricing' THEN 2 ELSE 3 END LIMIT 1),'null')")?.query_row(
-        params![provider,model],|r|r.get::<_,String>(0)).map(|s|serde_json::from_str(&s))??;
-    let rate = if rate.is_null() {
-        &DEFAULTS[provider][model]
-    } else {
-        &rate
+        ORDER BY CASE k.namespace WHEN 'pricing' THEN 3 WHEN 'models_dev_pricing' THEN 2 ELSE 1 END")?;
+    let mut rows = stmt.query(params![provider, model])?;
+    let mut input = None;
+    let mut output = None;
+    let mut known = false;
+    let mut apply = |rate: &Value| {
+        if rate.is_object() {
+            known = true;
+            input = rate["input"].as_f64().or(input);
+            output = rate["output"].as_f64().or(output);
+        }
     };
-    if !rate.is_object() {
-        return Ok(None);
+    apply(&DEFAULTS[provider][model]);
+    while let Some(row) = rows.next()? {
+        apply(&serde_json::from_str(row.get_ref(0)?.as_str()?)?);
     }
-    Ok(Some((
-        rate["input"].as_f64().unwrap_or_default(),
-        rate["output"].as_f64().unwrap_or_default(),
-    )))
+    Ok(known.then_some((input.unwrap_or_default(), output.unwrap_or_default())))
 }
 #[derive(Default)]
 pub(crate) struct Charge {
@@ -199,7 +208,11 @@ async fn handle(
                         tx.execute("DELETE FROM key_value WHERE namespace='pricing' AND (?1 IS NULL OR key=?1)",[provider])?;
                     }
                 }
-                prices(&tx)?
+                if method == Method::PATCH {
+                    json!(custom)
+                } else {
+                    prices(&tx)?
+                }
             }
         };
         tx.commit()?;

@@ -53,7 +53,8 @@ export async function contracts({ request, root, cookie, provider, data: dir }) 
   assert.equal((await request(agents, agent)).added.id, "local-agent");
   assert.equal((await request(agents)).summary.custom, 1);
   assert.equal((await request(agents, { action: "refresh" })).refreshed, true);
-  assert.equal((await del(agents + "?id=local-agent")).summary.custom, 0);
+  assert.equal((await del(agents + "?id=local-agent")).removed, "local-agent");
+  assert.equal((await request(agents)).summary.custom, 0);
   const stream = "/api/mcp/stream";
   const init = await api(stream, {
     method: "POST",

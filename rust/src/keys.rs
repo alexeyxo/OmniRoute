@@ -123,7 +123,19 @@ pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
     if v["allowedModels"].as_array().is_some_and(|a| !a.is_empty()) {
         v["modelAccessMode"] = json!("restricted");
     }
-    for f in ["noLog", "autoResolve", "isBanned", "isActive"] {
+    for f in [
+        "noLog",
+        "autoResolve",
+        "isBanned",
+        "isActive",
+        "allowUsageCommand",
+        "usageLimitEnabled",
+        "chaosModeEnabled",
+        "compressionEnabled",
+        "allowAutoCombos",
+        "allowCcDiscoveryAliases",
+        "disableNonPublicModels",
+    ] {
         v[f] = json!(v[f] == 1 || v[f] == true)
     }
     let fields = v.as_object_mut().unwrap();
@@ -152,6 +164,32 @@ pub(super) fn row(r: &rusqlite::Row) -> rusqlite::Result<Value> {
         json!("****")
     };
     Ok(v)
+}
+// Creation exposes a one-time secret. Keep the rest of the response independent
+// of the set of columns present in a newly installed or upgraded database.
+fn creation_view(row: &Value, token: String) -> Value {
+    let mut out = json!({"key":token,"streamDefaultMode":"legacy","cacheDefaultMode":"legacy","compressionEnabled":true});
+    for field in [
+        "id",
+        "name",
+        "machineId",
+        "modelAccessMode",
+        "allowedModels",
+        "allowedCombos",
+        "allowedConnections",
+        "preferredConnections",
+        "noLog",
+        "allowUsageCommand",
+        "usageLimitEnabled",
+        "dailyUsageLimitUsd",
+        "weeklyUsageLimitUsd",
+        "fiveHourUsageLimitUsd",
+        "chaosModeEnabled",
+        "expiresAt",
+    ] {
+        out[field] = row[field].clone();
+    }
+    out
 }
 pub fn authorize(
     db: &Connection,
@@ -646,7 +684,7 @@ pub async fn manage(
                     )?;
                 }
             }
-            let Some(mut view) = tx
+            let Some(view) = tx
                 .query_row("SELECT * FROM api_keys WHERE id=?", [id], row)
                 .optional()?
             else {
@@ -655,7 +693,7 @@ pub async fn manage(
             tx.commit()?;
             if import{return Ok((StatusCode::CREATED,Json(view)).into_response())}
             if let Some(token)=token {
-                view["key"] = token.into();
+                let view=creation_view(&view,token);
                 return Ok((StatusCode::CREATED,[(axum::http::header::CACHE_CONTROL,"no-store")],Json(view)).into_response());
             }
             if method==Method::PATCH {
@@ -665,7 +703,7 @@ pub async fn manage(
                 }
                 return Ok(Json(response).into_response())
             }
-            Ok(Json(view).into_response())
+            Ok(([(axum::http::header::CACHE_CONTROL,"no-store")],Json(view)).into_response())
         })
         .await
         .unwrap_or_else(internal)

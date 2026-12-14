@@ -510,9 +510,9 @@ async fn action(
                 json!({"success":true,"enabled":enabled,"message":if enabled{"Pipeline capture enabled"}else{"Pipeline capture disabled"}})
             }
             "/api/cache/stats"=>{
-                let deleted=tx.execute("DELETE FROM semantic_cache",[])?;
+                tx.execute("DELETE FROM semantic_cache",[])?;
                 tx.execute("UPDATE native_cache_stats SET hits=0,misses=0,saved=0,evictions=0",[])?;
-                json!({"success":true,"message":"Cache cleared","deleted":deleted})
+                json!({"success":true,"message":"Cache cleared"})
             }
             "/api/combos/metrics"=>{
                 let key=q.get("combo").map_or("",String::as_str);

@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { spawn } from "node:child_process";
@@ -84,18 +85,18 @@ export async function statsFixture() {
       const b = await rust.json();
       assert.equal(b.meta.source, source);
       assert.equal(calls - before, source === "cache" ? 0 : 3);
-      let a;
+      let a, reference;
       try {
         globalThis.fetch = (target, opts) => {
           const prefix = "https://openrouter.ai/api/frontend/v1";
           assert(String(target).startsWith(prefix + "/"));
           return original(origin + String(target).slice(prefix.length), opts);
         };
-        const result = await GET(
+        reference = await GET(
           new NextRequest(base + "/api/" + url, { headers: { cookie: "auth_token=" + jwt } })
         );
-        assert.equal(result.status, 200);
-        a = await result.json();
+        assert.equal(reference.status, 200);
+        a = await reference.json();
       } finally {
         globalThis.fetch = original;
       }
@@ -104,6 +105,7 @@ export async function statsFixture() {
         a.meta.cachedAt = b.meta.cachedAt;
       }
       assert.deepEqual(b, a);
+      comparedResponses(reference, rust);
       return b;
     }
     const initial = await pair("fresh");

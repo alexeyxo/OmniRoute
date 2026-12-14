@@ -244,6 +244,14 @@ fn persist(
     tx.commit()?;
     Ok(())
 }
+pub(crate) fn catalog_version(db: &Connection) -> Result<String> {
+    let status = dashboard::values(db, "nativePriceSync")?;
+    let sync = status
+        .get(Source::Models.ns())
+        .and_then(|s| s["lastSync"].as_str())
+        .unwrap_or("static");
+    Ok(format!("model-metadata-v1:{sync}"))
+}
 pub(crate) fn lite_url() -> &'static str {
     Source::Lite.url()
 }
@@ -354,8 +362,9 @@ async fn handle(
             return Ok(Json(json!({"success":true,"message":"Synced pricing data cleared"})).into_response())
         }
         let last=dashboard::values(db,"nativePriceSync")?.remove(src.ns()).unwrap_or_default();
-        let mut view=json!({"enabled":enabled,"lastSync":last["lastSync"],"lastSyncModelCount":last["modelCount"].as_u64().unwrap_or(0),"lastSyncCapabilityCount":last["capabilityCount"].as_u64().unwrap_or(0),"intervalMs":src.interval()*1000,"nextSync":null,"sources":[src.name()]});
-        if models{
+        let mut view=json!({"enabled":enabled,"lastSync":last["lastSync"],"lastSyncModelCount":last["modelCount"].as_u64().unwrap_or(0),"intervalMs":src.interval()*1000,"nextSync":null});
+        if !models {view["sources"]=json!([src.name()]);} else {
+            view["lastSyncCapabilityCount"]=last["capabilityCount"].as_u64().unwrap_or(0).into();
             let (p,m):(i64,i64)=db.query_row("SELECT count(*),coalesce(sum((SELECT count(*) FROM json_each(k.value))),0) FROM key_value k WHERE namespace=?",[src.ns()],|r|Ok((r.get(0)?,r.get(1)?)))?;
             view["providerCount"]=p.into();
             view["modelCount"]=m.into();
@@ -378,10 +387,13 @@ mod tests {
         persist(&db, Source::Lite, p, None, json!({}))?;
         let charge = || billing::charge(&db, None, "cx", "test", 1000000, 0).map(|v| v.amount);
         assert_eq!(charge()?, 2.);
+        assert_eq!(catalog_version(&db)?, "model-metadata-v1:static");
         let data = json!({"openai":{"models":{"test":{"cost":{"input":3},"tool_call":true,"limit":{"context":2048}}}}});
         let (p, c) = convert(&data, Source::Models, true)?;
         persist(&db, Source::Models, p, Some(c), json!({}))?;
         assert_eq!(charge()?, 3.);
+        let version = catalog_version(&db)?;
+        chrono::DateTime::parse_from_rfc3339(version.strip_prefix("model-metadata-v1:").unwrap())?;
         assert_eq!(
             db.query_row(
                 "SELECT limit_context FROM model_capabilities WHERE provider='cx' AND tool_call",
@@ -392,6 +404,12 @@ mod tests {
         );
         native::put(&db, "pricing", "cx", &json!({"test":{"input":4}}))?;
         assert_eq!(charge()?, 4.);
+        native::put(&db, "pricing", "cx", &json!({"test":{"output":7}}))?;
+        assert_eq!(
+            billing::estimate(&db, "cx", "test", 1000000, 1000000)?,
+            Some(10.)
+        );
+        assert_eq!(billing::prices(&db)?["cx"]["test"]["output"], 7);
         assert!(convert(&json!({}), Source::Models, true).is_err());
         Ok(())
     }

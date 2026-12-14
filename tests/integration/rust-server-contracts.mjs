@@ -22,6 +22,32 @@ const listen = async (server) => {
   return server.address().port;
 };
 const fixture = createServer(async (req, res) => {
+  if (req.url === "/v1/chat/completions") {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    if (raw.includes("stream-split-test")) {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const event = (delta, finish_reason = null) =>
+        "data: " +
+        JSON.stringify({
+          id: "chatcmpl-split",
+          object: "chat.completion.chunk",
+          created: 1700000000,
+          model: "synthetic",
+          choices: [{ index: 0, delta, finish_reason }],
+        }) +
+        "\r\n\r\n";
+      const frame = Buffer.from(event({ role: "assistant", content: "Прив" }));
+      const split = frame.indexOf("П") + 1;
+      res.write(frame.subarray(0, split));
+      await delay(10);
+      res.write(frame.subarray(split));
+      res.write(event({ content: "ет" }));
+      res.write(event({}, "stop"));
+      res.end("data: [DONE]\n\n");
+      return;
+    }
+  }
   if (await upstream(req, res)) return;
   if (req.url.endsWith("/audio/speech")) {
     req.resume();
@@ -102,6 +128,12 @@ async function start(native) {
     const mime = r.headers.get("content-type")?.split(";")[0] ?? "";
     const text = await r.text();
     const value = text && mime.includes("json") ? JSON.parse(text) : text;
+    if (method === "GET" && ["/api/models/catalog", "/api/models/alias"].includes(path)) {
+      assert.match(value.catalogVersion, /^model-metadata-v1:.+$/);
+      assert.equal(r.headers.get("x-model-catalog-version"), value.catalogVersion);
+    }
+    if (method === "POST" && path === "/api/keys" && r.status === 201)
+      assert.match(r.headers.get("cache-control"), /no-store/);
     const destination = r.headers.get("location");
     const target = destination && new URL(destination, origin);
     const location =
@@ -246,6 +278,47 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
     "usage/proxy-logs",
   ])
     await del("/api/" + p);
+  const acp = "/api/acp/agents";
+  await post(
+    acp,
+    {
+      id: "omni-test",
+      name: "Local agent",
+      binary: "omniroute-nonexistent-fixture",
+      versionCommand: "omniroute-nonexistent-fixture --version",
+    },
+    (v) => v.added?.id
+  );
+  assert((await get(acp, (v) => v.summary.custom)).every((v) => v.summary.custom === 1));
+  await del(acp + "?id=omni-test");
+  assert((await get(acp, (v) => v.summary.custom)).every((v) => v.summary.custom === 0));
+  await del("/api/cache/stats");
+  for (const name of ["task-routing", "background-degradation"]) {
+    const path = "/api/settings/" + name;
+    await put(path, { enabled: true }, (v) => v.enabled);
+    assert((await get(path, (v) => v.enabled)).every((v) => v.enabled === true));
+    await post(path, { action: "reset-stats" }, (v) => v.stats?.detected);
+    await put(path, { enabled: false }, (v) => v.enabled);
+  }
+  for (const path of ["health", "query", "bench/synthetic"])
+    await check("HEAD", "/api/v1/models/" + path);
+  await put("/api/settings/ip-filter", { enabled: false, blacklist: ["192.0.2.10"] });
+  await check("PATCH", "/api/pricing", { bench: { synthetic: { input: 1, output: 2 } } });
+  await del("/api/pricing?provider=bench&model=synthetic");
+  await post("/api/translator/detect", { body: { messages: [{ role: "user", content: "hi" }] } });
+  await post(
+    "/api/translator/translate",
+    {
+      body: { model: "bench/synthetic", messages: [{ role: "user", content: "hi" }] },
+      step: "direct",
+      targetFormat: "claude",
+    },
+    (v) => v.result?.messages
+  );
+  const retention = { keepLatest: 6, retentionDays: 4 };
+  await check("PATCH", "/api/db-backups", retention);
+  const health = await get("/api/storage/health", (v) => v.backupRetention);
+  for (const v of health) assert.deepEqual(v.backupRetention, { maxFiles: 6, days: 4 });
   for (const method of ["GET", "POST"]) await check(method, "/api/rate-limit?provider=bench");
   for (const [name, fields] of Object.entries({
     "auto-disable-accounts": { enabled: true, threshold: 4, scope: "subscription" },
@@ -328,7 +401,11 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
     modelIds: ["vec"],
     isHidden: true,
   });
-  const keys = await post("/api/keys", { name: "fixture" });
+  const createdKey = ({ key, id, machineId, ...settings }) => {
+    assert.ok(key && id && machineId);
+    return settings;
+  };
+  const keys = await post("/api/keys", { name: "fixture" }, createdKey);
   const keyPath = (i) => "/api/keys/" + keys[i].id;
   await get(keyPath);
   await get((i) => keyPath(i) + "/devices");
@@ -400,6 +477,39 @@ v1/batches v1/embeddings v1/files v1/images/generations v1/me/sessions v1/me/sta
   await get("/api/skills/executions?page=2&limit=1&apiKeyId=absent");
   const model = "bench/synthetic",
     messages = [{ role: "user", content: "local fixture" }];
+  const chat = await post(
+    "/api/v1/chat/completions",
+    { model, messages, stream: false },
+    (v) => v.choices?.[0]?.message?.content
+  );
+  assert(chat.every((v) => v.choices?.[0]?.message?.content === "fixture"));
+  const reply = await post(
+    "/api/v1/responses",
+    { model, input: "local reply", stream: false },
+    (v) => v
+  );
+  for (const v of reply) {
+    assert.equal(v.output_text, "fixture");
+    assert.equal(v.output[0].content[0].text, "fixture");
+    assert.equal(v.usage.total_tokens, 3);
+  }
+  const deltas = (raw) =>
+    raw
+      .split(/\r?\n/)
+      .filter((s) => s.startsWith("data:") && !s.includes("[DONE]"))
+      .map((s) => JSON.parse(s.slice(5)))
+      .filter((e) => e.type === "response.output_text.delta")
+      .map((e) => e.delta)
+      .join("");
+  const streams = await post(
+    "/api/v1/responses",
+    { model, input: "stream-split-test", stream: true },
+    deltas
+  );
+  for (const stream of streams) {
+    assert.equal(deltas(stream), "Привет");
+    assert.match(stream, /response\.completed/);
+  }
   const combo = await post("/api/combos", { name: "paired", models: [model] });
   await post("/api/combos/test", { comboName: "paired" });
   const mapping = await post("/api/model-combo-mappings", (i) => ({

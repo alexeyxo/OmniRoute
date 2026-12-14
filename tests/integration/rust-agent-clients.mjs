@@ -15,7 +15,7 @@ const token = () => randomBytes(18).toString("hex");
 const password = token(),
   upstreamKey = token();
 const calls = [];
-let answer, previous;
+let answer, previous, toolId, requested, fixturePath, fixtureValue;
 const mock = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
@@ -24,7 +24,22 @@ const mock = createServer(async (req, res) => {
   const auth =
     req.headers.authorization === "Bearer " + upstreamKey ||
     req.headers["x-api-key"] === upstreamKey;
+  const requestTool = !previous && !requested && body.stream && raw.includes("OMNI_LOCAL_TEST");
+  const commandResult = body.input?.find?.(
+    (v) => v.type === "function_call_output" && v.call_id === toolId
+  );
+  const fileResult = body.messages
+    ?.flatMap?.((m) => m.content)
+    .find((v) => v.type === "tool_result" && v.tool_use_id === toolId);
   calls.push({
+    result:
+      path === "/v1/responses"
+        ? Boolean(commandResult && JSON.stringify(commandResult.output).includes(fixtureValue))
+        : Boolean(
+            fileResult &&
+            !fileResult.is_error &&
+            JSON.stringify(fileResult.content).includes(fixtureValue)
+          ),
     path,
     auth,
     stream: body.stream === true,
@@ -60,6 +75,24 @@ const mock = createServer(async (req, res) => {
     if (!body.stream)
       return json({ ...msg, content: [{ type: "text", text: answer }], stop_reason: "end_turn" });
     event("message_start", { message: msg });
+    if (requestTool && body.tools?.some((t) => t.name === "Read")) {
+      requested = true;
+      event("content_block_start", {
+        index: 0,
+        content_block: { type: "tool_use", id: toolId, name: "Read", input: {} },
+      });
+      const input = JSON.stringify({ file_path: fixturePath });
+      for (const partial_json of [input.slice(0, 9), input.slice(9)])
+        event("content_block_delta", {
+          index: 0,
+          delta: { type: "input_json_delta", partial_json },
+        });
+      event("content_block_stop", { index: 0 });
+      event("message_delta", { delta: { stop_reason: "tool_use", stop_sequence: null }, usage });
+      event("message_stop", {});
+      res.end();
+      return;
+    }
     event("content_block_start", { index: 0, content_block: { type: "text", text: "" } });
     event("content_block_delta", { index: 0, delta: { type: "text_delta", text: answer } });
     event("content_block_stop", { index: 0 });
@@ -84,6 +117,48 @@ const mock = createServer(async (req, res) => {
       usage: { ...usage, total_tokens: 19 },
     };
     if (!body.stream) return json(response);
+    if (requestTool && body.tools?.some((t) => t.name === "exec_command")) {
+      requested = true;
+      const args = JSON.stringify({
+        cmd: "/bin/cat fixture.txt",
+        login: false,
+      });
+      const tool = {
+        id: "fc_local",
+        type: "function_call",
+        call_id: toolId,
+        name: "exec_command",
+        arguments: "",
+        status: "in_progress",
+      };
+      const complete = { ...tool, arguments: args, status: "completed" };
+      const frame = { output_index: 0, item_id: tool.id };
+      const first = { ...response, id: "resp_tool", status: "in_progress", output: [] };
+      event("response.created", { sequence_number: 0, response: first });
+      event("response.output_item.added", { sequence_number: 1, output_index: 0, item: tool });
+      event("response.function_call_arguments.delta", {
+        sequence_number: 2,
+        ...frame,
+        delta: args.slice(0, 9),
+      });
+      event("response.function_call_arguments.delta", {
+        sequence_number: 3,
+        ...frame,
+        delta: args.slice(9),
+      });
+      event("response.function_call_arguments.done", {
+        sequence_number: 4,
+        ...frame,
+        arguments: args,
+      });
+      event("response.output_item.done", { sequence_number: 5, output_index: 0, item: complete });
+      event("response.completed", {
+        sequence_number: 6,
+        response: { ...first, status: "completed", output: [complete] },
+      });
+      res.end();
+      return;
+    }
     event("response.created", {
       sequence_number: 0,
       response: { ...response, status: "in_progress", output: [] },
@@ -182,7 +257,7 @@ try {
     await denied.arrayBuffer();
   }
   assert.equal(calls.length, 0);
-  const prompt = "OMNI_LOCAL_TEST. Reply with the test marker. Do not run tools.";
+
   for (const name of ["codex", "claude"]) {
     const isCodex = name === "codex";
     const prefix = isCodex ? "fixture-responses" : "fixture-messages";
@@ -197,6 +272,12 @@ try {
     const dir = join(home, name),
       cwd = join(dir, "empty");
     await mkdir(cwd, { recursive: true });
+    requested = false;
+    toolId = "call_" + token();
+    fixturePath = join(cwd, "fixture.txt");
+    fixtureValue = token();
+    await writeFile(fixturePath, fixtureValue + "\n");
+    const prompt = "OMNI_LOCAL_TEST. Read fixture.txt. Reply with the test marker.";
     const client = {
       PATH: env.PATH,
       HOME: dir,
@@ -258,7 +339,7 @@ stream_max_retries = 0
       for (const resume of [false, true]) {
         calls.length = 0;
         answer = "OMNI_OK_" + token().slice(0, 8);
-        const followup = prompt.replace("TEST", "NEXT");
+        const followup = "OMNI_LOCAL_NEXT. Reply with the new test marker.";
         const nextArgs = isCodex
           ? ["exec", "resume", "--last", "--skip-git-repo-check", "--json", followup]
           : ["--continue", "-p", followup, ...args.slice(2)];
@@ -274,6 +355,13 @@ stream_max_retries = 0
               .text
           : JSON.parse(stdout).result;
         assert.equal(output, answer);
+        if (!resume) {
+          assert(requested, "Expected tool missing from request");
+          assert(
+            calls.some((c) => c.result && c.stream),
+            "Tool result was not returned through the router"
+          );
+        }
         assert(calls.every((c) => c.auth));
         assert(
           calls.some(
@@ -285,7 +373,12 @@ stream_max_retries = 0
               c.path === (isCodex ? "/v1/responses" : "/v1/messages")
           )
         );
-        console.log(version, resume ? "resume with context" : "first turn", "passed", calls.length);
+        console.log(
+          version,
+          resume ? "resume with context" : "tool round trip",
+          "passed",
+          calls.length
+        );
         previous = answer;
       }
     } catch (error) {

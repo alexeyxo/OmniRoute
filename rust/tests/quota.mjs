@@ -80,6 +80,7 @@ export async function checkQuota({ api, base, cookie, dbs }) {
       a.decision.retryAfterSeconds = b.decision.retryAfterSeconds;
     }
     assert.deepEqual(b, normalize(a, b), method + " " + path);
+    comparedResponses(ts, rust);
     checks++;
     return a;
   }

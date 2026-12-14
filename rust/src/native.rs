@@ -1014,7 +1014,11 @@ async fn info(State(app): State<App>, uri: axum::http::Uri) -> Response {
                 )?;
                 json!({"logs":logs,"entries":logs,"total":logs.len()})
             }
-            "/api/storage/health" => storage_health(&data, database::retention(db)?),
+            "/api/storage/health" => {
+                let mut storage = storage_health(&data, database::retention(db)?);
+                storage["backupRetention"] = backup::retention_summary(db)?;
+                storage
+            }
             _ => {
                 let (configured,active):(u32,u32)=db.query_row("SELECT count(distinct provider),count(distinct provider) FILTER(WHERE is_active=1) FROM provider_connections",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
                 let health = resilience::health(db)?;

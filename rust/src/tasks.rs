@@ -235,7 +235,8 @@ async fn config(
     if method != Method::GET {
         value["success"] = true.into()
     } else if task {
-        value["defaultTaskModelMap"] = DEFAULTS[key]["taskModelMap"].clone()
+        value["defaultTaskModelMap"] = DEFAULTS[key]["taskModelMap"].clone();
+        value["defaultTaskPatterns"] = DEFAULTS["patterns"].clone();
     }
     value["stats"] = if task {
         json!({"detected":stats.detected.load(Relaxed),"routed":stats.routed.load(Relaxed)})

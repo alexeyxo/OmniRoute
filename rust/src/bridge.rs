@@ -23,13 +23,21 @@ async fn cloud(
     method: Method,
     bytes: axum::body::Bytes,
 ) -> Response {
+    let alias_get = method == Method::GET && uri.path() == "/api/cloud/models/alias";
+    let unauthorized = move |message: &'static str| {
+        if alias_get {
+            (StatusCode::UNAUTHORIZED, Json(json!({"error":message}))).into_response()
+        } else {
+            error(StatusCode::UNAUTHORIZED, message)
+        }
+    };
     let Some(key) = headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.strip_prefix("Bearer "))
         .map(str::to_owned)
     else {
-        return error(StatusCode::UNAUTHORIZED, "Missing API key");
+        return unauthorized("Missing API key");
     };
     let data: Value = if bytes.is_empty() {
         json!({})
@@ -42,7 +50,7 @@ async fn cloud(
     let secrets = app.shared.clone().unwrap();
     let logged = auth::valid(&app, &headers);
     app.store.run(move|db|{
-        let Ok(policy)=keys::authorize(db,key,None,false)? else{return Ok(error(StatusCode::UNAUTHORIZED,"Invalid API key"))};
+        let Ok(policy)=keys::authorize(db,key,None,false)? else{return Ok(unauthorized("Invalid API key"))};
         let tx=db.unchecked_transaction()?;
         let mut aliases=dashboard::values(&tx,"modelAliases")?;
         aliases.retain(|_,v|v.as_str().is_some_and(|model|policy.allows(model)));

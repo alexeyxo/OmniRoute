@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkOverrides({ base, api, headers, dbs, id, compare, realSingle }) {
@@ -38,6 +39,7 @@ export async function checkOverrides({ base, api, headers, dbs, id, compare, rea
       v.overrides?.sort((x, y) => (x.target + x.key).localeCompare(y.target + y.key));
     }
     assert.deepEqual(b, a);
+    comparedResponses(reference, rust);
     checks++;
     return b;
   }

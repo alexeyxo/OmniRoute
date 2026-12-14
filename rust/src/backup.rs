@@ -208,6 +208,7 @@ fn describe(path: &Path) -> Result<Value> {
     )
 }
 mod retention;
+pub(crate) use retention::summary as retention_summary;
 async fn backups(
     headers: axum::http::HeaderMap,
     State(app): State<App>,

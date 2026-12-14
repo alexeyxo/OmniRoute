@@ -328,13 +328,12 @@ async fn state(
                 json!({"success":true,"action":"unlocked","identifier":id})
             }
             "/api/policies" => {
-                let cb = rows(&tx, "SELECT * FROM domain_circuit_breakers", [])?;
                 let locks = rows(
                     &tx,
-                    "SELECT identifier,locked_until FROM domain_lockout_state WHERE locked_until>unixepoch()*1000",
-                    [],
+                    "SELECT identifier,locked_until,locked_until-?1 AS remaining_ms FROM domain_lockout_state WHERE locked_until>?1",
+                    [chrono::Utc::now().timestamp_millis()],
                 )?;
-                json!({"circuitBreakers":cb,"lockedIdentifiers":locks})
+                json!({"lockedIdentifiers":locks})
             }
             _ if method == Method::PATCH => {
                 let patch = match validation::normalize("resilience", data) {

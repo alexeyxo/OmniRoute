@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 export async function checkGamification({ base, api, cookie, dbs }) {
   const headers = { cookie, "content-type": "application/json" };
@@ -99,6 +100,7 @@ export async function checkGamification({ base, api, cookie, dbs }) {
             row.createdAt = other;
           }
       assert.deepEqual(b, a);
+      comparedResponses(ts, rs);
       checks++;
       return b;
     } catch (e) {

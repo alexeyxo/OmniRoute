@@ -1,3 +1,4 @@
+import { comparedResponses } from "../../tests/integration/rust-evidence.mjs";
 import assert from "node:assert/strict";
 
 export async function checkFlags({ api, cookie, base }) {
@@ -25,6 +26,7 @@ export async function checkFlags({ api, cookie, base }) {
       for (const [i, f] of a.flags.entries()) assert.deepEqual(b.flags[i], f, f.key);
       assert.deepEqual(b.summary, a.summary);
     } else assert.deepEqual(b, a);
+    comparedResponses(want, got);
     checks++;
     return b;
   };

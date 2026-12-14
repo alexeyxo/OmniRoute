@@ -230,6 +230,11 @@ pub(super) fn provider_id(id: &str) -> &str {
         .unwrap_or(id)
 }
 
+pub(crate) fn versioned(mut body: Value, version: String) -> Response {
+    body["catalogVersion"] = json!(version);
+    ([("x-model-catalog-version", version)], Json(body)).into_response()
+}
+
 // /api/models/catalog is grouped for the model picker. /api/models stays flat.
 pub(super) async fn grouped(State(app): State<App>) -> Response {
     use std::collections::HashSet;
@@ -257,6 +262,6 @@ pub(super) async fn grouped(State(app): State<App>) -> Response {
                 }
             }
         }
-        Ok(Json(json!({"catalog":groups})).into_response())
+        Ok(versioned(json!({"catalog":groups}),price_sync::catalog_version(db)?))
     }).await.unwrap_or_else(internal)
 }

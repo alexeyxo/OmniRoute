@@ -147,10 +147,18 @@ async fn run(
         p.id.clone()
     } else {
         if !broker(req.headers()) {
-            return Ok(issue(
-                403,
-                "This endpoint requires an authenticated internal loopback request",
-            ));
+            let message = "This endpoint requires an authenticated internal loopback request";
+            if uri.path() == DRILL {
+                return Ok((
+                    StatusCode::FORBIDDEN,
+                    Json(json!({
+                        "error":{"type":"invalid_request","message":message},
+                        "requestId":uuid::Uuid::new_v4().to_string()
+                    })),
+                )
+                    .into_response());
+            }
+            return Ok(issue(403, message));
         }
         if uri.path() == EXTRACT {
             let Ok(_lock) = cache.busy.try_lock() else {

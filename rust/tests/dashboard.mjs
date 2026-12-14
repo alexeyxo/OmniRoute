@@ -407,7 +407,7 @@ try {
       targetFormat: "claude",
     });
     assert.equal(translated.result.max_tokens, 64000);
-    assert.equal(translated.result.messages[0].content, "hello");
+    assert.deepEqual(translated.result.messages[0].content, [{ type: "text", text: "hello" }]);
     await request(
       "/api/settings",
       { mcpEnabled: true, mcpTransport: "streamable-http" },
