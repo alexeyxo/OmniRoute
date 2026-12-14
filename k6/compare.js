@@ -1,7 +1,8 @@
 // Локальный REST-тест OmniRoute. По выбору пользователя сравниваем чат, SSE и
-// настройки с 1 и 8 клиентами. Один запрос за итерацию, без паузы или повторов.
+// настройки с 1 и 8 клиентами. Для проверки устойчивости смешиваем эти операции
+// поровну при 32–128 клиентах. В длительном тесте пауза между запросами 200 мс.
 import http from "k6/http";
-import { check, fail } from "k6";
+import { check, fail, sleep } from "k6";
 import { Trend, Counter } from "k6/metrics";
 const { BASE, COOKIE, CASE } = __ENV;
 // Each VU owns a separate conversation and resends the accumulated turns.
@@ -13,11 +14,18 @@ const elapsed = new Trend("verified_ms", true),
 const vus = Number(__ENV.CLIENTS),
   count = Number(__ENV.COUNT);
 const mode = __ENV.MODE || "load";
+const operations = ["chat", "sse", "settings"];
+const mixed = CASE === "mixed";
+const timings = mixed ? operations.map((key) => new Trend("latency_" + key, true)) : [];
+const counts = mixed ? operations.map((key) => new Counter("requests_" + key)) : [];
 // Six consecutive 20s load windows give each implementation a two-minute profile.
 const scenarios = {
   smoke: { executor: "shared-iterations", iterations: count, vus, maxDuration: "30s" },
   chat: { executor: "constant-vus", vus, duration: "10s" },
   load: { executor: "constant-vus", vus, duration: "20s" },
+  pilot: { executor: "constant-vus", vus, duration: "5s" },
+  endurance: { executor: "constant-vus", vus, duration: "1m" },
+  capacity: { executor: "constant-vus", vus, duration: "1m" },
   stress: {
     executor: "ramping-vus",
     startVUs: 1,
@@ -35,13 +43,15 @@ export const options = {
   summaryTrendStats: ["min", "avg", "med", "p(95)", "p(99)", "max"],
 };
 export default function verifyResponse() {
+  const index = (__VU + __ITER) % operations.length;
+  const operation = mixed ? operations[index] : CASE;
   const id = __ENV.PHASE + "-" + String(__VU) + "-" + String(__ITER);
   const args = {
     headers: { "Content-Type": "application/json", Cookie: COOKIE },
     timeout: "5s",
     redirects: 0,
   };
-  if (CASE === "conversation") {
+  if (operation === "conversation") {
     if (__ITER % 8 === 0) {
       transcript = [];
       conversation = "";
@@ -49,20 +59,20 @@ export default function verifyResponse() {
     transcript.push({ role: "user", content: id });
   }
   const res =
-    CASE === "settings"
+    operation === "settings"
       ? http.get(BASE + "/api/settings", args)
       : http.post(
           BASE + "/v1/chat/completions",
           JSON.stringify({
             model: "bench/synthetic",
-            stream: CASE === "sse",
-            messages: CASE === "conversation" ? transcript : [{ role: "user", content: id }],
+            stream: operation === "sse",
+            messages: operation === "conversation" ? transcript : [{ role: "user", content: id }],
           }),
           args
         );
   let verified = false;
   try {
-    if (CASE === "settings") {
+    if (operation === "settings") {
       const settings = res.json();
       verified =
         settings.machineId?.length > 0 &&
@@ -75,10 +85,10 @@ export default function verifyResponse() {
         settings.requireLogin === true &&
         !Object.prototype.hasOwnProperty.call(settings, "password") &&
         res.headers["Cache-Control"]?.includes("no-store");
-    } else if (CASE === "chat" || CASE === "conversation") {
+    } else if (operation === "chat" || operation === "conversation") {
       const content = res.json("choices.0.message.content");
       verified = content === "ok-" + id;
-      if (CASE === "conversation") {
+      if (operation === "conversation") {
         const returned = res.headers["X-Conversationid"];
         verified = verified && !!returned && (!conversation || returned === conversation);
         conversation = returned;
@@ -99,15 +109,20 @@ export default function verifyResponse() {
   if (!check(res, { "verified reply": (r) => r.status === 200 && verified })) {
     if (__ITER === 0)
       console.error(
-        CASE,
+        operation,
         res.status,
         res.headers["Content-Type"],
-        CASE === "settings" ? "settings shape mismatch" : res.body?.slice(0, 120)
+        operation === "settings" ? "settings shape mismatch" : res.body?.slice(0, 120)
       );
     fail("Unexpected response");
   }
   elapsed.add(res.timings.duration);
   bytes.add(res.body.length);
+  if (mixed) {
+    timings[index].add(res.timings.duration);
+    counts[index].add(1);
+  }
+  if (mode === "endurance") sleep(0.2);
 }
 export function handleSummary(data) {
   const metrics = Object.fromEntries(

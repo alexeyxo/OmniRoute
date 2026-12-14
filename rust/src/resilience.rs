@@ -225,9 +225,17 @@ pub async fn observe(app: &App, connection: String, status: StatusCode, retry_af
                     .as_u64()
                     .unwrap_or(3)
                     .clamp(1, 10000);
-                tx.execute("INSERT INTO domain_circuit_breakers(name,state,failure_count,last_failure_time) VALUES(?1,CASE WHEN ?2=1 THEN 'OPEN' ELSE 'CLOSED' END,1,unixepoch()*1000)
-                ON CONFLICT(name) DO UPDATE SET failure_count=CASE WHEN last_failure_time<=unixepoch()*1000-?3 THEN 1 ELSE failure_count+1 END,
-                state=CASE WHEN ?2=1 OR (failure_count+1>=?2 AND last_failure_time>unixepoch()*1000-?3) THEN 'OPEN' ELSE 'CLOSED' END,last_failure_time=unixepoch()*1000",params![connection,threshold, reset_ms(profile)])?;
+                let now = chrono::Utc::now().timestamp_millis();
+                tx.execute(
+                    "INSERT INTO domain_circuit_breakers(name,state,failure_count,last_failure_time)
+                     VALUES(?1,CASE WHEN ?2=1 THEN 'OPEN' ELSE 'CLOSED' END,1,?4)
+                     ON CONFLICT(name) DO UPDATE SET
+                       failure_count=CASE WHEN last_failure_time<=?4-?3 THEN 1 ELSE failure_count+1 END,
+                       state=CASE WHEN ?2=1 OR (failure_count+1>=?2 AND last_failure_time>?4-?3)
+                             THEN 'OPEN' ELSE 'CLOSED' END,
+                       last_failure_time=?4",
+                    params![connection, threshold, reset_ms(profile), now],
+                )?;
             } else {
                 let delay = retry_after
                     .unwrap_or_else(|| {
@@ -237,7 +245,13 @@ pub async fn observe(app: &App, connection: String, status: StatusCode, retry_af
                             .div_ceil(1000)
                     })
                     .min(86400);
-                tx.execute("UPDATE provider_connections SET rate_limited_until=strftime('%Y-%m-%dT%H:%M:%fZ',unixepoch()+?,'unixepoch') WHERE id=? AND coalesce(rate_limit_protection,1)=1",params![delay,connection])?;
+                // A whole-second clock could dispatch nearly a second before Retry-After.
+                tx.execute(
+                    "UPDATE provider_connections
+                     SET rate_limited_until=strftime('%Y-%m-%dT%H:%M:%fZ',unixepoch('subsec')+?,'unixepoch')
+                     WHERE id=? AND coalesce(rate_limit_protection,1)=1",
+                    params![delay, connection],
+                )?;
             }
         }
         tx.commit()?;

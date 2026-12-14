@@ -1,5 +1,24 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
+## Rust endurance, capacity and provider recovery
+
+Use a release build, k6 and a local `ps` supporting RSS in KiB and cumulative CPU time. Run the commands separately on an idle host. They use disposable databases and loopback providers, require no external accounts and write summaries under `target/perf-<mode>.json`.
+
+```sh
+cargo build --release --locked --bin omniroute
+node k6/run.mjs pilot
+node k6/run.mjs recovery
+node k6/run.mjs capacity
+node k6/run.mjs capacity-reverse
+node k6/run.mjs endurance
+```
+
+The pilot exercises the measurement path for five seconds. Capacity tests 32, 64 and 128 concurrent clients for one minute each without think time. The reverse run repeats these steps at 128, 64 and 32 clients with a fresh database to check for order effects. Endurance uses 32 clients with a 200 ms pause after each response. It runs 30 one-minute k6 windows against the same Rust process and database. The client restarts between windows, so the server keeps its history while client connections are renewed. Each virtual user cycles through chat, SSE and settings, starting at a different offset. The provider immediately echoes each unique prompt. Only the temporary connection has its pacing disabled. Each window checks response contents, failed and dropped requests, and the provider call count.
+
+The [resource monitor](resources.mjs) measures the Rust process alone. CPU is process CPU time divided by wall time, with 100% equal to one logical processor. RSS is sampled at the start, approximately every five seconds and at the end. Peaks can miss short spikes. SQLite size includes the WAL. After the idle sample and leak scan, the runner queries SQLite dbstat for the five largest tables including their indexes when available. Measurement stops if the temporary volume has 30 GiB or less available. On macOS the runner invokes `leaks` after 15 seconds of idle time following the capacity and endurance runs. A clean scan cannot rule out growing reachable caches or other forms of retained memory.
+
+The [recovery probe](recovery.mjs) uses an ordered pair of providers. It checks direct failure, fallback for chat and SSE, a dropped partial stream, restart on the same port, a protected connection with a two-second Retry-After and a breaker that opens after 12 consecutive 503 responses. It checks routing before and after each deadline. The last successful probe time is an upper bound on recovery time.
+
 ## Server Edition after contract verification
 
 Both production servers were built from [76cf02e5a4](https://github.com/alexeyxo/OmniRoute/commit/76cf02e5a4f17332f4d8b39ed5f6c802bdd5efd2) and measured on 15 December 2026 (Moscow time). The [raw results](results-76cf02e5.json) separate the smoke check, the three load trials and the first-text probe. The machine was an Apple M3 Pro with 11 cores and 18 GiB RAM running macOS 27.0.1 arm64, Node.js 22.22.2, Next.js 16.4.6, rustc 1.100.1 and k6 2.4.0.

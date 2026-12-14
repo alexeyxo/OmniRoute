@@ -10,6 +10,8 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { accessSync } from "node:fs";
 import { firstText, pauseMs } from "./first-text.mjs";
+import { largestTables, leakCheck, monitor, snapshot } from "./resources.mjs";
+import { recovery } from "./recovery.mjs";
 
 const chatOnly = process.argv[2] === "chat";
 const binary = resolve((chatOnly && process.env.RUST_BINARY) || "target/release/omniroute");
@@ -17,13 +19,16 @@ const server = resolve(".build/next/standalone/server.js");
 const random = () => randomBytes(32).toString("hex");
 const password = random();
 const suite = process.argv[2] || "load";
-const mode = suite === "paired" ? "load" : suite;
-assert(["smoke", "load", "stress", "soak", "chat", "first-text"].includes(mode));
+const reverse = suite === "capacity-reverse";
+const mode = reverse ? "capacity" : suite === "paired" ? "load" : suite;
+const measured = ["pilot", "endurance", "capacity"].includes(mode);
+const rustOnly = measured || chatOnly || mode === "recovery";
+assert(rustOnly || ["smoke", "load", "stress", "soak", "first-text"].includes(mode));
 const rounds = ["paired", "first-text"].includes(suite) ? 3 : 1;
 const results = [];
 let hits = 0,
   wrong = 0;
-const mock = createServer(async (req, res) => {
+async function echo(req, res) {
   if (req.url === "/v1/models") {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(
@@ -82,7 +87,8 @@ const mock = createServer(async (req, res) => {
     if (i === 0 && mode === "first-text") await delay(pauseMs);
   }
   res.end("data: [DONE]\n\n");
-});
+}
+const mock = createServer(echo);
 async function listen(server) {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -163,10 +169,11 @@ async function bench(name, trial) {
       name: "Mock",
       apiKey: "test-only",
     });
-    async function profile(scenario, clients, phase) {
+    async function profile(scenario, clients, phase, window) {
       const result = join(tmp, "metrics.json");
       await rm(result, { force: true });
       const before = hits;
+      const start = window ? await snapshot(child.pid, tmp) : null;
       const runner = spawn(
         process.env.K6_BIN || "k6",
         ["run", "--quiet", "--no-usage-report", "k6/compare.js"],
@@ -186,8 +193,12 @@ async function bench(name, trial) {
           stdio: "inherit",
         }
       );
-      const [exit] = await once(runner, "exit");
-      assert.equal(exit, 0, name + " " + scenario + " " + clients + " " + phase);
+      let resources;
+      if (start) resources = await monitor(child.pid, tmp, runner, start);
+      else {
+        const [exit] = await once(runner, "exit");
+        assert.equal(exit, 0, name + " " + scenario + " " + clients + " " + phase);
+      }
       const metrics = JSON.parse(await readFile(result, "utf8"));
       const requests = metrics.http_reqs.count;
       assert(requests > 0);
@@ -197,10 +208,29 @@ async function bench(name, trial) {
       assert.equal(metrics.http_req_failed.rate, 0);
       assert.equal(metrics.dropped_iterations?.count ?? 0, 0);
       assert.equal(wrong, 0);
-      assert.equal(hits - before, scenario === "settings" ? 0 : requests);
       const round = (v) => Number(v.toFixed(3));
+      const operations = {};
+      if (scenario === "mixed") {
+        for (const key of ["chat", "sse", "settings"]) {
+          const duration = metrics["latency_" + key];
+          const count = metrics["requests_" + key].count;
+          assert(count > 0);
+          operations[key] = {
+            requests: count,
+            p95Ms: round(duration["p(95)"]),
+            p99Ms: round(duration["p(99)"]),
+          };
+        }
+        assert.equal(
+          Object.values(operations).reduce((n, x) => n + x.requests, 0),
+          requests
+        );
+      }
+      const reads = scenario === "settings" ? requests : (operations.settings?.requests ?? 0);
+      assert.equal(hits - before, requests - reads);
       const row = {
         name,
+        ...(window && { window, resources, operations }),
         ...(rounds > 1 && { trial }),
         scenario,
         clients: phase === "stress" ? "1-32" : clients,
@@ -228,6 +258,33 @@ async function bench(name, trial) {
       (await limits.json()).connections.find((c) => c.connectionId === connection.id)?.enabled,
       false
     );
+    if (mode === "recovery") {
+      const result = await recovery({ base, cookie, post, echo, echoCount: () => hits });
+      assert.equal(wrong, 0);
+      results.push(result);
+      console.log(JSON.stringify(result));
+      return;
+    }
+    if (measured) {
+      await profile("mixed", 8, "smoke");
+      const windows =
+        mode === "endurance" ? Array(30).fill(32) : mode === "capacity" ? [32, 64, 128] : [32];
+      if (reverse) windows.reverse();
+      for (const [i, clients] of windows.entries()) {
+        await profile("mixed", clients, mode, i + 1);
+      }
+      await delay(mode === "pilot" ? 500 : 15000);
+      const { rssMiB, sqliteMiB } = await snapshot(child.pid, tmp);
+      const idle = {
+        rssMiB,
+        sqliteMiB,
+        leaks: await leakCheck(child.pid),
+        tablesMiB: await largestTables(tmp),
+      };
+      results.at(-1).idle = idle;
+      console.log({ idle });
+      return;
+    }
     if (mode === "first-text") {
       for (const clients of [1, 8]) {
         await profile("sse", clients, "smoke");
@@ -270,11 +327,11 @@ async function bench(name, trial) {
   }
 }
 try {
-  if (!chatOnly) accessSync(server);
+  if (!rustOnly) accessSync(server);
   accessSync(binary);
   for (let trial = 1; trial <= rounds; trial++) {
     const order = trial % 2 ? ["ts", "rust"] : ["rust", "ts"];
-    for (const name of chatOnly ? ["rust"] : order) await bench(name, trial);
+    for (const name of rustOnly ? ["rust"] : order) await bench(name, trial);
   }
   await writeFile("target/perf-" + suite + ".json", JSON.stringify(results, null, 2) + "\n");
 } finally {

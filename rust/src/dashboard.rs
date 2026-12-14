@@ -166,11 +166,16 @@ pub fn load(db: &Connection, secrets: &Secrets, native: bool) -> Result<Snapshot
     };
     let mut stmt=tx.prepare_cached(&format!("SELECT c.provider, CASE WHEN c.auth_type IN ('oauth','access_token') THEN c.access_token ELSE c.api_key END, n.prefix,n.base_url,n.type,n.chat_path,c.id,n.api_type,n.models_path,c.auth_type,c.rate_limit_protection,c.provider_specific_data,{concurrency} FROM provider_connections c
         LEFT JOIN provider_nodes n ON n.id=c.provider WHERE c.is_active=1 AND (c.auth_type='apikey' OR (?1 AND (c.auth_type='oauth' OR (c.provider='codex' AND c.auth_type='access_token')) AND c.provider IN ('claude','codex','kiro','qwen','kimi-coding','chatgpt') AND c.access_token IS NOT NULL AND (coalesce(c.expires_at,c.token_expires_at) IS NULL OR unixepoch(coalesce(c.expires_at,c.token_expires_at))>unixepoch())))
-        AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>unixepoch()*1000-CASE WHEN c.auth_type IN ('oauth','access_token') THEN ?2 ELSE ?3 END)
+        AND NOT EXISTS(SELECT 1 FROM domain_circuit_breakers b WHERE b.name=c.id AND b.state='OPEN' AND b.last_failure_time>?4-CASE WHEN c.auth_type IN ('oauth','access_token') THEN ?2 ELSE ?3 END)
         AND (c.rate_limited_until IS NULL OR c.rate_limited_until='' OR
-          COALESCE(unixepoch(c.rate_limited_until)*1000,CAST(c.rate_limited_until AS INTEGER)) <= unixepoch()*1000)
+          COALESCE(round(unixepoch(c.rate_limited_until,'subsec')*1000),CAST(c.rate_limited_until AS INTEGER)) <= ?4)
         ORDER BY c.priority,c.updated_at DESC"))?;
-    let mut rows = stmt.query(rusqlite::params![native, reset("oauth"), reset("apikey")])?;
+    let mut rows = stmt.query(rusqlite::params![
+        native,
+        reset("oauth"),
+        reset("apikey"),
+        chrono::Utc::now().timestamp_millis()
+    ])?;
     while let Some(row) = rows.next()? {
         let id: String = row.get(0)?;
         let raw = row.get::<_, Option<String>>(1)?.unwrap_or_default();
