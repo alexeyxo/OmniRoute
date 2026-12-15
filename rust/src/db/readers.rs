@@ -14,6 +14,7 @@ enum Request {
 pub struct Readers {
     workers: Vec<mpsc::Sender<Request>>,
     next: AtomicUsize,
+    pending: Vec<AtomicUsize>,
     gate: Arc<RwLock<()>>,
     checkpoints: mpsc::Sender<Request>,
 }
@@ -88,9 +89,35 @@ impl Readers {
             checkpoints,
             workers,
             next: AtomicUsize::new(0),
+            pending: (0..count).map(|_| AtomicUsize::new(0)).collect(),
             gate: Arc::new(RwLock::new(())),
         })))
     }
+    // Count both queued and executing reads. A slow routing snapshot should
+    // not hold up a settings read when another connection is available.
+    fn select(self: &Arc<Self>) -> Ticket {
+        let n = self.workers.len();
+        let start = self.next.fetch_add(1, Ordering::Relaxed) % n;
+        let mut index = start;
+        let mut best = usize::MAX;
+        for offset in 0..n {
+            let i = (start + offset) % n;
+            let count = self.pending[i].load(Ordering::Relaxed);
+            if count < best {
+                index = i;
+                best = count;
+                if best == 0 {
+                    break;
+                }
+            }
+        }
+        self.pending[index].fetch_add(1, Ordering::Relaxed);
+        Ticket {
+            pool: self.clone(),
+            index,
+        }
+    }
+
     pub(super) fn checkpoint(&self) {
         // Coalesce requests without blocking the writer. The same gate
         // orders checkpoint submissions and reads against maintenance.
@@ -126,6 +153,18 @@ impl Readers {
     }
 }
 
+// The queued closure owns the ticket, including while waiting for channel
+// capacity. Dropping a cancelled send releases its count automatically.
+struct Ticket {
+    pool: Arc<Readers>,
+    index: usize,
+}
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        self.pool.pending[self.index].fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 impl Store {
     pub(crate) async fn read<T: Send + 'static>(
         &self,
@@ -138,10 +177,11 @@ impl Store {
         let (send, recv) = oneshot::channel();
         {
             let _guard = pool.gate.read().await;
-            let index = pool.next.fetch_add(1, Ordering::Relaxed) % pool.workers.len();
-            pool.workers[index]
+            let ticket = pool.select();
+            pool.workers[ticket.index]
                 .send(Request::Query(Box::new(move |db| {
                     let result = profile::invoke(timing, || op(db?));
+                    drop(ticket);
                     let _ = send.send(result);
                 })))
                 .await
@@ -173,6 +213,22 @@ impl Store {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn selection_skips_busy_readers_and_releases_cancelled_work() -> Result<()> {
+        let pool = Readers::open("unused", 2)?.unwrap();
+        let held = pool.select();
+        for _ in 0..8 {
+            let next = pool.select();
+            assert_ne!(next.index, held.index);
+        }
+        drop(held);
+        assert!(pool.pending.iter().all(|v| v.load(Ordering::Relaxed) == 0));
+        let a = pool.select();
+        let b = pool.select();
+        assert_ne!(a.index, b.index);
+        Ok(())
+    }
 
     fn value(db: &Connection) -> Result<i64> {
         Ok(db.query_row("SELECT n FROM t", [], |r| r.get(0))?)

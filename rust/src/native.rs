@@ -466,14 +466,23 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
         }
         return response;
     }
-    let (settings, require_key) = match app
+    // Reuse this request's read transaction for dashboard settings. Only
+    // attach the masked projection after the normal authorization checks.
+    let dashboard_read =
+        (method == Method::GET && path == "/api/settings" && auth::valid(&app, headers))
+            .then(|| app.clone());
+    let (settings, require_key, view) = match app
         .store
-        .read(|db| {
+        .read(move |db| {
             let tx = db.unchecked_transaction()?;
-            Ok((
-                dashboard::values(&tx, "settings")?,
-                flags::require_key(&tx)?,
-            ))
+            let settings = dashboard::values(&tx, "settings")?;
+            let require_key = flags::require_key(&tx)?;
+            let view = dashboard_read
+                .map(|app| {
+                    settings_view::render(&tx, settings.clone(), app.server.as_ref().unwrap(), true)
+                })
+                .transpose()?;
+            Ok((settings, require_key, view))
         })
         .await
     {
@@ -730,6 +739,9 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     if summary && (logged || settings.get("requireLogin") == Some(&Value::Bool(false))) {
         req.extensions_mut().insert(radar::PrivateUsage);
     }
+    if let Some(view) = view {
+        req.extensions_mut().insert(view);
+    }
     let audit = !api && method != Method::GET;
     let mut response = next.run(req).await;
     if api && let Some(origin) = origin {
@@ -818,9 +830,16 @@ async fn settings(
     State(app): State<App>,
     method: Method,
     uri: axum::http::Uri,
+    view: Option<axum::Extension<settings_view::View>>,
     bytes: axum::body::Bytes,
 ) -> Response {
     let short = uri.path().ends_with("/require-login");
+    if method == Method::GET
+        && !short
+        && let Some(axum::Extension(view)) = view
+    {
+        return view.into_response();
+    }
     let mut data: Map = if method == Method::GET {
         Map::new()
     } else {
@@ -846,6 +865,7 @@ async fn settings(
                     );
                 }
                 settings_view::render(&tx, old, state.server.as_ref().unwrap(), true)
+                    .map(IntoResponse::into_response)
             })
             .await
             .unwrap_or_else(internal);
@@ -916,7 +936,7 @@ async fn settings(
             if short {
                 return Ok(Json(json!({"success":true})).into_response());
             }
-            settings_view::render(db, old, state.server.as_ref().unwrap(), false)
+            settings_view::render(db, old, state.server.as_ref().unwrap(), false).map(IntoResponse::into_response)
         })
         .await
         .unwrap_or_else(internal)

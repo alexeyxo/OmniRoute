@@ -17,17 +17,22 @@ try {
   assert.equal(db.prepare("PRAGMA journal_mode").get().journal_mode, "wal");
   db.exec(`INSERT INTO cloud_agent_tasks(id,provider_id,prompt,source,status)
     VALUES('blocked-delete','fixture','local','test','completed')`);
+  const set = db.prepare(
+    "INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES('settings',?,?)"
+  );
+  set.run("oidcClientSecret", JSON.stringify("fixture-only"));
   async function revision() {
     const reply = await send("/api/settings", "GET");
     assert.equal(reply.status, 200);
     assert(Number.isInteger(reply.value.settingsRevision));
+    assert.equal(reply.value.oidcClientSecret, "********");
+    assert(!Object.hasOwn(reply.value, "password"));
+    assert(!Object.hasOwn(reply.value, "revokedDashboardSessions"));
     return reply.value.settingsRevision;
   }
   const before = await revision();
   db.exec("BEGIN IMMEDIATE");
-  db.prepare(
-    "INSERT OR REPLACE INTO key_value(namespace,key,value) VALUES('settings','_settingsRevision',?)"
-  ).run(String(before + 1));
+  set.run("_settingsRevision", String(before + 1));
   let finished = false;
   const write = send("/api/v1/agents/tasks/blocked-delete", "DELETE").finally(() => {
     finished = true;
@@ -49,6 +54,12 @@ try {
     await Promise.all(Array.from({ length: 32 }, revision)),
     Array(32).fill(before + 1)
   );
+  const response = await fetch(send.base + "/api/settings", { headers: { cookie: send.cookie } });
+  assert.equal(response.headers.get("etag"), String(before + 1));
+  assert.equal((await response.json()).settingsRevision, before + 1);
+  assert.equal((await send("/api/settings", "GET", undefined, { cookie: "" })).status, 401);
+  set.run("sessionsValidAfter", String(Math.ceil(Date.now() / 1000) + 60));
+  assert.equal((await send("/api/settings", "GET")).status, 401);
   console.log(
     "32 reads under a WAL write lock, blocked mutation and 32 fresh reads after commit passed"
   );

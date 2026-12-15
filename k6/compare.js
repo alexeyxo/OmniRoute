@@ -2,6 +2,7 @@
 // настройки с 1 и 8 клиентами. Для проверки устойчивости смешиваем эти операции
 // поровну при 32–128 клиентах. В длительном тесте пауза между запросами 200 мс.
 import http from "k6/http";
+import execution from "k6/execution";
 import { check, fail, sleep } from "k6";
 import { Trend, Counter } from "k6/metrics";
 const { BASE, COOKIE, CASE } = __ENV;
@@ -19,7 +20,18 @@ const mixed = CASE === "mixed";
 const timings = mixed ? operations.map((key) => new Trend("latency_" + key, true)) : [];
 const counts = mixed ? operations.map((key) => new Counter("requests_" + key)) : [];
 // Six consecutive 20s load windows give each implementation a two-minute profile.
+// The fixed-rate control offers the same traffic to both builds. Keep a
+// bounded pool and let the Node harness reject any dropped iterations.
+const fixedRate = {
+  executor: "constant-arrival-rate",
+  rate: 1500,
+  timeUnit: "1s",
+  preAllocatedVUs: vus,
+  maxVUs: vus,
+};
 const scenarios = {
+  "fixed-pilot": { ...fixedRate, duration: "5s" },
+  "fixed-rate": { ...fixedRate, duration: "10s" },
   smoke: { executor: "shared-iterations", iterations: count, vus, maxDuration: "30s" },
   concurrency: { executor: "constant-vus", vus, duration: "10s" },
   chat: { executor: "constant-vus", vus, duration: "10s" },
@@ -45,7 +57,8 @@ export const options = {
   summaryTrendStats: ["min", "avg", "med", "p(95)", "p(99)", "max"],
 };
 export default function verifyResponse() {
-  const index = (__VU + __ITER) % operations.length;
+  const fixed = mode === "fixed-rate" || mode === "fixed-pilot";
+  const index = (fixed ? execution.scenario.iterationInTest : __VU + __ITER) % operations.length;
   const operation = mixed ? operations[index] : CASE;
   const id = __ENV.PHASE + "-" + String(__VU) + "-" + String(__ITER);
   const args = {

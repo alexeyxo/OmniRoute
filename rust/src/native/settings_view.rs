@@ -118,12 +118,30 @@ pub(super) fn login(
         "passkeyAvailable":auth::passkeys::available(db,mode)?,"passwordLoginAllowed":mode!="only"||local})).into_response())
 }
 
+// A request-scoped projection, never shared between requests or sessions.
+// Only masked output leaves the database worker.
+#[derive(Clone)]
+pub(super) struct View {
+    data: std::sync::Arc<Value>,
+    revision: u64,
+}
+impl IntoResponse for View {
+    fn into_response(self) -> Response {
+        (
+            StatusCode::OK,
+            [(header::ETAG, self.revision.to_string())],
+            Json(self.data.as_ref()),
+        )
+            .into_response()
+    }
+}
+
 pub(super) fn render(
     db: &Connection,
     mut stored: Map,
     server: &bootstrap::Server,
     read: bool,
-) -> Result<Response> {
+) -> Result<View> {
     let has = has_password(&stored);
     let version = revision(&stored);
     stored.retain(|k, _| !private(k));
@@ -179,7 +197,7 @@ pub(super) fn render(
         result["apiPort"] = server.port.into();
         result["dashboardPort"] = server.port.into();
         result["runtimePorts"] = json!({"port":server.port,"apiPort":server.port,"dashboardPort":server.port,"apiPortExplicit":env::var("API_PORT").is_ok(),"dashboardPortExplicit":env::var("DASHBOARD_PORT").is_ok()});
-        let radar:Option<String>=db.query_row("SELECT value FROM key_value WHERE namespace='feature_flags' AND key='RADAR_ENABLED'",[],|r|r.get(0)).optional()?;
+        let radar:Option<String>=db.prepare_cached("SELECT value FROM key_value WHERE namespace='feature_flags' AND key='RADAR_ENABLED'")?.query_row([],|r|r.get(0)).optional()?;
         result["radarEnabled"] = json!(radar.map_or_else(
             || !radar::disabled(),
             |v| matches!(
@@ -189,7 +207,10 @@ pub(super) fn render(
         ));
         result["radarAdminUrl"] = Value::Null;
     }
-    Ok(reply(result, version, StatusCode::OK))
+    Ok(View {
+        data: std::sync::Arc::new(result),
+        revision: version,
+    })
 }
 
 pub(super) fn password_valid(settings: &Map, current: &Value) -> bool {

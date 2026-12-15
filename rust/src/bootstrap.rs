@@ -80,6 +80,70 @@ fn secret(dir: &Path, var: &str, file: &str) -> Result<String> {
         .write_all(s.as_bytes())?;
     Ok(s)
 }
+// Retire only known non-unique, single-column indexes with an equivalent
+// leading column on another full index. Keep idx_turn_nodes_conversation:
+// tree pagination relies on its implicit rowid ordering.
+fn remove_redundant_indexes(db: &Connection) -> Result<()> {
+    let mut redundant = db.prepare(
+        "WITH candidates AS (
+           SELECT i.name, i.[unique] AS is_unique, i.origin
+           FROM pragma_index_list(?1) i JOIN pragma_index_xinfo(i.name) x
+           WHERE i.partial=0 AND x.seqno=0 AND x.name=?2 AND x.coll='BINARY'
+         )
+         SELECT EXISTS(SELECT 1 FROM candidates WHERE name=?3 AND origin='c'
+             AND is_unique=0 AND (SELECT count(*) FROM pragma_index_info(?3))=1)
+            AND EXISTS(SELECT 1 FROM candidates WHERE name<>?3)",
+    )?;
+    for (table, column, index) in [
+        ("semantic_cache", "signature", "idx_sc_sig"),
+        (
+            "agentic_conversations",
+            "fingerprint_hash",
+            "idx_agentic_conversations_fingerprint",
+        ),
+        ("call_logs", "session_tag", "idx_cl_session_tag"),
+    ] {
+        if redundant.query_row([table, column, index], |r| r.get::<_, bool>(0))? {
+            db.execute_batch(&format!("DROP INDEX {index}"))?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn only_redundant_standard_indexes_are_retired() -> Result<()> {
+    let db = Connection::open_in_memory()?;
+    db.execute_batch("
+        CREATE TABLE semantic_cache(signature TEXT UNIQUE);
+        CREATE INDEX idx_sc_sig ON semantic_cache(signature);
+        CREATE TABLE call_logs(session_tag TEXT,timestamp TEXT);
+        CREATE INDEX idx_cl_session_tag ON call_logs(session_tag);
+        CREATE INDEX partial ON call_logs(session_tag,timestamp) WHERE timestamp IS NOT NULL;
+        CREATE TABLE agentic_conversations(fingerprint_hash TEXT, last_seen_at TEXT);
+        CREATE INDEX idx_agentic_conversations_fingerprint ON agentic_conversations(fingerprint_hash);
+        CREATE INDEX recent ON agentic_conversations(fingerprint_hash,last_seen_at DESC);
+    ")?;
+    let exists = |name: &str| {
+        db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='index' AND name=?)",
+            [name],
+            |r| r.get::<_, bool>(0),
+        )
+    };
+    remove_redundant_indexes(&db)?;
+    assert!(!exists("idx_sc_sig")?);
+    assert!(!exists("idx_agentic_conversations_fingerprint")?);
+    assert!(exists("idx_cl_session_tag")?);
+    db.execute_batch("CREATE INDEX full_time ON call_logs(session_tag,timestamp);
+        CREATE UNIQUE INDEX idx_sc_sig ON semantic_cache(signature);
+        CREATE INDEX idx_agentic_conversations_fingerprint ON agentic_conversations(fingerprint_hash,last_seen_at)")?;
+    remove_redundant_indexes(&db)?;
+    remove_redundant_indexes(&db)?;
+    assert!(!exists("idx_cl_session_tag")?);
+    assert!(exists("idx_sc_sig")? && exists("idx_agentic_conversations_fingerprint")?);
+    Ok(())
+}
+
 // Refuse a different schema before enabling WAL or applying native migrations.
 fn validate_schema(db: &Connection) -> Result<()> {
     let mut query = db
@@ -421,7 +485,6 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     CREATE TABLE IF NOT EXISTS native_requests(key_id TEXT,session TEXT,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS native_recent_conversations ON agentic_conversations(fingerprint_hash,last_seen_at DESC);
     CREATE INDEX IF NOT EXISTS native_turn_hash ON conversation_turn_nodes(content_hash);
-    CREATE INDEX IF NOT EXISTS idx_cl_session_tag ON call_logs(session_tag);
     CREATE INDEX IF NOT EXISTS idx_cl_session_time ON call_logs(session_tag,timestamp);
     CREATE INDEX IF NOT EXISTS idx_cl_correlation_time ON call_logs(correlation_id,timestamp);
     CREATE INDEX IF NOT EXISTS native_requests_by_key ON native_requests(key_id,at);
@@ -445,6 +508,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     let machine = tx.query_row("SELECT value FROM db_meta WHERE key='machineId'", [], |r| {
         r.get(0)
     })?;
+    remove_redundant_indexes(&tx)?;
     migrate_codex_defaults(&tx)?;
     crate::job_registry::register(&tx)?;
     tx.commit()?;

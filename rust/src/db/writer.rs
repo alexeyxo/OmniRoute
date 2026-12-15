@@ -53,7 +53,10 @@ fn commit(
     pending: &mut Option<Job>,
     limit: usize,
 ) -> Result<()> {
-    let mut tx = db.unchecked_transaction()?;
+    // Some jobs read before updating (cache stats, usage and quotas).
+    // Reserve the WAL write lock before taking their snapshot. A deferred
+    // read-to-write upgrade may fail with SQLITE_BUSY without waiting.
+    let mut tx = Transaction::new_unchecked(db, rusqlite::TransactionBehavior::Immediate)?;
     let mut replies = Vec::with_capacity(limit);
     replies.push(first(&mut tx)?);
     while replies.len() < limit {
@@ -108,6 +111,23 @@ pub(super) fn serve(db: Connection, mut queue: mpsc::Receiver<Job>, pool: Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn read_modify_write_reserves_before_first_read() -> Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch("CREATE TABLE t(n INTEGER); INSERT INTO t VALUES(1)")?;
+        let store = Store::native_with_readers(db, 0)?;
+        let state = store
+            .write(|tx| {
+                let state = tx.transaction_state::<&str>(None)?;
+                let current: i64 = tx.query_row("SELECT n FROM t", [], |row| row.get(0))?;
+                tx.execute("UPDATE t SET n=?", [current + 1])?;
+                Ok(state)
+            })
+            .await?;
+        assert_eq!(state, rusqlite::TransactionState::Write);
+        Ok(())
+    }
 
     // Drive the FIFO directly so all three operations are guaranteed to share
     // one physical commit, independent of OS thread scheduling.

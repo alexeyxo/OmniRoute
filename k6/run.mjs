@@ -16,7 +16,8 @@ import { recovery } from "./recovery.mjs";
 import { clientReport } from "./client-report.mjs";
 
 const chatOnly = process.argv[2] === "chat";
-const concurrency = process.argv[2] === "concurrency";
+const fixed = process.argv[2] === "fixed-rate";
+const concurrency = fixed || process.argv[2] === "concurrency";
 const binary = resolve(
   ((chatOnly || concurrency) && process.env.RUST_BINARY) || "target/release/omniroute"
 );
@@ -35,6 +36,7 @@ const levels = suite === "clients-pilot" ? [8] : [1, 8, 32, 64, 128];
 const rounds = clientsRun ? levels.length : ["paired", "first-text"].includes(suite) ? 3 : 1;
 const results = [];
 let hits = 0,
+  chatHits = 0,
   wrong = 0;
 async function echo(req, res) {
   if (req.url === "/v1/models") {
@@ -66,6 +68,7 @@ async function echo(req, res) {
   const meta = { id: "chatcmpl-1", created: 1700000000, model };
   const usage = { prompt_tokens: 8, completion_tokens: 2, total_tokens: 10 };
   if (!stream) {
+    chatHits++;
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(
       JSON.stringify({
@@ -132,6 +135,7 @@ async function bench(name, trial) {
   if (concurrency) {
     for (const key of [
       "OMNIROUTE_SQLITE_PROFILE",
+      "OMNIROUTE_SQLITE_MEMSTATUS",
       "OMNIROUTE_SQLITE_READERS",
       "OMNIROUTE_SQLITE_BATCH_SIZE",
     ])
@@ -312,10 +316,10 @@ async function bench(name, trial) {
       return;
     }
     if (concurrency) {
-      const clients = Number(process.env.CLIENTS || 64);
+      const clients = fixed ? 128 : Number(process.env.CLIENTS || 64);
       assert([1, 8, 32, 64, 128].includes(clients));
       await profile("mixed", 8, "smoke");
-      await profile("mixed", clients, "pilot");
+      await profile("mixed", clients, fixed ? "fixed-pilot" : "pilot");
       await profile("mixed", clients, mode, 1);
       const { DatabaseSync } = await import("node:sqlite");
       const db = new DatabaseSync(join(tmp, "data/storage.sqlite"), { readOnly: true });
@@ -336,11 +340,30 @@ async function bench(name, trial) {
         const { input, output } = db
           .prepare("SELECT sum(tokens_input) input,sum(tokens_output) output FROM usage_history")
           .get();
+        // Every non-streaming prompt is unique. Cache errors can otherwise
+        // be invisible in the response and even in the usage ledger.
+        const cache = db
+          .prepare(
+            "SELECT hits,misses,evictions,(SELECT count(*) FROM semantic_cache) AS entries FROM native_cache_stats WHERE id=1"
+          )
+          .get();
+        assert.equal(cache.hits, 0);
+        assert.equal(cache.misses, chatHits, "cache lookups");
+        assert.equal(cache.entries + cache.evictions, chatHits, "cache saves");
+        results.at(-1).cacheWritesIncludingWarmup = chatHits;
         assert.equal(input, hits * 8);
         assert.equal(output, hits * 2);
         assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
         assert.equal(db.prepare("PRAGMA quick_check").get().quick_check, "ok");
         results.at(-1).accountedIncludingWarmup = hits;
+        if (fixed) {
+          const row = results.at(-1);
+          // Allow a single iteration at the end boundary.
+          assert(Math.abs(row.requests - 15000) <= 1, "Missed fixed-rate target");
+          for (const op of Object.values(row.operations)) assert(Math.abs(op.requests - 5000) <= 1);
+          row.scenario = "mixed-fixed-rate";
+          row.targetRps = 1500;
+        }
       } finally {
         db.close();
       }

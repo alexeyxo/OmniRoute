@@ -1,8 +1,34 @@
 use anyhow::{Context, Result, ensure};
 use std::{env, fs, net::SocketAddr, path::Path};
 
+fn main() -> Result<()> {
+    if env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--server")) {
+        use rusqlite::ffi;
+        // A savepoint journal can exceed SQLite's 64 KiB default after only
+        // sixteen 4 KiB pages. Keep ordinary batches in memory and still
+        // spill larger journals to disk. This does not change WAL durability.
+        const SPILL_BYTES: std::ffi::c_int = 1024 * 1024;
+        // The bundled SQLite serializes allocation statistics across all
+        // connections. Native storage uses per-connection cache budgets, not
+        // SQLite's global heap limits. Keep the counters when explicitly asked.
+        let stats = env::var("OMNIROUTE_SQLITE_MEMSTATUS").as_deref() == Ok("1");
+        for (option, value) in [
+            (ffi::SQLITE_CONFIG_STMTJRNL_SPILL, SPILL_BYTES),
+            (ffi::SQLITE_CONFIG_MEMSTATUS, std::ffi::c_int::from(stats)),
+        ] {
+            // SAFETY: process-global configuration runs once, before SQLite
+            // initialization or any Tokio threads. Both options take one C int.
+            let rc = unsafe { ffi::sqlite3_config(option, value) };
+            if rc != ffi::SQLITE_OK {
+                eprintln!("SQLite configuration {option} unavailable ({rc}), keeping default");
+            }
+        }
+    }
+    run()
+}
+
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn run() -> Result<()> {
     if env::args().nth(1).as_deref() == Some("--version") {
         println!("omniroute {}", env!("CARGO_PKG_VERSION"));
         return Ok(());

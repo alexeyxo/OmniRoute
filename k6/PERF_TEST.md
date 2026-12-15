@@ -1,5 +1,80 @@
 # Rust request latency and SQLite concurrency
 
+## SQLite write cost and multicore throughput on 15 December 2026
+
+Against `387f4eff21`, Rust handled **58.0–69.6% more mixed requests per second** at 32–128 clients with **32.1–37.3% less CPU time per thousand requests**. The new build used about 2.45–2.48 logical cores at those levels. Median sampled peak RSS rose by about 1–1.5 MiB. Throughput increased in all 15 matched pairs. At one client it rose 43.2% and CPU time per thousand requests fell 30.8%.
+
+The 30 measured windows completed 865,180 HTTP requests, including 576,925 upstream calls. Both binaries passed response and accounting checks for all 903,833 upstream calls and 452,376 cache writes including warmup. Token totals, foreign keys and SQLite integrity checks passed. There were no failed or dropped iterations. Each per-operation percentile covers at least 3,139 responses in every window.
+
+| Clients | Rust   | Requests/s |         Range | CPU % | Peak MiB | CPU s/1k | Chat p95 | SSE p95 | Settings p95 |
+| ------: | :----- | ---------: | ------------: | ----: | -------: | -------: | -------: | ------: | -----------: |
+|       1 | before |     1095.0 |  941.8–1111.2 |  99.1 |     71.6 |    0.907 |    1.682 |   1.389 |        0.195 |
+|       1 | after  |     1567.8 | 1366.1–1592.9 |  98.0 |     72.5 |    0.628 |    1.074 |   0.896 |        0.166 |
+|       8 | before |     2279.4 | 2150.6–2282.8 | 210.0 |     72.8 |    0.924 |    7.654 |   5.427 |        0.497 |
+|       8 | after  |     3552.4 | 3141.4–3559.2 | 217.7 |     73.8 |    0.615 |   10.784 |   4.698 |        0.417 |
+|      32 | before |     2644.2 | 2570.7–2650.6 | 231.0 |     75.4 |    0.876 |   26.059 |  16.620 |        0.822 |
+|      32 | after  |     4253.2 | 4213.8–4263.3 | 247.7 |     76.6 |    0.586 |   23.528 |  18.454 |        0.748 |
+|      64 | before |     2708.4 | 2320.8–2735.1 | 232.3 |     78.1 |    0.861 |   50.066 |  31.379 |        0.808 |
+|      64 | after  |     4279.0 | 3966.5–4311.5 | 245.9 |     79.2 |    0.584 |   37.452 |  28.048 |        0.997 |
+|     128 | before |     2625.7 | 2335.8–2743.5 | 228.7 |     82.5 |    0.881 |  107.099 |  69.924 |        1.015 |
+|     128 | after  |     4453.4 | 4218.8–4468.5 | 244.7 |     84.0 |    0.552 |   63.219 |  46.301 |        1.307 |
+
+Each row gives medians across three independent ten-second windows. The range covers all three throughput values. Latencies are complete response p95 in milliseconds, including the last SSE event. CPU and memory are for the Rust process alone. One logical core is 100%. CPU s/1k divides the process CPU seconds by the number of completed requests in thousands. The RSS column is the median sampled peak. Intervals use a 500 ms sampling cadence.
+
+**Latency trade-offs.** At 64 and 128 clients chat p95 fell 25.2% and 41.0%, respectively. At eight clients chat p95 rose by 3.13 ms (+40.9%) and chat and SSE p99 rose by 76.8% and 120.4%. At 32 clients SSE p95 rose by 1.83 ms (+11.0%). Settings p95 rose by 0.189 ms at 64 clients and 0.292 ms at 128 clients. Single-client chat and SSE p99 rose by 35.8% and 39.7% even as both p95 values fell. A combined response percentile can hide these effects.
+
+### Write contention and accounting
+
+In a separate eight-client experiment with the intermediate build, a batch size of one left 27,419 usage rows for 27,420 upstream calls at verification time. The temporary database had already been discarded when the failure was investigated. Three repeats passed. A separate diagnostic run with the default limit logged a locked database while updating cache statistics. The two symptoms could have different causes.
+
+The final writer uses `BEGIN IMMEDIATE` for explicit write batches. It reserves the write lock before any job reads its snapshot, avoiding a subsequent lock upgrade. The limit remains 16 ready operations. The writer never waits to fill a batch. Smaller limits of 4 and 8 gave chat p95 of 12.52 and 11.07 ms in single exploratory windows on the intermediate build. Those results do not establish a benefit from smaller batches.
+
+The harness now verifies cache lookups and saves including evictions, along with usage, cost, call logs, route events, conversations and turns. Every check runs immediately after the window, without a retry. With `OMNIROUTE_SQLITE_BATCH_SIZE=1` and eight clients, three additional correctness runs on the final build accounted for all 70,380 upstream calls and 35,201 cache writes including warmup. Those runs overlapped the API suite and are excluded from the timing comparison. They cannot rule out every intermittent failure.
+
+### Equal arrival rate
+
+At a steady **1,500 requests/s**, CPU time per thousand requests fell **44.2%**. Chat, SSE and settings p95 fell by 56.6%, 54.3% and 42.7%. This comparison holds the arrival rate constant, so both builds processed effectively the same amount of data. The 128 preallocated k6 workers are a concurrency ceiling. The actual number of simultaneous requests varies with response time.
+
+| Rust   | Requests/s | CPU % | Peak MiB | CPU s/1k | Chat p95 | SSE p95 | Settings p95 |
+| :----- | ---------: | ----: | -------: | -------: | -------: | ------: | -----------: |
+| before |     1499.9 | 161.0 |     75.3 |    1.077 |    3.951 |   2.980 |        0.316 |
+| after  |     1500.0 |  89.9 |     75.4 |    0.601 |    1.713 |   1.361 |        0.181 |
+
+Each build ran three ten-second windows after a five-second pilot at the same arrival rate. The scheduler cycled through the three operations at 500 requests/s each. Each operation had 5,000 or 5,001 samples per window. The six windows completed 90,004 requests including 60,004 upstream calls, with zero errors or drops. Database checks covered 90,131 upstream calls and 45,077 cache writes including warmup.
+
+**Interrupted control.** With a ceiling of 64 workers, k6 reported 33 dropped iterations in the third baseline window. The harness rejected that run. The raw file preserves all four completed windows and the failed attempt separately. We repeated the entire fixed-rate comparison with 128 workers for both builds at the same target and retained the zero-drop requirement. The results above use only that complete series.
+
+### Why the write path got faster
+
+**High impact, high confidence for the journal buffer.** The [writer](../rust/src/db/writer.rs) makes one savepoint per job so a failed operation can roll back independently. With 4 KiB pages, sixteen page records plus their headers already exceed the default 64 KiB statement journal buffer. An isolated [startup change](../rust/src/main.rs) raised that buffer to 1 MiB for the native server. Larger journals still spill to disk. The database WAL, synchronous setting and commit acknowledgements are unchanged. The server still has one SQLite writer because only one connection can hold a write transaction on the same file at a time.
+
+At 64 clients two isolated buffer-only runs reached 3,636 and 3,516 requests/s, versus 2,630 in the interleaved control. The extra local index experiment between runs used a separate store. In separate macOS samples, file opens on the writer dropped from 57 stack samples to zero and writer `pwrite` samples fell from 327 to 190. Stack sampling measures time in those calls. It cannot count individual syscalls. The controlled throughput runs did not have a profiler attached.
+
+**Medium impact, medium confidence for the remaining changes.** The following changes were evaluated together in the final comparison. The exploratory numbers describe short diagnostic runs and are excluded from the table.
+
+- [Schema maintenance](../rust/src/bootstrap.rs) removes three non-unique indexes when a full index with the same leading column exists. A four-index experiment reached 2,967 requests/s compared with 2,703 in an earlier control. The conversation lookup index stayed in the release because its rowid ordering supports tree pagination. Custom unique, compound and partial indexes are preserved.
+- [Read scheduling](../rust/src/db/readers.rs) accounts for queued and executing operations, with round-robin ties. Four readers remain the default on this machine. At 64 clients, two, four, six and eight readers gave 4,375, 4,304, 4,353 and 4,209 requests/s in individual exploratory runs. These differences are within the practical threshold. An authenticated [settings GET](../rust/src/native.rs) now reuses the guard's transaction to prepare a masked view for that request. It goes through authorization before dispatch. No view is shared across requests.
+- [Checkpoint scheduling](../rust/src/db/checkpoint.rs) considers the first 1,000 WAL frames, then spaces retries by 128 more frames. Reuse of the WAL resets the trigger. The inline fallback still activates at 4,096 frames. The 512-frame experiment reduced checkpoint frequency but one chat p95 reached 53.5 ms versus 49.0 ms in the adjacent control. A shorter interval reduces the backlog per attempt.
+- Native `--server` disables global SQLite allocation statistics to reduce allocator contention between connections. Restore them with `OMNIROUTE_SQLITE_MEMSTATUS=1` when SQLite heap statistics or global heap limits are needed. The router uses neither API. The cache size and storage cleanup settings still apply. At 64 clients the off/on/off CPU costs were 0.576, 0.626 and 0.588 seconds per thousand requests. This individual difference falls below 10%, so its isolated benefit is uncertain.
+
+**Diagnostic intervals.** The separate 64-client profiles captured 3,509 asynchronous checkpoint attempts per 5,587 grouped commits on the baseline and 2,109 per 9,751 commits on the intermediate build before the write lock change. Mean time per checkpoint increased from 2.72 to 4.16 ms. The mean queue wait for usage fell from 7.71 to 3.89 ms and the conversation wait fell from 7.90 to 4.32 ms. This leaves a serialized write queue and occasional long commits. These measurements do not isolate the cause of every slow request. Profiling used `OMNIROUTE_SQLITE_PROFILE=1` with macOS `sample` for three seconds at a two-millisecond interval. The raw samples remain local in the ignored build directory.
+
+### Reproduction and limits
+
+Save a locked release build of `387f4eff21` as the baseline. On the candidate checkout with tuning variables unset, run the commands below.
+
+```sh
+cargo build --locked --release --bin omniroute
+node k6/compare-concurrency.mjs /path/to/baseline/omniroute target/release/omniroute --all-clients
+node k6/compare-concurrency.mjs /path/to/baseline/omniroute target/release/omniroute --fixed-rate
+RUST_BINARY=target/release/omniroute node tests/integration/rust-sqlite-contention.mjs
+OMNIROUTE_SQLITE_BATCH_SIZE=1 CLIENTS=8 node k6/run.mjs concurrency
+```
+
+The [recorded measurements](efficiency-results.json) include executable SHA-256 hashes, UTC timestamps, counts and per-operation p95 and p99. Each level alternates build order across three pairs. Each window gets a fresh database, a separate Rust process, a dashboard session and a loopback echo provider. The same smoke test, warmup, five-second pilot and accounting checks as the previous comparison apply. There were no concurrent builds, contract suites or sampling profilers in these timed runs. The test host used macOS 27.0.1, an 11-core Apple M3 Pro, 18 GiB of memory, Node 22.22.2, k6 2.4 and rustc 1.100.1. The 10% practical threshold applies to throughput, CPU cost and p95, with at least 1,000 responses per operation per window. All windows count. Small differences or effects within run-to-run variation are inconclusive. p99 is descriptive.
+
+The client-count sweep uses a local closed-loop workload. Clients send another request after a response, so a faster build also handles more requests during each window. A higher database size at the end of a window can reflect both additional rows and WAL occupancy. This test cannot establish long-term disk growth, production capacity or real model generation latency.
+
 ## Mixed concurrency on 15 December 2026
 
 Compared with `936926ea02`, the Rust server handled **32.7%, 37.2% and 41.2% more requests per second** at 32, 64 and 128 clients. All 401,724 measured requests passed. The synthetic upstream received 267,972 measured calls. Both builds passed accounting checks for 416,552 upstream calls including warmup. No checks failed and no iterations were dropped. Each operation had at least 5,909 samples per measured window.
