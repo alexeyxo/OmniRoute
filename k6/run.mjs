@@ -16,7 +16,10 @@ import { recovery } from "./recovery.mjs";
 import { clientReport } from "./client-report.mjs";
 
 const chatOnly = process.argv[2] === "chat";
-const binary = resolve((chatOnly && process.env.RUST_BINARY) || "target/release/omniroute");
+const concurrency = process.argv[2] === "concurrency";
+const binary = resolve(
+  ((chatOnly || concurrency) && process.env.RUST_BINARY) || "target/release/omniroute"
+);
 const server = resolve(".build/next/standalone/server.js");
 const random = () => randomBytes(32).toString("hex");
 const password = random();
@@ -26,7 +29,7 @@ const mode = reverse ? "capacity" : suite === "paired" ? "load" : suite;
 const clientsRun = suite === "clients" || suite === "clients-pilot";
 const bursts = suite === "clients-pilot" ? 3 : 30;
 const measured = ["pilot", "endurance", "capacity", "retention"].includes(mode);
-const rustOnly = measured || chatOnly || mode === "recovery";
+const rustOnly = concurrency || measured || chatOnly || mode === "recovery";
 assert(rustOnly || clientsRun || ["smoke", "load", "stress", "soak", "first-text"].includes(mode));
 const levels = suite === "clients-pilot" ? [8] : [1, 8, 32, 64, 128];
 const rounds = clientsRun ? levels.length : ["paired", "first-text"].includes(suite) ? 3 : 1;
@@ -126,12 +129,21 @@ async function bench(name, trial) {
     DISABLE_SQLITE_AUTO_BACKUP: "true",
     NODE_ENV: "production",
   };
+  if (concurrency) {
+    for (const key of [
+      "OMNIROUTE_SQLITE_PROFILE",
+      "OMNIROUTE_SQLITE_READERS",
+      "OMNIROUTE_SQLITE_BATCH_SIZE",
+    ])
+      if (process.env[key]) env[key] = process.env[key];
+  }
   const ts = name === "ts";
   const child = spawn(ts ? process.execPath : binary, ts ? [server] : ["--server"], {
     cwd: tmp,
     env,
     stdio: process.env.BENCH_DEBUG ? "inherit" : "ignore",
   });
+  if (concurrency && process.env.BENCH_DEBUG) console.log("Router PID", child.pid);
   const done = once(child, "exit");
   try {
     let ready = false;
@@ -206,7 +218,13 @@ async function bench(name, trial) {
       );
       let resources;
       if (start)
-        resources = await monitor(child.pid, tmp, runner, start, phase === "clients" ? 500 : 5000);
+        resources = await monitor(
+          child.pid,
+          tmp,
+          runner,
+          start,
+          phase === "clients" || concurrency ? 500 : 5000
+        );
       else {
         const [exit] = await once(runner, "exit");
         assert.equal(exit, 0, name + " " + scenario + " " + clients + " " + phase);
@@ -291,6 +309,41 @@ async function bench(name, trial) {
       assert.equal(wrong, 0);
       results.push(result);
       console.log(JSON.stringify(result));
+      return;
+    }
+    if (concurrency) {
+      const clients = Number(process.env.CLIENTS || 64);
+      assert([1, 8, 32, 64, 128].includes(clients));
+      await profile("mixed", 8, "smoke");
+      await profile("mixed", clients, "pilot");
+      await profile("mixed", clients, mode, 1);
+      const { DatabaseSync } = await import("node:sqlite");
+      const db = new DatabaseSync(join(tmp, "data/storage.sqlite"), { readOnly: true });
+      try {
+        // Count the warmup and smoke traffic too. A fast reply with missing
+        // accounting, duplicate retries or a lost conversation fails the run.
+        for (const table of [
+          "usage_history",
+          "native_cost",
+          "call_logs",
+          "native_route_events",
+          "agentic_conversations",
+          "conversation_turn_nodes",
+        ]) {
+          const { n } = db.prepare("SELECT count(*) n FROM " + table).get();
+          assert.equal(n, hits, table);
+        }
+        const { input, output } = db
+          .prepare("SELECT sum(tokens_input) input,sum(tokens_output) output FROM usage_history")
+          .get();
+        assert.equal(input, hits * 8);
+        assert.equal(output, hits * 2);
+        assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+        assert.equal(db.prepare("PRAGMA quick_check").get().quick_check, "ok");
+        results.at(-1).accountedIncludingWarmup = hits;
+      } finally {
+        db.close();
+      }
       return;
     }
     if (mode === "retention") {

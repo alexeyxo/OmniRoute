@@ -39,10 +39,8 @@ pub(crate) async fn start(
     let active = server.conversations.clone();
     let result = app
         .store
-        .run(move |db| {
-            let tx = db.unchecked_transaction()?;
-            let id = plan.record(&tx, &call)?;
-            tx.commit()?;
+        .write(move |tx| {
+            let id = plan.record(tx, &call)?;
             if let Ok(mut pending) = active.lock() {
                 pending.push((id.clone(), call.clone()));
             }

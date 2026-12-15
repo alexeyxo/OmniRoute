@@ -168,12 +168,29 @@ pub async fn client(
     if app.server.is_none() {
         return Ok((app.client.clone(), None));
     }
+    // No cursor can advance when neither registry assignments nor legacy
+    // settings exist. A single statement checks both in one snapshot.
+    if key_proxy.is_none()
+        && app
+            .store
+            .read(|db| {
+                Ok(db
+                    .prepare_cached(
+                        "SELECT NOT EXISTS(SELECT 1 FROM proxy_assignments)
+            AND NOT EXISTS(SELECT 1 FROM key_value WHERE namespace='proxyConfig')",
+                    )?
+                    .query_row([], |row| row.get::<_, bool>(0))?)
+            })
+            .await?
+    {
+        return Ok((app.client.clone(), None));
+    }
     let id = p.connection.clone().unwrap_or_default();
     let name = p.id.clone();
     let combo = combo.to_owned();
     let Some(mut entry) = app
         .store
-        .run(move |db| {
+        .write(move |db| {
             if let Some(proxy) = key_proxy {
                 let entry = rows(
                     db,
@@ -184,10 +201,7 @@ pub async fn client(
                 .ok_or_else(|| anyhow::anyhow!("Configured key proxy unavailable"))?;
                 return Ok(Some(entry));
             }
-            let tx = db.unchecked_transaction()?;
-            let value = resolve(&tx, &id, &name, &combo, session.as_deref(), true)?;
-            tx.commit()?;
-            Ok(value)
+            resolve(db, &id, &name, &combo, session.as_deref(), true)
         })
         .await?
     else {

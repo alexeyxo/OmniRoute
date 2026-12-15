@@ -21,6 +21,7 @@ const counts = mixed ? operations.map((key) => new Counter("requests_" + key)) :
 // Six consecutive 20s load windows give each implementation a two-minute profile.
 const scenarios = {
   smoke: { executor: "shared-iterations", iterations: count, vus, maxDuration: "30s" },
+  concurrency: { executor: "constant-vus", vus, duration: "10s" },
   chat: { executor: "constant-vus", vus, duration: "10s" },
   load: { executor: "constant-vus", vus, duration: "20s" },
   pilot: { executor: "constant-vus", vus, duration: "5s" },

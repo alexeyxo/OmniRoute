@@ -228,7 +228,7 @@ async fn settings(State(app): State<App>, method: Method, uri: Uri, body: Bytes)
         }
     };
     app.store
-        .run(move |db| {
+        .exclusive(move |db| {
             if let Some(patch) = patch {
                 save(db, &dir, patch)?;
             }

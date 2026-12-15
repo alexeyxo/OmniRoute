@@ -156,7 +156,23 @@ async fn run(app: &App, automatic: bool) -> Result<Response> {
         )
             .into_response());
     };
-    app.store.run(move|db|{
+    // Avoid draining all SQLite workers on each idle scheduler tick. The
+    // exclusive operation below rechecks the schedule after taking the gate.
+    if automatic
+        && !app
+            .store
+            .run(|db| {
+                let config = read(db)?;
+                let state = load(db, &config)?;
+                Ok(state["nextRunAt"]
+                    .as_i64()
+                    .is_some_and(|at| at <= Utc::now().timestamp_millis()))
+            })
+            .await?
+    {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
+    app.store.exclusive(move|db|{
         let _guard=guard;
         let config=read(db)?;
         let mut state=load(db,&config)?;

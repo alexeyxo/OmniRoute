@@ -122,7 +122,7 @@ impl Gateway {
             let secrets = s.clone();
             let native = self.server.is_some();
             self.store
-                .run(move |db| Ok(Arc::new(dashboard::load(db, &secrets, native)?)))
+                .read(move |db| Ok(Arc::new(dashboard::load(db, &secrets, native)?)))
                 .await
         } else {
             Ok(self.snapshot.read().await.clone())

@@ -195,7 +195,7 @@ impl RequestCache {
             let secret = app.shared.clone().unwrap();
             match app
                 .store
-                .run(move |db| lookup_sql(db, &secret, &hex::encode(signature)))
+                .write(move |db| lookup_sql(db, &secret, &hex::encode(signature)))
                 .await
             {
                 Ok(Some(data)) => {
@@ -268,8 +268,7 @@ impl Cache {
         );
     }
 }
-fn lookup_sql(db: &Connection, secret: &Secrets, sig: &str) -> Result<Option<Bytes>> {
-    let tx = db.unchecked_transaction()?;
+fn lookup_sql(tx: &Connection, secret: &Secrets, sig: &str) -> Result<Option<Bytes>> {
     let item=tx.prepare_cached("SELECT response,tokens_saved FROM semantic_cache WHERE signature=? AND julianday(expires_at)>julianday('now')")?.query_row([sig],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?))).optional()?;
     let result = if let Some((enc, tokens)) = item
         && let Ok(value) = secret.decode(enc)
@@ -290,7 +289,6 @@ fn lookup_sql(db: &Connection, secret: &Secrets, sig: &str) -> Result<Option<Byt
             .execute([])?;
         None
     };
-    tx.commit()?;
     Ok(result)
 }
 impl Pending {
@@ -323,16 +321,23 @@ impl Pending {
             .min(i32::MAX as u64);
         let sec = app.shared.clone().unwrap();
         let sig = hex::encode(self.signature);
-        let result=app.store.run(move|db|{
+        let Ok(body) = std::str::from_utf8(&bytes) else {
+            return;
+        };
+        let encrypted = match sec.encode(&format!("{sig}{}", body.trim_start())) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("Cache encryption failed: {e}");
+                return;
+            }
+        };
+        let result=app.store.write(move|tx|{
             let now=chrono::Utc::now();
             let expires=now+chrono::Duration::milliseconds(self.ttl);
-            let encrypted=sec.encode(&format!("{sig}{}",std::str::from_utf8(&bytes)?.trim_start()))?;
-            let tx=db.unchecked_transaction()?;
             tx.prepare_cached("DELETE FROM semantic_cache WHERE julianday(expires_at)<=julianday('now')")?.execute([])?;
             tx.prepare_cached("INSERT OR REPLACE INTO semantic_cache(id,signature,model,prompt_hash,response,tokens_saved,hit_count,created_at,expires_at) VALUES(?,?,?,?,?,?,0,?,?)")?.execute(params![uuid::Uuid::new_v4().to_string(),sig,self.model,&sig[..16],encrypted,saved,now.to_rfc3339(),expires.to_rfc3339()])?;
             let removed=tx.prepare_cached("DELETE FROM semantic_cache WHERE rowid IN (SELECT rowid FROM semantic_cache ORDER BY rowid DESC LIMIT -1 OFFSET ?)")?.execute([self.capacity])?;
             if removed>0{tx.prepare_cached("UPDATE native_cache_stats SET evictions=evictions+?")?.execute([removed])?;}
-            tx.commit()?;
             Ok(())
         }).await;
         if let Err(e) = result {
@@ -370,6 +375,7 @@ impl Pending {
 }
 
 pub const SCHEMA:&str="CREATE TABLE IF NOT EXISTS native_cache_stats(id INTEGER PRIMARY KEY,hits INTEGER,misses INTEGER,saved INTEGER,evictions INTEGER DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS native_cache_expiration ON semantic_cache(julianday(expires_at));
     INSERT OR IGNORE INTO native_cache_stats(id,hits,misses,saved) VALUES(1,0,0,0);";
 pub fn stats(db: &Connection) -> Result<Value> {
     let (hits,misses,saved,count):(u64,u64,u64,u64)=db.query_row("SELECT hits,misses,saved,(SELECT count(*) FROM semantic_cache WHERE julianday(expires_at)>julianday('now')) FROM native_cache_stats WHERE id=1",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;

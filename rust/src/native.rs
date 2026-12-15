@@ -468,7 +468,13 @@ pub async fn guard(app: App, mut req: Request, next: Next) -> Response {
     }
     let (settings, require_key) = match app
         .store
-        .run(|db| Ok((dashboard::values(db, "settings")?, flags::require_key(db)?)))
+        .read(|db| {
+            let tx = db.unchecked_transaction()?;
+            Ok((
+                dashboard::values(&tx, "settings")?,
+                flags::require_key(&tx)?,
+            ))
+        })
         .await
     {
         Ok(s) => s,
@@ -825,21 +831,29 @@ async fn settings(
     };
     let expected = settings_view::prepare(&mut data, &headers);
     let state = app.clone();
+    if method == Method::GET {
+        return app
+            .store
+            .read(move |db| {
+                let tx = db.unchecked_transaction()?;
+                let old = dashboard::values(&tx, "settings")?;
+                if short {
+                    return settings_view::login(
+                        &tx,
+                        &old,
+                        auth::valid(&state, &headers),
+                        auth::host_operator(auth::address(&peer), &headers),
+                    );
+                }
+                settings_view::render(&tx, old, state.server.as_ref().unwrap(), true)
+            })
+            .await
+            .unwrap_or_else(internal);
+    }
     app.store
         .run(move |db| {
             let tx = db.unchecked_transaction()?;
             let mut old = dashboard::values(&tx, "settings")?;
-            if method == Method::GET {
-                if short{
-                    return settings_view::login(&tx,&old,auth::valid(&state,&headers),auth::host_operator(auth::address(&peer),&headers));
-                }
-                return settings_view::render(
-                    &tx,
-                    old,
-                    state.server.as_ref().unwrap(),
-                    true,
-                );
-            }
             let revision = settings_view::revision(&old);
             if !short && expected.is_some_and(|n| n != revision) {
                 return Ok(settings_view::conflict(revision));

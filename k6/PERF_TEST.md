@@ -1,51 +1,106 @@
-# Rust chat latency
+# Rust request latency and SQLite concurrency
+
+## Mixed concurrency on 15 December 2026
+
+Compared with `936926ea02`, the Rust server handled **32.7%, 37.2% and 41.2% more requests per second** at 32, 64 and 128 clients. All 401,724 measured requests passed. The synthetic upstream received 267,972 measured calls. Both builds passed accounting checks for 416,552 upstream calls including warmup. No checks failed and no iterations were dropped. Each operation had at least 5,909 samples per measured window.
+
+| Clients | Rust   | Requests/s |         Range | CPU % | Peak MiB | CPU s/1k | Chat p95 | SSE p95 | Settings p95 |
+| ------: | :----- | ---------: | ------------: | ----: | -------: | -------: | -------: | ------: | -----------: |
+|      32 | before |     1912.6 | 1833.4–1950.0 | 104.8 |     71.6 |    0.549 |   29.393 |  24.633 |       11.295 |
+|      32 | after  |     2538.8 | 2382.3–2580.7 | 231.5 |     75.2 |    0.914 |   28.298 |  17.677 |        0.817 |
+|      64 | before |     1891.2 | 1769.3–1934.5 | 106.1 |     74.0 |    0.563 |   58.168 |  45.409 |       21.311 |
+|      64 | after  |     2593.9 | 2366.3–2664.5 | 232.9 |     78.2 |    0.897 |   53.279 |  35.141 |        0.902 |
+|     128 | before |     1923.4 | 1917.7–1944.3 | 107.3 |     78.2 |    0.561 |  113.199 |  88.030 |       41.894 |
+|     128 | after  |     2716.3 | 2368.6–2769.2 | 231.9 |     83.4 |    0.857 |   98.416 |  66.774 |        0.994 |
+
+Each cell is a median of three measured windows. The range shows the slowest and fastest throughput for that build. Response times are in milliseconds and include the complete SSE body. CPU and RSS cover the Rust process alone, sampled every 500 ms. 100% CPU is one logical core. CPU seconds per thousand requests measures the cost of doing the same amount of work. Peaks are sampled and may miss shorter spikes.
+
+Settings p95 fell by 92.8–97.6%. SSE p95 fell by 22.6–28.2%. Chat p95 improved by 3.7% and 8.4% at 32 and 64 clients, below the reporting threshold. The 128-client median improved by 13.1%, but one of three candidate windows reached 126.8 ms, slower than every baseline window. The throughput improvement was more consistent. All nine candidate windows exceeded their paired baselines.
+
+This trades CPU time and some memory for throughput. The server used about 2.3 of 11 logical cores. CPU seconds per 1,000 requests increased by 52.7–66.5%, and median sampled peak RSS rose by 3.6–5.2 MiB. The main database plus WAL ended at 82–91 MiB on the new build and 54–59 MiB on the baseline. These fixed-duration tests produced different numbers of records and different WAL sizes. They do not measure long-term growth per record.
+
+A separate low-concurrency check ran one pair per level with the baseline first. At one client throughput fell from 1,161.6 to 1,067.1 requests/s (−8.1%) while chat p95 fell from 4.889 to 1.776 ms. At eight clients throughput rose from 1,797.9 to 2,123.8 requests/s (+18.1%) and chat p95 fell from 11.046 to 8.304 ms. These single observations are exploratory. The four windows passed the same response and accounting checks. They are listed under `lowConcurrencyChecks` and excluded from the paired totals. Run `CLIENTS=1 RUST_BINARY=/path/to/build node k6/run.mjs concurrency` and repeat with `CLIENTS=8` for each build.
+
+### Where the time went
+
+The original [storage queue](https://github.com/alexeyxo/OmniRoute/blob/936926ea027de167dd40e385bb6743be17b507ee/rust/src/db.rs) shared one connection across native requests. In a separate diagnostic run with 64 clients, the usage and conversation jobs occupied 40.6% and 32.1% of measured worker time. Their mean queue delays were 5.98 and 5.22 ms. Rendering settings took about 30 µs on average but waited 3.96 ms to start. The authentication and routing checks incurred additional waits. macOS thread samples included WAL frame writes, fsync and checkpoint work on the writer. Those samples include time blocked in the kernel. The timings distinguish time waiting for a worker from time spent inside the operation. They cannot isolate every SQLite lock wait.
+
+On the new build the mean settings queue wait was 63 µs and the routing snapshot waited 72 µs. The single writer remains busy. Usage and conversation jobs still waited 7.40 and 7.76 ms on average under saturation. The checkpoint thread attempted 3,612 passive checkpoints in the captured intervals, averaging 2.66 ms each. Group commits averaged 0.71 ms. The next CPU experiment should measure the effect of spacing checkpoint retries when the WAL cannot reset. These aggregate timings overlap on multiple threads and include profiler overhead. They cannot be added to predict a client percentile.
+
+Diagnostics used macOS `sample` for three seconds at two-millisecond intervals during a separate 64-client run. The baseline used a timing-only build. A symbolized build identified SQLite functions. The new build enabled the same aggregate storage timings. An earlier variant using inline checkpoints with parallel readers and grouped writes reached 2,100 requests/s with 66.6 ms chat p95 at 64 clients in one exploratory window. That prompted the dedicated checkpoint experiment. The paired results measure the complete change and do not isolate the benefit of each optimization.
+
+### Changes and safeguards
+
+- [Read workers](../rust/src/db/readers.rs) take independent SQLite snapshots on read-only connections. The guard, session checks, routing configuration, settings and the empty proxy configuration check use them. Proxy selection that advances a cursor still uses the writer.
+- [Grouped writes](../rust/src/db/writer.rs) share one commit for up to 16 queued operations with individual savepoints. Non-participating operations remain FIFO barriers. The writer never sleeps to fill a batch. It releases results after commit and fails the whole group on commit failure. Cache encryption runs before enqueueing, and expiry lookup uses an index.
+- [WAL checkpoints](../rust/src/db/checkpoint.rs) use a dedicated connection starting at 1,000 pages. The writer attempts an inline passive checkpoint at 4,096 pages if the log keeps growing. Long read transactions can still pin older pages. Neither threshold caps disk usage. The journal can occupy more disk during bursts. SQLite synchronous mode is unchanged.
+- Maintenance that switches journal mode or replaces data drains and closes the additional connections first. The exclusive guard lives on the writer even if the client disconnects. The scheduler checks whether a vacuum is due before draining.
+- [Contention test](../tests/integration/rust-sqlite-contention.mjs) holds an external WAL write lock, queues a mutation and verifies settings before and after the external commit. Rust tests also exercise read-only enforcement, rollback on errors and panics, deferred foreign key failure at commit, and journal changes after background work.
+
+### Reproducing the comparison
+
+Use the locked release profile for both builds. Save the executable from `936926ea02` separately. From the checked-out candidate, run the commands below with the SQLite tuning and diagnostic variables unset.
+
+```sh
+cargo build --locked --release --bin omniroute
+node k6/compare-concurrency.mjs /path/to/baseline/omniroute target/release/omniroute
+RUST_BINARY=target/release/omniroute node tests/integration/rust-sqlite-contention.mjs
+```
+
+The [comparison script](compare-concurrency.mjs) alternates build order across trials and concurrency levels. It writes `target/concurrency-pairs.json` with executable hashes, timestamps and per-operation samples. See the [recorded windows](concurrency-results.json). To profile a single window separately, run `BENCH_DEBUG=1 OMNIROUTE_SQLITE_PROFILE=1 CLIENTS=64 node k6/run.mjs concurrency`. The profile aggregates calls, queue microseconds, work microseconds, peak work microseconds and errors by thread and operation. Windows flush on activity about every two seconds. The last partial window may be absent. Raw process samples stay local.
+
+Each process gets a new temporary database, an authenticated dashboard session and a loopback echo provider. The harness warms up with three chat requests, disables only the mock connection's limiter, then runs 24 mixed smoke requests and a five-second pilot before a ten-second measurement. Each closed-loop client rotates through unique non-streaming prompts, SSE prompts and settings reads. The harness checks response contents, upstream counts, six SQLite row counts, token totals, foreign keys and `quick_check` after each run. Accounting includes warmup traffic. Resource statistics cover only the measured window.
+
+Hardware and software match the earlier report below. Measurements ran on a shared development machine without concurrent builds, contract suites or sampling profilers during the paired windows. The practical threshold is 10% with at least 1,000 responses per operation per window. Small changes and those within observed variation are inconclusive. p99 is descriptive. Real provider delays, time to first token, desktop rendering and sustained throughput on a large database are outside this comparison.
+
+## Earlier chat latency study on 14 December 2026
 
 On 14 December 2026 the two Rust builds completed 171,335 measured requests across three paired trials. All verified replies reached the local provider exactly once. No HTTP errors, failed checks or dropped iterations were recorded. The largest improvement was in conversations with a growing transcript. The measurements cover the router and a local echo provider. They exclude generation time and UI rendering.
 
-## Paired measurements
+### Paired measurements
 
 Each cell is the median of the three windows for that operation and build. Latency is in milliseconds and covers the complete response. The throughput range includes all three windows.
 
-| Scenario | Build | Requests/s | Range | p50 | p95 | p99 |
-|---|---|---:|---:|---:|---:|---:|
-| Single prompt, 1 client | Baseline | 813.1 | 805.2–824.0 | 0.995 | 2.540 | 5.201 |
-| Single prompt, 1 client | Candidate | 918.8 | 918.5–918.8 | 0.848 | 2.461 | 5.344 |
-| Single prompt, 8 clients | Baseline | 1,083.0 | 1,073.9–1,089.3 | 5.474 | 10.816 | 11.400 |
-| Single prompt, 8 clients | Candidate | 1,240.4 | 1,209.1–1,259.6 | 4.497 | 9.897 | 10.905 |
-| 8-turn conversation, 8 clients | Baseline | 601.9 | 597.4–604.7 | 12.047 | 18.344 | 20.158 |
-| 8-turn conversation, 8 clients | Candidate | 1,049.3 | 1,043.6–1,076.5 | 4.950 | 11.641 | 12.686 |
+| Scenario                       | Build     | Requests/s |           Range |    p50 |    p95 |    p99 |
+| ------------------------------ | --------- | ---------: | --------------: | -----: | -----: | -----: |
+| Single prompt, 1 client        | Baseline  |      813.1 |     805.2–824.0 |  0.995 |  2.540 |  5.201 |
+| Single prompt, 1 client        | Candidate |      918.8 |     918.5–918.8 |  0.848 |  2.461 |  5.344 |
+| Single prompt, 8 clients       | Baseline  |    1,083.0 | 1,073.9–1,089.3 |  5.474 | 10.816 | 11.400 |
+| Single prompt, 8 clients       | Candidate |    1,240.4 | 1,209.1–1,259.6 |  4.497 |  9.897 | 10.905 |
+| 8-turn conversation, 8 clients | Baseline  |      601.9 |     597.4–604.7 | 12.047 | 18.344 | 20.158 |
+| 8-turn conversation, 8 clients | Candidate |    1,049.3 | 1,043.6–1,076.5 |  4.950 | 11.641 | 12.686 |
 
 The median throughput increased 13.0% with one client, 14.5% with eight single-prompt clients and 74.3% with eight conversation clients. Conversation p95 fell 36.5%. The single-prompt p95 differences and the small increase in one-client p99 are below the 10% practical threshold.
 
-## What slowed the router down
+### What slowed the router down
 
 The starting point was [Server Edition 2fcb06ff1a](https://github.com/alexeyxo/OmniRoute/commit/2fcb06ff1aa8c8fe009be58298dc69eaa8e477de). The [historical benchmark](README.md) measured 1,846 single-turn requests/s at eight clients on an earlier build. That build predates conversation tracking and other changes. It is historical context only. The paired baseline below is the version immediately before this change.
 
-### Conversation lookup
+#### Conversation lookup
 
 **High impact on this workload, high confidence.** After an indexed hash hit, the [tracker](../rust/src/conversations/tracker.rs) counted matching hashes for up to 500 recent chains even when only one chain contained any probe. Continuing an existing conversation reliably exercises this path. The new lookup reads at most four matching nodes. Zero matches skip ranking. If the complete set fits in three rows and all belong to the same conversation, the server verifies the fingerprint and the same 500-row window before checking the actual transcript. All other cases retain the original ranking. The [unit test](../rust/src/conversations/tracker.rs) covers the cutoff, another fingerprint, ambiguous matches and repeated hashes.
 
 An isolated in-memory check with Python SQLite 3.45.3 used 15,000 conversations in one fingerprint bucket with one unique hash each. Each comparison alternated the old and new query three times, 150 lookups per sample. A unique match on the newest chain took 258 µs before and 3.7 µs after. The oldest eligible chain took 283 µs and 77 µs. A miss took 2.3 µs and 3.1 µs, while three different matches took 430 µs and 436 µs. All five result sets agreed, including a match just outside the window. This isolates SQL behavior and uses a different SQLite build from the Rust service.
 
-### Database contention
+#### Database contention
 
-**Medium impact, high confidence for the queue and medium for the individual savings.** The [native SQLite worker](../rust/src/db.rs) processes requests serially. In a separate timed build with eight clients, 20,000 uncached chat completions generated nine worker visits each. Mean waits per visit were 0.57–0.75 ms. Mean execution times included 329 µs for usage, 228 µs for recording a conversation, 168 µs for saving the response cache and 88 µs for loading the router configuration. Around 274 µs of the usage step was spent committing. These are overlapping client waits and serialized worker times. They cannot be added to the measured p95.
+**Medium impact, high confidence for the queue and medium for the individual savings.** At the time of this study the native SQLite worker processed requests serially. In a separate timed build with eight clients, 20,000 uncached chat completions generated nine worker visits each. Mean waits per visit were 0.57–0.75 ms. Mean execution times included 329 µs for usage, 228 µs for recording a conversation, 168 µs for saving the response cache and 88 µs for loading the router configuration. Around 274 µs of the usage step was spent committing. These are overlapping client waits and serialized worker times. They cannot be added to the measured p95.
 
 The server now reuses SQLite statements for [configuration](../rust/src/dashboard.rs), [egress](../rust/src/egress.rs), [rates](../rust/src/billing.rs), [usage](../rust/src/usage.rs), [cache](../rust/src/cache.rs) and conversation operations. The connection holds up to 64 compiled statements. Each call binds the current parameters and reads current rows. Access checks, encryption, cache behavior, transaction boundaries, journaling and synchronization settings are unchanged. The paired timing measures the combined change.
 
-### Experiments that did not ship
+#### Experiments that did not ship
 
 - Increasing the WAL auto-checkpoint interval to 8,000 pages in the diagnostic build reduced the frequency of long commits but increased the worst observed usage job from 6.7 to 22.1 ms. The default interval was retained.
 - A separate passive checkpoint worker and a higher fallback threshold increased eight-client single-turn p95 from 11.0 to 15.9 ms in a preliminary comparison. Neither change is included. The queue and synchronous persistence remain potential sources of latency.
 - Disabling tracking temporarily increased eight-client throughput to 1,526 requests/s in one diagnostic run. That run started with a fresh database and overlapped briefly with compilation. It is evidence of a cost, not a quantitative estimate of the gain. Tracking stayed enabled for every paired trial.
 
-## Separate finding about provider delays
+### Separate finding about provider delays
 
 **High impact when automatic pacing was disabled in settings, high confidence.** The paired throughput trials above used the SQL change in `eddcdbe12a` with the temporary connection's limiter explicitly disabled. They did not exercise the dashboard's automatic protection switch. The [expanded history check](../tests/integration/rust-rtk-chat.mjs) hit the default minute reservoir and exceeded its 20-second deadline. On that build, disabling automatic protection through the dashboard left the limiter active. Both the runtime and status endpoint ignored the global switch. A separate fix now consults [the same policy](../rust/src/pace.rs) for dispatch and reporting. Its provider category list is generated from TypeScript.
 
 On two release binaries, a local synthetic provider recorded the gaps between four sequential requests per setting. Before the policy fix, automatic protection off still produced gaps of 351.63, 352.53 and 351.18 ms. After the fix, the gaps were 5.96, 5.50 and 2.62 ms. Switching it back on produced 352.67, 351.76 and 351.55 ms. These small samples verify that the switch works. They do not estimate steady-state capacity. The [regression test](../tests/integration/rust-rtk-chat.mjs) checks the live gate and the saved setting across a restart. Explicitly enabled protection and default throttling remain in place. This check cannot establish which setting is active on a user's running instance.
 
-## Reproduction and limits
+### Reproduction and limits
 
 On an Apple M3 Pro with 11 CPU cores, 18 GiB of RAM and macOS 27.0.1 arm64, both binaries used rustc 1.100.1 and the locked release profile. Node.js 22.22.2 served a synthetic loopback provider. k6 2.4.0 ran locally. Each trial started its own Rust process, database and temporary home. Only the synthetic connection had its rate limiter disabled. The benchmark used dashboard authentication. No external provider accounts were used.
 

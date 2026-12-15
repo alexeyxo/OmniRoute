@@ -1,3 +1,5 @@
+mod checkpoint;
+mod profile;
 use crate::routing::Combo;
 use anyhow::Result;
 use rusqlite::{Connection, params};
@@ -6,13 +8,16 @@ use std::sync::{Arc, Mutex};
 
 use tokio::sync::{mpsc, oneshot};
 
-type Job = Box<dyn FnOnce(&Connection) + Send>;
+mod readers;
+mod writer;
+use readers::Readers;
+use writer::Job;
 
 #[derive(Clone)]
 pub enum Store {
     Standalone(Arc<Mutex<Connection>>),
     Dashboard(String),
-    Native(mpsc::Sender<Job>),
+    Native(mpsc::Sender<Job>, Option<Arc<Readers>>),
 }
 
 impl Store {
@@ -52,27 +57,26 @@ impl Store {
         }
         Ok((Self::Standalone(Arc::new(Mutex::new(conn))), initial))
     }
-    // Only the native process owns this file. Serialize operations off the async
-    // runtime and let SQLite checkpoint its WAL at the normal page threshold.
+    // Only the native process owns this file. Keep all SQLite work off Tokio.
     fn native(db: Connection) -> Result<Self> {
+        Self::native_with_readers(db, Readers::count())
+    }
+    fn native_with_readers(db: Connection, count: usize) -> Result<Self> {
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;")?;
         // Keep the common inference statements compiled across calls.
         // Each execution still binds fresh parameters and reads current data.
         db.set_prepared_statement_cache_capacity(64);
-        let (sender, mut queue) = mpsc::channel::<Job>(256);
+        let readers = Readers::open(db.path().unwrap_or_default(), count)?;
+        if readers.is_some() {
+            checkpoint::install(&db);
+        }
+        let pool = readers.clone();
+        let (sender, queue) = mpsc::channel::<Job>(256);
         std::thread::Builder::new()
             .name("omniroute-sqlite".into())
-            .spawn(move || {
-                while let Some(job) = queue.blocking_recv() {
-                    job(&db);
-                    if !db.is_autocommit() && db.execute_batch("ROLLBACK").is_err() {
-                        eprintln!("Storage rollback failed, closing connection");
-                        break;
-                    }
-                }
-            })?;
-        Ok(Self::Native(sender))
+            .spawn(move || writer::serve(db, queue, pool))?;
+        Ok(Self::Native(sender, readers))
     }
 
     pub async fn run<T: Send + 'static>(
@@ -80,17 +84,14 @@ impl Store {
         op: impl FnOnce(&Connection) -> Result<T> + Send + 'static,
     ) -> Result<T> {
         match self {
-            Self::Native(queue) => {
+            Self::Native(queue, _) => {
                 let (send, recv) = oneshot::channel();
+                let timing = profile::start(&op);
                 queue
-                    .send(Box::new(move |db| {
-                        let result =
-                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| op(db)))
-                                .unwrap_or_else(|_| {
-                                    Err(anyhow::anyhow!("Storage operation panicked"))
-                                });
+                    .send(Job::Single(Box::new(move |db| {
+                        let result = profile::invoke(timing, || op(db));
                         let _ = send.send(result);
-                    }))
+                    })))
                     .await
                     .map_err(|_| anyhow::anyhow!("Storage queue closed"))?;
                 recv.await?

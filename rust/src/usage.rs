@@ -108,18 +108,17 @@ impl Attempt {
     }
     async fn save(self, store: Store, status: u16, first: u64, tokens: Tokens) {
         let elapsed = self.start.elapsed().as_millis() as u64;
-        let op = move |db: &rusqlite::Connection| -> anyhow::Result<()> {
+        let op = move |db: &mut rusqlite::Transaction<'_>| -> anyhow::Result<()> {
             if self.native && !self.private {
                 let _ = tokens.tool.record(db, &self.provider);
             }
             let (id, name) = self.key.unzip();
-            let mut db = db.unchecked_transaction()?;
             let crate::billing::Charge {
                 amount: price,
                 rates,
             } = if self.native {
                 crate::billing::charge(
-                    &db,
+                    db,
                     id.as_deref()
                         .filter(|_| !crate::billing::flat_rate(&self.provider)),
                     &self.alias,
@@ -143,7 +142,7 @@ impl Attempt {
                     .saturating_add(tokens.output)
                     .saturating_add(separate_reasoning);
                 crate::quota::tokens::record(
-                    &db,
+                    db,
                     key,
                     &self.provider,
                     &self.model,
@@ -151,7 +150,7 @@ impl Attempt {
                     self.private.then_some((tokens.input, tokens.output)),
                 )?;
                 crate::quota::key::record(
-                    &db,
+                    db,
                     key,
                     billable,
                     self.private,
@@ -162,7 +161,7 @@ impl Attempt {
                     },
                 )?;
                 crate::quota::record(
-                    &db,
+                    db,
                     key,
                     &self.connection,
                     &self.provider,
@@ -179,19 +178,12 @@ impl Attempt {
                     "/v1/chat/completions" | "/v1/responses" | "/v1/messages"
                 )
                 && let Some(key) = id.as_deref()
-                && let Err(e) =
-                    crate::gamification::request(&mut db, key, &self.model, &self.provider)
+                && let Err(e) = crate::gamification::request(db, key, &self.model, &self.provider)
             {
                 eprintln!("Unable to record gamification event: {e}");
             }
             let team_cost = if self.billing_team.is_some() {
-                crate::billing::estimate(
-                    &db,
-                    &self.alias,
-                    &self.model,
-                    tokens.input,
-                    tokens.output,
-                )?
+                crate::billing::estimate(db, &self.alias, &self.model, tokens.input, tokens.output)?
             } else {
                 None
             };
@@ -201,7 +193,6 @@ impl Attempt {
                 {
                     db.execute("INSERT INTO native_private_team_spend(team_id,timestamp,cost_usd) VALUES(?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),?)",params![team,team_cost])?;
                 }
-                db.commit()?;
                 return Ok(());
             }
             db.prepare_cached("INSERT INTO usage_history(api_key_id,api_key_name,provider,model,connection_id,tokens_input,tokens_output,tokens_cache_read,tokens_cache_creation,tokens_reasoning,status,success,latency_ms,ttft_ms,timestamp)
@@ -260,10 +251,9 @@ impl Attempt {
                     db.execute("DELETE FROM request_detail_logs WHERE rowid IN (SELECT rowid FROM request_detail_logs ORDER BY rowid DESC LIMIT -1 OFFSET 200)",[])?;
                 }
             }
-            db.commit()?;
             Ok(())
         };
-        let result = store.run(op).await;
+        let result = store.write(op).await;
         if let Err(e) = result {
             eprintln!("Usage history failed: {e}")
         }

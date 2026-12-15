@@ -71,6 +71,7 @@ case "${1:-dev}" in
     node tests/integration/rust-relay.mjs
     node tests/integration/rust-dashboard-auth.mjs
     node tests/integration/rust-cloud-agents.mjs
+    node tests/integration/rust-sqlite-contention.mjs
     node rust/tests/console.mjs
     node tests/integration/rust-rtk.mjs
     node rust/tests/ccr-restart.mjs

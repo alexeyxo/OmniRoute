@@ -209,8 +209,7 @@ pub fn reset_ms(profile: &Value) -> u64 {
         .min(86400000)
 }
 pub async fn observe(app: &App, connection: String, status: StatusCode, retry_after: Option<u64>) {
-    let action = move |db: &Connection| -> Result<()> {
-        let tx = db.unchecked_transaction()?;
+    let action = move |tx: &mut rusqlite::Transaction<'_>| -> Result<()> {
         if status.is_success() {
             tx.execute(
                 "DELETE FROM domain_circuit_breakers WHERE name=?",
@@ -218,7 +217,7 @@ pub async fn observe(app: &App, connection: String, status: StatusCode, retry_af
             )?;
         } else if status.is_server_error() || status == StatusCode::TOO_MANY_REQUESTS {
             let kind=tx.query_row("SELECT CASE WHEN auth_type='oauth' THEN 'oauth' ELSE 'apikey' END FROM provider_connections WHERE id=?",[&connection],|row|row.get::<_,String>(0))?;
-            let settings = dashboard::values(&tx, "settings")?;
+            let settings = dashboard::values(tx, "settings")?;
             let profile = profile(&settings, &kind);
             if status.is_server_error() {
                 let threshold = profile["circuitBreakerThreshold"]
@@ -254,10 +253,9 @@ pub async fn observe(app: &App, connection: String, status: StatusCode, retry_af
                 )?;
             }
         }
-        tx.commit()?;
         Ok(())
     };
-    if let Err(e) = app.store.run(action).await {
+    if let Err(e) = app.store.write(action).await {
         eprintln!("Unable to update provider health: {e}")
     }
 }

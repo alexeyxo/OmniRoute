@@ -225,7 +225,7 @@ async fn backups(
     let machine = server.machine.clone();
     let history = server.health_history.clone();
     app.store
-        .run(move |db| {
+        .exclusive(move |db| {
             ensure!(!dir.is_symlink(), "Unsafe backup path");
             fs::create_dir_all(&dir)?;
             if matches!(method, Method::PATCH | Method::DELETE) {
@@ -813,7 +813,7 @@ async fn import(
             }
         })
     };
-    app.store.run(action).await.unwrap_or_else(internal)
+    app.store.exclusive(action).await.unwrap_or_else(internal)
 }
 
 #[test]

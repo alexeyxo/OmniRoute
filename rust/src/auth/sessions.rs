@@ -96,7 +96,7 @@ pub(super) fn claims(app: &App, h: &HeaderMap, pending: bool) -> Option<Value> {
     Some(data)
 }
 pub(super) fn active(db: &Connection, claims: &Value) -> Result<bool> {
-    let mut stmt = db.prepare("SELECT key,value FROM key_value WHERE namespace='settings' AND key IN ('sessionsValidAfter','revokedDashboardSessions')")?;
+    let mut stmt = db.prepare_cached("SELECT key,value FROM key_value WHERE namespace='settings' AND key IN ('sessionsValidAfter','revokedDashboardSessions')")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let v: Value = serde_json::from_str(&row.get::<_, String>(1)?)?;
@@ -132,7 +132,7 @@ pub(crate) async fn screen(app: &App, req: &mut Request) {
     if let Some(data) = claims(app, req.headers(), false)
         && !app
             .store
-            .run(move |db| active(db, &data))
+            .read(move |db| active(db, &data))
             .await
             .unwrap_or(false)
     {
