@@ -187,6 +187,12 @@ fn reset(db: &Connection, root: &Path, minutes: Option<i64>) -> Result<Response>
         total += n;
         result[field] = json!(n);
     }
+    if tx.table_exists(None, "native_usage_rollup")? {
+        tx.execute(
+            "DELETE FROM native_usage_rollup WHERE ?1 IS NULL OR date(timestamp)<?1",
+            [minutes.map(|_| &iso[..10])],
+        )?;
+    }
     tx.commit()?;
     // The upstream API counts the team summary in deleted but omits its field.
     result

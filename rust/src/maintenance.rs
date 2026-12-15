@@ -98,6 +98,7 @@ pub const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS native_route_events(
     connection_id TEXT PRIMARY KEY REFERENCES provider_connections(id) ON DELETE CASCADE,
     attempts INTEGER NOT NULL,retry_at INTEGER NOT NULL);";
 pub fn start(app: &App) {
+    database::cleanup::start(app);
     let weak = Arc::downgrade(app);
     let mut stop = app.server.as_ref().unwrap().shutdown.subscribe();
     let mut other = stop.clone();

@@ -7,19 +7,19 @@ pub(super) fn costs(db: &Connection, args: &Value, uptime: u64) -> Result<Value>
         "month" => 30 * 86400,
         _ => uptime,
     };
-    let source = "FROM usage_history u LEFT JOIN native_cost n ON n.usage_id=u.id WHERE unixepoch(u.timestamp)>=unixepoch()-?1";
-    let sums=rows(db,&format!("SELECT count(*) requests,total(cost) cost,coalesce(sum(tokens_input),0) prompt,coalesce(sum(tokens_output),0) completion {source}"),[seconds])?.pop().unwrap();
+    let source = "FROM native_usage_totals u WHERE unixepoch(u.timestamp)>=unixepoch()-?1";
+    let sums=rows(db,&format!("SELECT coalesce(sum(requests),0) requests,total(cost) cost,coalesce(sum(tokens_input),0) prompt,coalesce(sum(tokens_output),0) completion {source}"),[seconds])?.pop().unwrap();
     let providers = rows(
         db,
         &format!(
-            "SELECT provider name,total(cost) cost,count(*) requests {source} GROUP BY provider ORDER BY cost DESC"
+            "SELECT provider name,total(cost) cost,coalesce(sum(requests),0) requests {source} GROUP BY provider ORDER BY cost DESC"
         ),
         [seconds],
     )?;
     let models = rows(
         db,
         &format!(
-            "SELECT model,total(cost) cost,count(*) requests {source} GROUP BY model ORDER BY cost DESC"
+            "SELECT model,total(cost) cost,coalesce(sum(requests),0) requests {source} GROUP BY model ORDER BY cost DESC"
         ),
         [seconds],
     )?;

@@ -83,7 +83,7 @@ pub(super) async fn create(
     }).await.unwrap_or_else(internal)
 }
 
-fn delete(db: &Connection, id: &str) -> Result<usize> {
+pub(crate) fn delete(db: &Connection, id: &str) -> Result<usize> {
     let files = db.query_row(
         "SELECT input_file_id,output_file_id,error_file_id FROM batches WHERE id=?",
         [id],

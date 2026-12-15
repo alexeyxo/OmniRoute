@@ -11,6 +11,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use std::collections::HashMap;
 
 mod batches;
+pub(crate) use batches::delete as delete_batch;
 mod dashboard;
 mod files;
 mod validate;

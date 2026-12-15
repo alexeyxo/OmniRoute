@@ -103,12 +103,12 @@ fn groups(
     end: i64,
 ) -> Result<Vec<Value>> {
     let mut list=rows(db,"SELECT u.api_key_id,coalesce(k.name,u.api_key_name) api_key_name,u.provider,u.model,coalesce(nullif(u.service_tier,''),'standard') tier,
- count(*) requests,sum(u.tokens_input) input,sum(u.tokens_output) output,sum(u.tokens_cache_read) cache_read,sum(u.tokens_cache_creation) cache_creation,sum(u.tokens_reasoning) reasoning,
- sum(coalesce(u.provider_cost_usd,u.calculated_cost_usd,c.cost,0)) cost,
- sum(CASE WHEN coalesce(u.provider_cost_usd,u.calculated_cost_usd,c.cost) IS NULL THEN 1 ELSE 0 END) missing,
- sum(CASE WHEN coalesce(u.provider_cost_usd,u.calculated_cost_usd,c.cost) IS NULL THEN u.tokens_input ELSE 0 END) missing_input,
- sum(CASE WHEN coalesce(u.provider_cost_usd,u.calculated_cost_usd,c.cost) IS NULL THEN u.tokens_output ELSE 0 END) missing_output,
- max(u.timestamp) last_used FROM usage_history u LEFT JOIN api_keys k ON k.id=u.api_key_id LEFT JOIN native_cost c ON c.usage_id=u.id
+ sum(u.requests) requests,sum(u.tokens_input) input,sum(u.tokens_output) output,sum(u.tokens_cache_read) cache_read,sum(u.tokens_cache_creation) cache_creation,sum(u.tokens_reasoning) reasoning,
+ sum(coalesce(u.charged,0)) cost,
+ sum(CASE WHEN u.charged IS NULL THEN u.requests ELSE 0 END) missing,
+ sum(CASE WHEN u.charged IS NULL THEN u.tokens_input ELSE 0 END) missing_input,
+ sum(CASE WHEN u.charged IS NULL THEN u.tokens_output ELSE 0 END) missing_output,
+ max(u.last_request) last_used FROM native_usage_totals u LEFT JOIN api_keys k ON k.id=u.api_key_id
  WHERE u.timestamp>=?1 AND u.timestamp<?2 AND coalesce(u.success,1)=1 AND (?3 IS NULL OR u.api_key_id=?3) AND (?4 IS NULL OR lower(u.provider)=?4) AND (?5 IS NULL OR u.connection_id=?5)
  GROUP BY u.api_key_id,coalesce(k.name,u.api_key_name),u.provider,u.model,tier",params![iso(start),iso(end),id,provider,connection])?;
     for r in &mut list {

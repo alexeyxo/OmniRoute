@@ -1,5 +1,21 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
+## SQLite retention under load
+
+Run `cargo build --release --locked --bin omniroute` and `node k6/run.mjs retention` with Node 22.22 and k6 on the path. This starts a Rust server with a disposable database and a loopback provider. The fixture adds 50,000 expired conversations, turns, call logs and priced usage records each. Three consecutive 20-second windows use 32 clients with a 200 ms pause between operations. The first scheduled cleanup starts 30 seconds after server startup.
+
+The test verifies chat, SSE and settings responses, upstream counts, archived costs and request counts, cascading deletes, page reclamation, SQLite consistency and foreign keys. The report at `target/perf-retention.json` includes p95 and p99 by operation, CPU, RSS and SQLite plus WAL size per window. The final maintenance record measures occupied pages immediately before and after the sweep. These values exclude the WAL. This scenario exercises a backlog of expired records. It does not measure steady-state disk consumption for a new deployment.
+
+[Release run on macOS](retention-results.json) with a local mock provider, 32 clients and no other test suites running. CPU is the percentage of one logical core used by the router. RSS and SQLite plus WAL are end-of-window measurements. Each p95 is in milliseconds.
+
+| Window           | Requests | Failed | CPU % | RSS MiB | SQLite + WAL MiB | Chat p95 | SSE p95 | Settings p95 |
+| ---------------- | -------: | -----: | ----: | ------: | ---------------: | -------: | ------: | -----------: |
+| Before           |     3136 |      0 | 16.29 |   61.64 |           104.55 |   14.492 |  11.861 |        4.922 |
+| Includes cleanup |     3130 |      0 | 23.99 |   55.86 |            16.95 |   17.452 |  14.229 |        7.538 |
+| After            |     3131 |      0 | 18.79 |    56.5 |            22.32 |   17.994 |  13.999 |        5.998 |
+
+All 9,397 responses passed validation. During the sweep occupied pages fell from 102.74 to 11.23 MiB (89.1% reduction). All 50,000 archived requests and their aggregate synthetic charge of 6,250 USD were accounted for. New requests continued writing data throughout the test. The middle window includes time outside the cleanup itself.
+
 ## Matched CPU and memory comparison
 
 Open the [interactive HTML report](clients-b7039110.html) from your checkout or download it and open it offline. The [measurements](clients-b7039110.json) were recorded with [b70391105d](https://github.com/alexeyxo/OmniRoute/commit/b70391105d5d76ba4cb767e51ba57c2f777a9a0d) on 15 December 2026 (Moscow time). The TypeScript production build used the unchanged application sources from `76cf02e5a4`. Rust used the release build with the cooldown fix in `256cd670a7`. The hardware and runtime versions are listed below.

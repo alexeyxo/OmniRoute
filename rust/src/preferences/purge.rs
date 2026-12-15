@@ -12,7 +12,7 @@ fn directory(path: &Path) -> bool {
 
 // Only accept day/file pairs below the data directory. A restored database may
 // contain foreign absolute paths, traversal components or links to other data.
-fn remove_one(root: &Path, name: &str) -> bool {
+pub(crate) fn remove_one(root: &Path, name: &str) -> bool {
     let mut parts = Path::new(name).components();
     let (Some(Component::Normal(day)), Some(Component::Normal(file)), None) =
         (parts.next(), parts.next(), parts.next())

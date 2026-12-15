@@ -76,8 +76,8 @@ fn local_history(db: &Connection, id: String) -> Result<Response> {
         .format("%Y-%m-%dT00:00:00.000Z")
         .to_string();
     let to = now.to_rfc3339_opts(SecondsFormat::Millis, true);
-    let mut result=rows(&tx,"SELECT count(*) AS requests,coalesce(sum(coalesce(tokens_input,0)+coalesce(tokens_output,0)),0) AS tokens,
-        count(DISTINCT date(timestamp)) AS active_days FROM usage_history
+    let mut result=rows(&tx,"SELECT coalesce(sum(requests),0) AS requests,coalesce(sum(coalesce(tokens_input,0)+coalesce(tokens_output,0)),0) AS tokens,
+        count(DISTINCT date(timestamp)) AS active_days FROM native_usage_totals
         WHERE provider='chatgpt' AND connection_id=? AND timestamp>=? AND timestamp<=?",params![id,from,to])?.remove(0);
     tx.commit()?;
     result["from"] = json!(from);

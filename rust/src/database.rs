@@ -9,8 +9,12 @@ use chrono::{SecondsFormat, Utc};
 use rusqlite::Connection;
 use std::{fs, path::Path, sync::LazyLock};
 
+pub(super) mod cleanup;
 mod vacuum;
 pub(super) async fn tick(app: &App) -> Result<()> {
+    if cleanup::disabled() {
+        return Ok(());
+    }
     vacuum::tick(app).await
 }
 mod validate;
@@ -87,6 +91,7 @@ pub(super) fn retention(db: &Connection) -> Result<u32> {
         .unwrap_or_else(native::call_retention))
 }
 pub(super) fn configure(db: &Connection) -> Result<()> {
+    db.execute_batch(include_str!("database/usage_totals.sql"))?;
     let config = read(db)?;
     cache_size(db, &config)?;
     if !dashboard::values(db, NS)?.contains_key("vacuum.state") {
@@ -201,7 +206,11 @@ fn save(db: &Connection, dir: &Path, patch: Value) -> Result<()> {
     tx.commit()?;
     Ok(())
 }
-async fn settings(State(app): State<App>, method: Method, body: Bytes) -> Response {
+async fn settings(State(app): State<App>, method: Method, uri: Uri, body: Bytes) -> Response {
+    let details = method == Method::GET
+        && uri
+            .query()
+            .is_some_and(|q| q.split('&').any(|k| k == "maintenance=1"));
     let dir = app.server.as_ref().unwrap().data.clone();
     let patch = if method == Method::GET {
         None
@@ -223,7 +232,11 @@ async fn settings(State(app): State<App>, method: Method, body: Bytes) -> Respon
             if let Some(patch) = patch {
                 save(db, &dir, patch)?;
             }
-            Ok(Json(view(db, &dir)?).into_response())
+            let mut data = view(db, &dir)?;
+            if details {
+                data["maintenance"] = cleanup::status(db, &dir)?;
+            }
+            Ok(Json(data).into_response())
         })
         .await
         .unwrap_or_else(internal)

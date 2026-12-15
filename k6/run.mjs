@@ -11,6 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { accessSync } from "node:fs";
 import { firstText, pauseMs } from "./first-text.mjs";
 import { largestTables, leakCheck, monitor, snapshot } from "./resources.mjs";
+import { seedHistory, verifyHistory } from "./retention.mjs";
 import { recovery } from "./recovery.mjs";
 import { clientReport } from "./client-report.mjs";
 
@@ -24,7 +25,7 @@ const reverse = suite === "capacity-reverse";
 const mode = reverse ? "capacity" : suite === "paired" ? "load" : suite;
 const clientsRun = suite === "clients" || suite === "clients-pilot";
 const bursts = suite === "clients-pilot" ? 3 : 30;
-const measured = ["pilot", "endurance", "capacity"].includes(mode);
+const measured = ["pilot", "endurance", "capacity", "retention"].includes(mode);
 const rustOnly = measured || chatOnly || mode === "recovery";
 assert(rustOnly || clientsRun || ["smoke", "load", "stress", "soak", "first-text"].includes(mode));
 const levels = suite === "clients-pilot" ? [8] : [1, 8, 32, 64, 128];
@@ -290,6 +291,14 @@ async function bench(name, trial) {
       assert.equal(wrong, 0);
       results.push(result);
       console.log(JSON.stringify(result));
+      return;
+    }
+    if (mode === "retention") {
+      await seedHistory(tmp);
+      for (let window = 1; window <= 3; window++) await profile("mixed", 32, mode, window);
+      const maintenance = await verifyHistory(tmp, base, cookie);
+      results.at(-1).maintenance = maintenance;
+      console.log({ maintenance });
       return;
     }
     if (measured) {

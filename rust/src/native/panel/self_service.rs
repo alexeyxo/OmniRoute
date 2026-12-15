@@ -255,13 +255,13 @@ fn usage(db: &Connection, key: &str, range: &str) -> Result<Response> {
     let to = at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
     let from =
         (at - chrono::Duration::days(days)).to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
-    let base = " FROM usage_history u LEFT JOIN native_cost c ON c.usage_id=u.id WHERE api_key_id=? AND timestamp>=? AND timestamp<=?";
-    let cost = "coalesce(sum(coalesce(u.provider_cost_usd,u.calculated_cost_usd,c.cost,0)),0) cost_usd,coalesce(sum(coalesce(u.calculated_cost_usd,u.provider_cost_usd,c.cost,0)),0) list_price_usd,coalesce(sum(tokens_input+tokens_output),0) total_tokens";
+    let base = " FROM native_usage_totals u WHERE api_key_id=? AND timestamp>=? AND timestamp<=?";
+    let cost = "coalesce(sum(coalesce(u.charged,0)),0) cost_usd,coalesce(sum(coalesce(u.list_price,0)),0) list_price_usd,coalesce(sum(tokens_input+tokens_output),0) total_tokens";
     let counts = format!(
-        "{cost},count(*) requests,coalesce(sum(tokens_input),0) prompt_tokens,coalesce(sum(tokens_output),0) completion_tokens"
+        "{cost},coalesce(sum(u.requests),0) requests,coalesce(sum(tokens_input),0) prompt_tokens,coalesce(sum(tokens_output),0) completion_tokens"
     );
     let metrics = format!(
-        "{counts},coalesce(round(avg(latency_ms),2),0) avg_latency_ms,coalesce(round(100*avg(success),2),0) success_rate_pct"
+        "{counts},coalesce(round(total(latency_ms)/sum(u.requests),2),0) avg_latency_ms,coalesce(round(100*total(success*u.requests)/sum(u.requests),2),0) success_rate_pct"
     );
     let query = |fields: &str, group: &str| {
         rows(
@@ -270,7 +270,7 @@ fn usage(db: &Connection, key: &str, range: &str) -> Result<Response> {
             params![key, from, to],
         )
     };
-    let summary=query(&format!("{metrics},coalesce(sum(success),0) successful_requests,count(distinct model) unique_models,min(timestamp) first_request,max(timestamp) last_request"),"")?.pop();
+    let summary=query(&format!("{metrics},coalesce(sum(success*u.requests),0) successful_requests,count(distinct model) unique_models,min(first_request) first_request,max(last_request) last_request"),"")?.pop();
     let daily = query(
         &format!("substr(timestamp,1,10) date,{counts}"),
         "GROUP BY date ORDER BY date",
@@ -280,7 +280,7 @@ fn usage(db: &Connection, key: &str, range: &str) -> Result<Response> {
         "GROUP BY date,model ORDER BY date,model",
     )?;
     let mut models = query(
-        &format!("provider,model,{metrics},max(timestamp) last_used"),
+        &format!("provider,model,{metrics},max(last_request) last_used"),
         "GROUP BY provider,model ORDER BY requests DESC,model LIMIT 51",
     )?;
     let truncated = models.len() > 50;

@@ -1,7 +1,7 @@
 mod cache_config;
 mod embedding;
 mod embedding_options;
-mod purge;
+pub(crate) mod purge;
 use super::*;
 use axum::{extract::Query, http::Method};
 use std::collections::BTreeMap;

@@ -939,7 +939,7 @@ pub fn rows(db: &Connection, sql: &str, params: impl rusqlite::Params) -> Result
         .query_map(params, |r| admin::row_value(r, false))?
         .collect::<rusqlite::Result<_>>()?)
 }
-fn positive(key: &str, fallback: u32) -> u32 {
+pub(crate) fn positive(key: &str, fallback: u32) -> u32 {
     env::var(key)
         .ok()
         .and_then(|s| s.parse().ok())

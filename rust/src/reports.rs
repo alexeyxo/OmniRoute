@@ -65,8 +65,8 @@ pub fn routes() -> Router<App> {
     }
     app
 }
-const SOURCE: &str = "FROM usage_history u LEFT JOIN native_cost n ON n.usage_id=u.id LEFT JOIN provider_connections c ON c.id=u.connection_id WHERE unixepoch(timestamp)>=?1";
-const TOTALS: &str = "count(*) requests, coalesce(sum(tokens_input),0) prompt_tokens, coalesce(sum(tokens_output),0) completion_tokens,coalesce(sum(tokens_input+tokens_output),0) total_tokens,total(cost) cost,total(cost) total_cost";
+const SOURCE: &str = "FROM native_usage_totals u LEFT JOIN provider_connections c ON c.id=u.connection_id WHERE unixepoch(timestamp)>=?1";
+const TOTALS: &str = "coalesce(sum(u.requests),0) requests, coalesce(sum(tokens_input),0) prompt_tokens, coalesce(sum(tokens_output),0) completion_tokens,coalesce(sum(tokens_input+tokens_output),0) total_tokens,total(cost) cost,total(cost) total_cost";
 pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value> {
     let days = match range {
         "1d" => 1,
@@ -122,7 +122,7 @@ pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value
         }
     }
     if history {
-        let cache=rows(db,&format!("SELECT sum(tokens_cache_read) cached,count(*)=count(tokens_cache_read) complete {SOURCE}"),[since])?.pop().unwrap();
+        let cache=rows(db,&format!("SELECT sum(tokens_cache_read) cached,coalesce(sum(cache_missing),0)=0 complete {SOURCE}"),[since])?.pop().unwrap();
         result["totalCachedInputTokens"] = cache["cached"].clone();
         result["totalCachedInputTokensComplete"] = json!(cache["complete"] == 1);
         result["estimated"] = json!(false);
@@ -181,7 +181,7 @@ pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value
         .iter()
         .enumerate()
     {
-        let mut r=rows(db,&format!("SELECT count(*) requests,coalesce(sum(tokens_input+tokens_output),0) total_tokens,coalesce(round(avg(tokens_input+tokens_output)),0) avg_tokens {SOURCE} AND strftime('%w',timestamp)=?2"),params![since,i.to_string()])?.pop().unwrap();
+        let mut r=rows(db,&format!("SELECT coalesce(sum(u.requests),0) requests,coalesce(sum(tokens_input+tokens_output),0) total_tokens,coalesce(round(total(tokens_input+tokens_output)/sum(u.requests)),0) avg_tokens {SOURCE} AND strftime('%w',timestamp)=?2"),params![since,i.to_string()])?.pop().unwrap();
         r["day"] = json!(day);
         counts.push(r.as_object_mut().unwrap().remove("requests").unwrap());
         weekly.push(r);
@@ -207,11 +207,15 @@ pub(crate) fn stats(db: &Connection, range: &str, history: bool) -> Result<Value
     result["errorBreakdown"] = json!(rows(
         db,
         &format!(
-            "SELECT coalesce(u.error_code,'unknown') type,count(*) count {SOURCE} AND u.success=0 GROUP BY 1 ORDER BY 2 DESC"
+            "SELECT coalesce(u.error_code,'unknown') type,sum(u.requests) count {SOURCE} AND u.success=0 GROUP BY 1 ORDER BY 2 DESC"
         ),
         [since]
     )?);
-    result["hasUtcRollups"] = json!(false);
+    result["hasUtcRollups"] = json!(db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM native_usage_rollup WHERE unixepoch(timestamp)>=?)",
+        [since],
+        |r| r.get::<_, bool>(0)
+    )?);
     result["includesFlatRateEstimates"] = json!(false);
     result["weeklyCounts"] = json!(counts);
     result["weeklyTokens"] = json!(weekly.iter().map(|r| &r["totalTokens"]).collect::<Vec<_>>());

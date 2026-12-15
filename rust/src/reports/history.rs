@@ -84,8 +84,8 @@ impl Window {
         } else {
             self.since.as_ref().unwrap()
         };
-        let mut stmt=db.prepare("SELECT unixepoch(timestamp),NULL,lower(provider),1,tokens_input,tokens_output
-            FROM usage_history WHERE timestamp >= ?1 AND (?2 IS NULL OR timestamp <= ?2)
+        let mut stmt=db.prepare("SELECT unixepoch(timestamp),NULL,lower(provider),requests,tokens_input,tokens_output
+            FROM native_usage_totals WHERE timestamp >= ?1 AND (?2 IS NULL OR timestamp <= ?2)
             UNION ALL SELECT NULL,date,lower(provider),total_requests,total_input_tokens,total_output_tokens
             FROM daily_usage_summary WHERE ?3 AND date < ?4 AND (?5 IS NULL OR date>=?5) AND (?6 IS NULL OR date<=?6)")?;
         let mut rows = stmt.query(params![lower, self.until, summaries, cutoff, first, last])?;

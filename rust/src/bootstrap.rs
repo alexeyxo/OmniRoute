@@ -427,6 +427,7 @@ pub fn init(dir: &Path, port: u16) -> Result<Server> {
     CREATE INDEX IF NOT EXISTS native_requests_by_key ON native_requests(key_id,at);
     CREATE TABLE IF NOT EXISTS native_audit(id INTEGER PRIMARY KEY,method TEXT,path TEXT,status INTEGER,elapsed INTEGER,created TEXT DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')));
     INSERT OR IGNORE INTO db_meta(key,value) VALUES('machineId',lower(hex(randomblob(16))));")?;
+    tx.execute_batch(include_str!("../schema/usage_rollup.sql"))?;
     if fresh {
         for (alias, target) in [
             (

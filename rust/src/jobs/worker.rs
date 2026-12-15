@@ -46,8 +46,7 @@ pub(crate) fn start(app: &App) {
 }
 fn pending(db: &Connection, limit: usize) -> Result<Vec<String>> {
     db.execute_batch("UPDATE batches SET status='cancelled', cancelled_at=unixepoch() WHERE status='cancelling';
-        UPDATE batches SET status='expired',expired_at=unixepoch() WHERE status='validating' AND created_at<unixepoch()-86400;
-        UPDATE files SET deleted_at=unixepoch(),content=NULL WHERE deleted_at IS NULL AND expires_at<=unixepoch();")?;
+        UPDATE batches SET status='expired',expired_at=unixepoch() WHERE status='validating' AND created_at<unixepoch()-86400;")?;
     Ok(db.prepare("SELECT id FROM batches WHERE status IN ('validating','in_progress','finalizing') ORDER BY created_at,rowid LIMIT ?")?
         .query_map([limit],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?)
 }

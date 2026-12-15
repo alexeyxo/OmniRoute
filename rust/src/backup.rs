@@ -324,6 +324,8 @@ async fn backups(
                 dest.execute_batch(include_str!("../schema/native025_key_templates.sql"))?;
                 crate::keys::templates::columns(&dest)?;
                 bootstrap::ensure_call_columns(&dest)?;
+                dest.execute_batch(include_str!("../schema/usage_rollup.sql"))?;
+                db.execute_batch("DROP TABLE IF EXISTS temp.expired_usage")?;
                 job_registry::register(&dest)?;
                 let mut output = database_counts(&dest)?;
                 output["success"] = json!(true);
@@ -597,6 +599,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         "daily_check_in_attempts",
         "native_private_team_spend",
         "daily_usage_summary",
+        "native_usage_rollup",
         "seen_models",
         "combos",
         "model_combo_mappings",
@@ -677,7 +680,7 @@ fn import_database(db: &Connection, file: &Path, secrets: &Secrets) -> Result<Va
         copy.push((table, columns))
     }
     let tx = db.unchecked_transaction()?;
-    tx.execute_batch("PRAGMA defer_foreign_keys=ON;DELETE FROM native_cost;DELETE FROM native_requests;DELETE FROM native_oauth;")?;
+    tx.execute_batch("PRAGMA defer_foreign_keys=ON;DELETE FROM native_cost;DELETE FROM native_usage_rollup;DELETE FROM native_requests;DELETE FROM native_oauth;")?;
     let auth = " WHERE namespace<>'dashboardMfa' AND NOT (namespace='settings' AND (key LIKE 'oidc%' OR key LIKE 'entra%' OR key IN ('sessionsValidAfter','revokedDashboardSessions','passkeyMode','password','requireLogin','setupComplete','requireApiKey','requireAuthForModels')))
         AND NOT (namespace='feature_flags' AND key='REQUIRE_API_KEY')";
     for (table, _) in copy.iter().rev() {

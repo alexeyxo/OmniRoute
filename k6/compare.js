@@ -24,6 +24,7 @@ const scenarios = {
   chat: { executor: "constant-vus", vus, duration: "10s" },
   load: { executor: "constant-vus", vus, duration: "20s" },
   pilot: { executor: "constant-vus", vus, duration: "5s" },
+  retention: { executor: "constant-vus", vus, duration: "20s" },
   endurance: { executor: "constant-vus", vus, duration: "1m" },
   capacity: { executor: "constant-vus", vus, duration: "1m" },
   stress: {
@@ -122,7 +123,7 @@ export default function verifyResponse() {
     timings[index].add(res.timings.duration);
     counts[index].add(1);
   }
-  if (mode === "endurance") sleep(0.2);
+  if (mode === "endurance" || mode === "retention") sleep(0.2);
 }
 export function handleSummary(data) {
   const metrics = Object.fromEntries(
