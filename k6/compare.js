@@ -38,6 +38,7 @@ const scenarios = {
   load: { executor: "constant-vus", vus, duration: "20s" },
   pilot: { executor: "constant-vus", vus, duration: "5s" },
   retention: { executor: "constant-vus", vus, duration: "20s" },
+  "overnight-pilot": { executor: "constant-vus", vus, duration: "5s" },
   endurance: { executor: "constant-vus", vus, duration: "1m" },
   capacity: { executor: "constant-vus", vus, duration: "1m" },
   stress: {
@@ -66,6 +67,10 @@ export default function verifyResponse() {
     timeout: "5s",
     redirects: 0,
   };
+  if (__ENV.BILLING_KEY && operation !== "settings") {
+    args.headers.Authorization = "Bearer " + __ENV.BILLING_KEY;
+    delete args.headers.Cookie;
+  }
   if (operation === "conversation") {
     if (__ITER % 8 === 0) {
       transcript = [];
@@ -137,7 +142,7 @@ export default function verifyResponse() {
     timings[index].add(res.timings.duration);
     counts[index].add(1);
   }
-  if (mode === "endurance" || mode === "retention") sleep(0.2);
+  if (mode === "endurance" || mode === "overnight-pilot" || mode === "retention") sleep(0.2);
 }
 export function handleSummary(data) {
   const metrics = Object.fromEntries(

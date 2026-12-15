@@ -97,6 +97,30 @@ try {
       )
       .get(connection.id);
   assert.equal(state().cursor, 10);
+  if (process.argv.includes("--load")) {
+    // Use only the two synthetic loopback proxies. Disable provider pacing
+    // on this fixture so that the burst actually contends for the cursor.
+    await request("/api/rate-limits", { connectionId: connection.id, enabled: false });
+    const clients = 32;
+    const waves = 32;
+    const first = hits.length;
+    const count = db.prepare(
+      "SELECT count(*) n FROM proxy_logs WHERE connection_id=? AND proxy_port=? AND status='success'"
+    );
+    const before = [a, b].map((port) => count.get(connection.id, port).n);
+    for (let i = 1; i <= waves; i++) {
+      const replies = await Promise.all(Array.from({ length: clients }, () => chat()));
+      assert.equal(replies.filter((x) => x === "a").length, clients / 2);
+      assert.equal(replies.filter((x) => x === "b").length, clients / 2);
+      assert.equal(state().cursor, 10 + i * clients);
+    }
+    assert.equal(hits.length - first, clients * waves);
+    assert(hits.slice(first).every((h) => h.absolute && h.name !== "direct"));
+    for (const [i, port] of [a, b].entries()) {
+      assert.equal(count.get(connection.id, port).n - before[i], (clients * waves) / 2);
+    }
+    console.log("Verified 1024 rotated requests at 32 clients, 512 successes per proxy");
+  }
   await strategy("sticky");
   assert.equal(await chat(), "b");
   assert.equal(await chat(), "b");

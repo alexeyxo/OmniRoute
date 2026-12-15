@@ -1,5 +1,43 @@
 # OmniRoute v3.8.56 local HTTP benchmark
 
+## Stage 5 stability and recovery
+
+Use a locked release build on an idle host. These tests run a separate Rust process with a disposable database, synthetic credentials and loopback providers. Keep Node 22.22 or later and k6 on PATH, or set `K6_BIN` to the k6 executable. The resource sampler uses `ps` and either Linux procfs or `lsof` on macOS.
+
+### Short checks
+
+```sh
+cargo build --release --locked --bin omniroute
+node --test k6/overnight.test.mjs
+node k6/run.mjs overnight-pilot
+node k6/run.mjs recovery-timeout
+RUST_BINARY=target/release/omniroute node --import tsx tests/integration/rust-proxy-rotation.mjs --load
+```
+
+The pilot runs two five-second windows with 32 clients. It then waits for idle measurements, kills only its own router child with SIGKILL between requests and starts the same binary on the same database. It checks that a new set of requests succeeds with the existing session, key and provider. It checks committed data across a process crash. Power loss and interruption inside a specific SQLite write are outside this test.
+
+The [recovery test](recovery.mjs) uses a real 120-second read timeout against a silent local provider. It also exercises HTTP 429 and 500 failover within one request, the 429 retry interval, the circuit breaker after repeated 503 errors and the return to the primary. It verifies client cancellation both before response headers and after receipt of SSE text. It checks that the upstream connection closes without replay. A provider disconnect mid-stream must leave the partial response without a success marker. Results go to `target/perf-recovery-timeout.json`. Run `node k6/run.mjs recovery` to skip the two-minute timeout.
+
+The [proxy test](../tests/integration/rust-proxy-rotation.mjs) needs the repository's Node dependencies. Its optional load step sends 32 waves of 32 parallel requests through two loopback HTTP proxies with provider pacing disabled for this fixture. It checks both responses, the routing cursor, successful proxy logs and the absence of direct requests.
+
+### Manual overnight run
+
+Choose **one** duration from `2h`, `3h`, `4h`, `5h` or `6h`. No long run starts from the pilot. For example, on macOS with k6 on PATH, run the following command when ready.
+
+```sh
+caffeinate -i node k6/run.mjs overnight 6h
+```
+
+On Linux omit `caffeinate -i`. Allow extra time for k6 startup between windows and final database checks. Keep the host awake. Leave room for SQLite growth above the 30 GiB free-space guard on the temporary volume. The guard stops the run if a sample shows 30 GiB or less. The test removes only its temporary store on normal exit or handled interruption. Each run prints a unique `target/perf-overnight-*/report.json` path. Completed windows are saved by atomic replacement. Check `status` for `passed`, `interrupted` or `failed`. A stale `running` or `restarting` report is incomplete.
+
+The overnight profile repeats one-minute windows with the same process and store until the final restart. Each client cycles through unique chat prompts, SSE and authenticated settings reads with a 200 ms pause. Checks cover response bodies, dropped iterations, upstream counts, six database tables, the persistent cache, token sums, foreign keys and SQLite integrity. The disposable cache TTL is 12 hours so expiry cannot obscure the eviction count.
+
+Each synthetic call has eight input tokens and two output tokens at $3 and $13 per million tokens respectively. The runner verifies 50 microdollars per call in `native_cost`, `native_route_events`, `request_cost_ledger` and `domain_cost_history` before the crash, after reopening the database and after the recovery probe. These checks include warmup and smoke requests. The measured request count excludes them.
+
+Review `trend` for the difference between the first and last five windows of CPU, mean RSS, end-of-window descriptor count and SQLite plus WAL size. The pilot uses one window per group. The report includes sampled peaks, per-operation p95 and p99, available disk space, idle resources, table sizes where available and a macOS `leaks` result when supported. The sampler runs about every five seconds during the long test and every half second in the pilot. A detected leaked block fails the run. An unavailable scan does not certify leak freedom. Resource trends need interpretation, especially when the router is retaining new history.
+
+[Short-run evidence](stability-results.json) on 15 December 2026 covers the pilot, provider recovery and proxy rotation. Long-term resource stability remains unverified.
+
 ## SQLite retention under load
 
 Run `cargo build --release --locked --bin omniroute` and `node k6/run.mjs retention` with Node 22.22 and k6 on the path. This starts a Rust server with a disposable database and a loopback provider. The fixture adds 50,000 expired conversations, turns, call logs and priced usage records each. Three consecutive 20-second windows use 32 clients with a 200 ms pause between operations. The first scheduled cleanup starts 30 seconds after server startup.

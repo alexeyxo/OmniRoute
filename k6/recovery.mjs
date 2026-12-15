@@ -5,15 +5,26 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 
-export async function recovery({ base, cookie, post, echo, echoCount }) {
+export async function recovery({ base, cookie, post, echo, echoCount, includeTimeout = false }) {
   let fault = "healthy",
     primaryCalls = 0,
     serial = 0;
+  let pending;
   const server = createServer(async (req, res) => {
     if (req.url !== "/v1/chat/completions") return echo(req, res);
     primaryCalls++;
     if (fault === "healthy") return echo(req, res);
     req.resume();
+    if (fault === "timeout" || fault === "cancel" || fault === "cancel-sse") {
+      const active = pending;
+      res.once("close", () => active.closed.resolve());
+      if (fault === "cancel-sse") {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.write('data: {"choices":[{"index":0,"delta":{"content":"partial"}}]}\n\n');
+      }
+      if (fault === "cancel") active.started.resolve();
+      return;
+    }
     if (fault === "stream") {
       res.writeHead(200, { "content-type": "text/event-stream" });
       res.write('data: {"choices":[{"index":0,"delta":{"content":"partial"}}]}\n\n');
@@ -37,21 +48,24 @@ export async function recovery({ base, cookie, post, echo, echoCount }) {
   }
   const model = "primary/synthetic";
   const combo = "readiness-fallback";
-  async function request(target = combo, stream = false) {
+  async function request(target = combo, stream = false, signal) {
     const id = "recovery-" + ++serial;
     const before = primaryCalls;
     const echoes = echoCount();
     const response = await fetch(base + "/v1/chat/completions", {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
-      signal: AbortSignal.timeout(5000),
+      signal: signal || AbortSignal.timeout(fault === "timeout" ? 145000 : 5000),
       redirect: "error",
       body: JSON.stringify({ model: target, stream, messages: [{ role: "user", content: id }] }),
     });
     let text = "",
       aborted = false;
     try {
-      for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) text += chunk;
+      for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+        text += chunk;
+        if (fault === "cancel-sse" && text.includes("partial")) pending.started.resolve();
+      }
     } catch (error) {
       if (fault !== "stream" || error.name !== "TypeError") throw error;
       aborted = true;
@@ -77,6 +91,34 @@ export async function recovery({ base, cookie, post, echo, echoCount }) {
     assert.equal(result.status, 200, result.text);
     assert.equal(result.echoes, 1, "Expected one successful provider call");
     assert.equal(result.calls, calls, "Unexpected primary request count");
+  }
+  async function cancel(stream) {
+    fault = stream ? "cancel-sse" : "cancel";
+    pending = { started: Promise.withResolvers(), closed: Promise.withResolvers() };
+    const aborted = new AbortController();
+    const calls = primaryCalls,
+      echoes = echoCount();
+    const deadline = AbortSignal.timeout(5000);
+    const result = request(combo, stream, AbortSignal.any([aborted.signal, deadline]));
+    const failure = result.catch((error) => error);
+    await Promise.race([
+      pending.started.promise,
+      failure.then((error) => {
+        throw error;
+      }),
+    ]);
+    aborted.abort();
+    assert.equal((await failure).name, "AbortError");
+    await Promise.race([
+      pending.closed.promise,
+      once(deadline, "abort").then(() => {
+        throw new Error("Upstream connection survived client cancellation");
+      }),
+    ]);
+    assert.equal(primaryCalls, calls + 1);
+    assert.equal(echoCount(), echoes, "Cancellation replayed a request on the reserve");
+    fault = "healthy";
+    await verify(1, stream);
   }
   const report = {};
   try {
@@ -147,6 +189,37 @@ export async function recovery({ base, cookie, post, echo, echoCount }) {
     console.log("Rate-limit fallback and recovery passed");
 
     await post("/api/rate-limits", { connectionId: connection.id, enabled: false });
+    await cancel(false);
+    await cancel(true);
+    report.cancelled = ["before-headers", "during-sse"];
+    console.log("Client cancellation closed both upstream requests without replay");
+    for (const code of [500, 429]) {
+      fault = code;
+      await verify(1);
+      fault = "healthy";
+      await verify(1);
+    }
+    report.fallback = [500, 429];
+    console.log("Same-request fallback after HTTP 500 and 429 passed");
+    if (includeTimeout) {
+      fault = "timeout";
+      pending = { started: Promise.withResolvers(), closed: Promise.withResolvers() };
+      const start = performance.now();
+      console.log("Waiting for the native 120-second read timeout");
+      await verify(1);
+      const elapsedMs = Math.round(performance.now() - start);
+      assert(elapsedMs >= 119000 && elapsedMs < 145000, "Unexpected read timeout");
+      await Promise.race([
+        pending.closed.promise,
+        delay(3000, null, { ref: false }).then(() => {
+          throw new Error("Timed out provider still connected");
+        }),
+      ]);
+      fault = "healthy";
+      await verify(1);
+      report.timeout = { elapsedMs, fallback: true, resumed: true };
+      console.log("Read timeout fallback and recovery passed", elapsedMs);
+    }
     fault = 503;
     for (let i = 0; i < 12; i++) {
       if (i === 11) await delay((1600 - (Date.now() % 1000)) % 1000);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { stat, statfs } from "node:fs/promises";
+import { readdir, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -11,7 +11,17 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const mib = (bytes) => Number((bytes / 2 ** 20).toFixed(2));
 
-export async function snapshot(pid, home) {
+export async function descriptors(pid) {
+  if (process.platform === "linux") return (await readdir("/proc/" + pid + "/fd")).length;
+  const { stdout } = await run("lsof", ["-nP", "-a", "-p", String(pid), "-Ff"], { timeout: 4000 });
+  // Exclude mappings and pseudo-descriptors such as cwd and txt.
+  const count = stdout.match(/^f[0-9]+$/gm)?.length;
+  assert(count, "Cannot sample numeric file descriptors");
+  return count;
+}
+
+export async function snapshot(pid, home, withFds = false) {
+  const fds = withFds ? await descriptors(pid) : undefined;
   const { stdout } = await run("ps", ["-p", String(pid), "-o", "rss=,time="]);
   const [kb, clock] = stdout.trim().split(/\s+/);
   const cpu = clock.split(":").reduce((total, unit) => total * 60 + Number(unit), 0);
@@ -26,6 +36,7 @@ export async function snapshot(pid, home) {
   return {
     time: performance.now(),
     cpu,
+    ...(withFds && { fds, freeMiB: mib(fs.bavail * fs.bsize) }),
     rssMiB: mib(Number(kb) * 1024),
     sqliteMiB: mib((await stat(db)).size + wal.size),
   };
@@ -33,13 +44,15 @@ export async function snapshot(pid, home) {
 
 export async function monitor(pid, home, runner, start, intervalMs = 5000) {
   let peak = start.rssMiB;
+  let peakFds = start.fds;
   let previous = start;
   let integral = 0;
   const done = once(runner, "exit");
   try {
     while (true) {
       const event = await Promise.race([done, delay(intervalMs, null, { ref: false })]);
-      const end = await snapshot(pid, home);
+      const end = await snapshot(pid, home, start.fds !== undefined);
+      if (end.fds !== undefined) peakFds = Math.max(peakFds, end.fds);
       peak = Math.max(peak, end.rssMiB);
       integral += ((end.time - previous.time) * (end.rssMiB + previous.rssMiB)) / 2;
       previous = end;
@@ -50,7 +63,8 @@ export async function monitor(pid, home, runner, start, intervalMs = 5000) {
         return {
           seconds: Number(seconds.toFixed(2)),
           cpuPct: Number(((cpuSeconds * 100) / seconds).toFixed(2)),
-          ...(intervalMs < 5000 && {
+          ...(end.fds !== undefined && { fds: end.fds, peakFds, freeMiB: end.freeMiB }),
+          ...((intervalMs < 5000 || end.fds !== undefined) && {
             cpuSeconds: Number(cpuSeconds.toFixed(3)),
             startMiB: start.rssMiB,
             meanMiB: Number((integral / (end.time - start.time)).toFixed(2)),

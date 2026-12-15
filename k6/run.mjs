@@ -14,7 +14,9 @@ import { largestTables, leakCheck, monitor, snapshot } from "./resources.mjs";
 import { seedHistory, verifyHistory } from "./retention.mjs";
 import { recovery } from "./recovery.mjs";
 import { clientReport } from "./client-report.mjs";
+import { overnightPlan, runOvernight, verifyAccounting } from "./overnight.mjs";
 
+const overnight = overnightPlan(process.argv.slice(2));
 const chatOnly = process.argv[2] === "chat";
 const fixed = process.argv[2] === "fixed-rate";
 const concurrency = fixed || process.argv[2] === "concurrency";
@@ -26,11 +28,18 @@ const random = () => randomBytes(32).toString("hex");
 const password = random();
 const suite = process.argv[2] || "load";
 const reverse = suite === "capacity-reverse";
-const mode = reverse ? "capacity" : suite === "paired" ? "load" : suite;
+const mode =
+  suite === "recovery-timeout"
+    ? "recovery"
+    : reverse
+      ? "capacity"
+      : suite === "paired"
+        ? "load"
+        : suite;
 const clientsRun = suite === "clients" || suite === "clients-pilot";
 const bursts = suite === "clients-pilot" ? 3 : 30;
 const measured = ["pilot", "endurance", "capacity", "retention"].includes(mode);
-const rustOnly = concurrency || measured || chatOnly || mode === "recovery";
+const rustOnly = !!overnight || concurrency || measured || chatOnly || mode === "recovery";
 assert(rustOnly || clientsRun || ["smoke", "load", "stress", "soak", "first-text"].includes(mode));
 const levels = suite === "clients-pilot" ? [8] : [1, 8, 32, 64, 128];
 const rounds = clientsRun ? levels.length : ["paired", "first-text"].includes(suite) ? 3 : 1;
@@ -141,18 +150,32 @@ async function bench(name, trial) {
     ])
       if (process.env[key]) env[key] = process.env[key];
   }
+  // Avoid expiring cache rows during the accounting check.
+  if (overnight) env.SEMANTIC_CACHE_TTL_MS = String(12 * 3600 * 1000);
   const ts = name === "ts";
-  const child = spawn(ts ? process.execPath : binary, ts ? [server] : ["--server"], {
-    cwd: tmp,
-    env,
-    stdio: process.env.BENCH_DEBUG ? "inherit" : "ignore",
-  });
-  if (concurrency && process.env.BENCH_DEBUG) console.log("Router PID", child.pid);
-  const done = once(child, "exit");
-  try {
+  const controller = new AbortController();
+  const { signal } = controller;
+  function interrupt() {
+    controller.abort();
+  }
+  if (overnight) {
+    process.on("SIGINT", interrupt);
+    process.on("SIGTERM", interrupt);
+  }
+  let child, done;
+  async function launch() {
+    signal.throwIfAborted();
+    child = spawn(ts ? process.execPath : binary, ts ? [server] : ["--server"], {
+      cwd: tmp,
+      env,
+      stdio: process.env.BENCH_DEBUG ? "inherit" : "ignore",
+    });
+    if ((concurrency || overnight) && process.env.BENCH_DEBUG) console.log("Router PID", child.pid);
+    done = once(child, "exit");
     let ready = false;
     for (let i = 0; i < 120; i++) {
-      if (child.exitCode !== null) break;
+      signal.throwIfAborted();
+      if (child.exitCode !== null || child.signalCode) break;
       const r = await fetch(base + "/api/settings/require-login", {
         signal: AbortSignal.timeout(3000),
       }).catch(() => null);
@@ -163,11 +186,14 @@ async function bench(name, trial) {
       await delay(150);
     }
     assert(ready, name + " not ready");
+  }
+  try {
+    await launch();
     let cookie = "";
 
-    async function post(path, data) {
+    async function post(path, data, method = "POST") {
       const r = await fetch(base + path, {
-        method: "POST",
+        method,
         headers: { cookie, "content-type": "application/json" },
         body: JSON.stringify(data),
       });
@@ -190,11 +216,19 @@ async function bench(name, trial) {
       name: "Mock",
       apiKey: "test-only",
     });
+    let billingKey;
+    if (overnight) {
+      await post("/api/pricing", { bench: { synthetic: { input: 3, output: 13 } } }, "PATCH");
+      ({ key: billingKey } = await post("/api/keys", { name: "overnight-fixture" }));
+      assert(billingKey, "Missing synthetic API key");
+    }
     async function profile(scenario, clients, phase, window) {
       const result = join(tmp, "metrics.json");
       await rm(result, { force: true });
       const before = hits;
-      const start = window || phase === "clients" ? await snapshot(child.pid, tmp) : null;
+      const start =
+        window || phase === "clients" ? await snapshot(child.pid, tmp, !!overnight) : null;
+      signal.throwIfAborted();
       const runner = spawn(
         process.env.K6_BIN || "k6",
         [
@@ -209,30 +243,38 @@ async function bench(name, trial) {
             HOME: tmp,
             MODE: phase === "warmup" ? "smoke" : phase === "clients" ? "load" : phase,
             ROUNDS: String(bursts),
-            PHASE: random().slice(0, 8),
+            PHASE: overnight ? random() : random().slice(0, 8),
             COUNT: String(clients * 3),
             CLIENTS: String(clients),
             BASE: base,
             COOKIE: cookie,
+            ...(billingKey && { BILLING_KEY: billingKey }),
             CASE: scenario,
             RESULT: result,
           },
           stdio: "inherit",
         }
       );
+      const cancel = () => runner.kill();
+      signal.addEventListener("abort", cancel, { once: true });
       let resources;
-      if (start)
-        resources = await monitor(
-          child.pid,
-          tmp,
-          runner,
-          start,
-          phase === "clients" || concurrency ? 500 : 5000
-        );
-      else {
-        const [exit] = await once(runner, "exit");
-        assert.equal(exit, 0, name + " " + scenario + " " + clients + " " + phase);
+      try {
+        if (start)
+          resources = await monitor(
+            child.pid,
+            tmp,
+            runner,
+            start,
+            phase === "clients" || concurrency || mode === "overnight-pilot" ? 500 : 5000
+          );
+        else {
+          const [exit] = await once(runner, "exit");
+          assert.equal(exit, 0, name + " " + scenario + " " + clients + " " + phase);
+        }
+      } finally {
+        signal.removeEventListener("abort", cancel);
       }
+      signal.throwIfAborted();
       const metrics = JSON.parse(await readFile(result, "utf8"));
       const requests = metrics.http_reqs.count;
       assert(requests > 0);
@@ -265,6 +307,7 @@ async function bench(name, trial) {
       const row = {
         name,
         ...(window && { window, resources, operations }),
+        ...(overnight && { finished: new Date().toISOString() }),
         ...(rounds > 1 && { trial }),
         scenario,
         clients: phase === "stress" ? "1-32" : clients,
@@ -289,7 +332,7 @@ async function bench(name, trial) {
         await delay(5000);
         row.idleMiB = (await snapshot(child.pid, tmp)).rssMiB;
       }
-      if (phase === mode || phase === "clients") {
+      if (phase === mode || phase === "clients" || (overnight && window)) {
         results.push(row);
         console.log(JSON.stringify(row));
       }
@@ -303,13 +346,40 @@ async function bench(name, trial) {
       (await limits.json()).connections.find((c) => c.connectionId === connection.id)?.enabled,
       false
     );
+    const verify = () => verifyAccounting(tmp, hits, chatHits);
+    if (overnight) {
+      await runOvernight({
+        plan: overnight,
+        home: tmp,
+        pid: child.pid,
+        hitCount: () => hits,
+        windows: results,
+        signal,
+        profile,
+        verify,
+        async restart() {
+          assert(child.kill("SIGKILL"), "Rust server exited before restart");
+          const [, reason] = await done;
+          assert.equal(reason, "SIGKILL");
+          await launch();
+        },
+      });
+      return;
+    }
     if (clientsRun) {
       await profile("mixed", 8, "smoke");
       await profile("mixed", levels[trial - 1], "clients");
       return;
     }
     if (mode === "recovery") {
-      const result = await recovery({ base, cookie, post, echo, echoCount: () => hits });
+      const result = await recovery({
+        base,
+        cookie,
+        post,
+        echo,
+        echoCount: () => hits,
+        includeTimeout: suite === "recovery-timeout",
+      });
       assert.equal(wrong, 0);
       results.push(result);
       console.log(JSON.stringify(result));
@@ -321,51 +391,14 @@ async function bench(name, trial) {
       await profile("mixed", 8, "smoke");
       await profile("mixed", clients, fixed ? "fixed-pilot" : "pilot");
       await profile("mixed", clients, mode, 1);
-      const { DatabaseSync } = await import("node:sqlite");
-      const db = new DatabaseSync(join(tmp, "data/storage.sqlite"), { readOnly: true });
-      try {
-        // Count the warmup and smoke traffic too. A fast reply with missing
-        // accounting, duplicate retries or a lost conversation fails the run.
-        for (const table of [
-          "usage_history",
-          "native_cost",
-          "call_logs",
-          "native_route_events",
-          "agentic_conversations",
-          "conversation_turn_nodes",
-        ]) {
-          const { n } = db.prepare("SELECT count(*) n FROM " + table).get();
-          assert.equal(n, hits, table);
-        }
-        const { input, output } = db
-          .prepare("SELECT sum(tokens_input) input,sum(tokens_output) output FROM usage_history")
-          .get();
-        // Every non-streaming prompt is unique. Cache errors can otherwise
-        // be invisible in the response and even in the usage ledger.
-        const cache = db
-          .prepare(
-            "SELECT hits,misses,evictions,(SELECT count(*) FROM semantic_cache) AS entries FROM native_cache_stats WHERE id=1"
-          )
-          .get();
-        assert.equal(cache.hits, 0);
-        assert.equal(cache.misses, chatHits, "cache lookups");
-        assert.equal(cache.entries + cache.evictions, chatHits, "cache saves");
-        results.at(-1).cacheWritesIncludingWarmup = chatHits;
-        assert.equal(input, hits * 8);
-        assert.equal(output, hits * 2);
-        assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
-        assert.equal(db.prepare("PRAGMA quick_check").get().quick_check, "ok");
-        results.at(-1).accountedIncludingWarmup = hits;
-        if (fixed) {
-          const row = results.at(-1);
-          // Allow a single iteration at the end boundary.
-          assert(Math.abs(row.requests - 15000) <= 1, "Missed fixed-rate target");
-          for (const op of Object.values(row.operations)) assert(Math.abs(op.requests - 5000) <= 1);
-          row.scenario = "mixed-fixed-rate";
-          row.targetRps = 1500;
-        }
-      } finally {
-        db.close();
+      Object.assign(results.at(-1), await verify());
+      if (fixed) {
+        const row = results.at(-1);
+        // Allow a single iteration at the end boundary.
+        assert(Math.abs(row.requests - 15000) <= 1, "Missed fixed-rate target");
+        for (const op of Object.values(row.operations)) assert(Math.abs(op.requests - 5000) <= 1);
+        row.scenario = "mixed-fixed-rate";
+        row.targetRps = 1500;
       }
       return;
     }
@@ -429,7 +462,11 @@ async function bench(name, trial) {
       }
     }
   } finally {
-    if (child.exitCode === null && !child.signalCode) {
+    if (overnight) {
+      process.off("SIGINT", interrupt);
+      process.off("SIGTERM", interrupt);
+    }
+    if (child && child.exitCode === null && !child.signalCode) {
       child.kill();
       const timer = setTimeout(() => child.kill("SIGKILL"), 3500);
       await done;
@@ -446,7 +483,8 @@ try {
     for (const name of rustOnly ? ["rust"] : order) await bench(name, trial);
   }
   if (clientsRun) await writeFile("target/perf-" + suite + ".html", clientReport(results));
-  await writeFile("target/perf-" + suite + ".json", JSON.stringify(results, null, 2) + "\n");
+  if (!overnight)
+    await writeFile("target/perf-" + suite + ".json", JSON.stringify(results, null, 2) + "\n");
 } finally {
   mock.closeAllConnections();
   mock.close();
