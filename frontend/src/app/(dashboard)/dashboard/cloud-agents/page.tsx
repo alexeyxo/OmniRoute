@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { useState, useEffect, useCallback, useId } from "react";
 import Icon from "@/shared/components/Icon";
 import { Spinner } from "@/shared/components/Loading";
@@ -112,6 +114,7 @@ function formatDuration(start: string, end: string) {
 // ── Component ────────────────────────────────────────────────────────────────
 
 export default function CloudAgentsPage() {
+  const router = useRouter();
   const locale = useLocale();
   const [activeTab, setActiveTab] = useState<TabId>("tasks");
   const t = useTranslations("cloudAgents");
@@ -808,7 +811,7 @@ export default function CloudAgentsPage() {
                     variant="secondary"
                     size="sm"
                     onClick={() => {
-                      window.location.href = "/dashboard/providers?section=cloudagent";
+                      router.push("/dashboard/providers?section=cloudagent");
                     }}
                   >
                     <Icon name="settings" size={14} className="mr-1" />

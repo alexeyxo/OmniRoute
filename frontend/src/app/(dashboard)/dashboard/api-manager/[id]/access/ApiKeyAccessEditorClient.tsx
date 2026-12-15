@@ -1,5 +1,6 @@
 "use client";
 
+import { guardDashboardEdits } from "@/shared/utils/dashboardNavigation";
 import Icon from "@/shared/components/Icon";
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -174,6 +175,7 @@ function useAccessNavigationGuard(isDirty: boolean, t: ReturnType<typeof useTran
   const router = useRouter();
   const { requestConfirm, confirmDialog } = useConfirmDialog();
   // Dirty navigation guard (browser close / reload)
+  useEffect(() => guardDashboardEdits(() => isDirty), [isDirty]);
   useEffect(() => {
     if (!isDirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -196,7 +198,7 @@ function useAccessNavigationGuard(isDirty: boolean, t: ReturnType<typeof useTran
       e.stopPropagation();
       const destination = `${anchor.pathname}${anchor.search}${anchor.hash}`;
       void requestConfirm(t("unsavedChangesWarning")).then((ok) => {
-        if (ok) router.push(destination);
+        if (ok) router.push(destination, { confirmed: true });
       });
     };
     document.addEventListener("click", handleDocumentClick, true);

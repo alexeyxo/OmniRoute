@@ -1,5 +1,6 @@
 "use client";
 
+import { guardDashboardEdits } from "@/shared/utils/dashboardNavigation";
 import { Disclosure, DisclosureContent, DisclosureTrigger } from "@omniroute/ui-kit/disclosure";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -246,6 +247,7 @@ export default function ReasoningRoutingRules({
     if (dirty) setConfirmation({ action, message: e("discard") });
     else action();
   };
+  useEffect(() => guardDashboardEdits(() => dirty), [dirty]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {

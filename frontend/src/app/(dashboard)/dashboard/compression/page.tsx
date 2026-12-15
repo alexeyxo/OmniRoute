@@ -9,6 +9,6 @@ export async function generateMetadata() {
   };
 }
 
-export default function CompressionPage() {
+export default async function CompressionPage() {
   redirect("/dashboard/context/caveman");
 }

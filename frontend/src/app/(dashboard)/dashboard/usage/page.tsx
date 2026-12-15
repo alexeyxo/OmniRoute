@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
-export default function UsageRedirectPage() {
+export default async function UsageRedirectPage() {
   redirect("/dashboard/logs");
 }

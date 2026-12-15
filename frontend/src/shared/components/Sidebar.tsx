@@ -540,7 +540,6 @@ export default function Sidebar({ isMacElectron = false }: SidebarProps) {
           ) : (
             <Link
               href={item.href}
-              prefetch={false}
               aria-label={collapsed ? item.label : undefined}
               title={title}
             >
@@ -620,7 +619,6 @@ export default function Sidebar({ isMacElectron = false }: SidebarProps) {
         <div className={cn("flex items-center gap-2", collapsed && "flex-col")}>
           <Link
             href="/home"
-            prefetch={false}
             aria-label={collapsed ? brandName : undefined}
             title={`${brandName} v${APP_CONFIG.version}`}
             className={cn(

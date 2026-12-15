@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -185,6 +187,7 @@ export default function MediaProviderPageClient({
   hasFree,
   freeNote,
 }: MediaProviderPageClientProps) {
+  const router = useRouter();
   const t = useTranslations("media");
   const [connections, setConnections] = useState<Connection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -253,7 +256,7 @@ export default function MediaProviderPageClient({
               size="sm"
               icon="add"
               onClick={() => {
-                window.location.href = `/dashboard/providers/${providerId}`;
+                router.push(`/dashboard/providers/${providerId}`);
               }}
             >
               {t("addConnection")}
@@ -269,7 +272,7 @@ export default function MediaProviderPageClient({
             title={t("noConnections")}
             actionLabel={t("addConnection")}
             onAction={() => {
-              window.location.href = `/dashboard/providers/${providerId}`;
+              router.push(`/dashboard/providers/${providerId}`);
             }}
           />
         ) : (

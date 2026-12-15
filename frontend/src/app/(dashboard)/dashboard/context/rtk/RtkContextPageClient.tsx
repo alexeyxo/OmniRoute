@@ -1,5 +1,6 @@
 "use client";
 
+import { guardDashboardEdits } from "@/shared/utils/dashboardNavigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Alert } from "@omniroute/ui-kit/alert";
@@ -243,6 +244,7 @@ export default function RtkContextPageClient() {
     };
   }, []);
 
+  useEffect(() => guardDashboardEdits(() => queuedRef.current.length > 0 || draftsRef.current > 0), []);
   useEffect(() => {
     // A save still queued, or a number typed but not committed, would be lost by closing the
     // tab, so the browser asks first; it renders its own prompt.
