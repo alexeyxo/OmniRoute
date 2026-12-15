@@ -1,0 +1,133 @@
+[
+  {
+    "name": "rust",
+    "window": 1,
+    "resources": {
+      "seconds": 20.14,
+      "cpuPct": 16.29,
+      "rssMiB": 61.64,
+      "peakMiB": 61.64,
+      "sqliteMiB": 104.55
+    },
+    "operations": {
+      "chat": {
+        "requests": 1045,
+        "p95Ms": 14.492,
+        "p99Ms": 21.019
+      },
+      "sse": {
+        "requests": 1045,
+        "p95Ms": 11.861,
+        "p99Ms": 14.033
+      },
+      "settings": {
+        "requests": 1046,
+        "p95Ms": 4.922,
+        "p99Ms": 6.937
+      }
+    },
+    "scenario": "mixed",
+    "clients": 32,
+    "requests": 3136,
+    "failed": 0,
+    "upstream": 2090,
+    "rps": 155.919,
+    "medianMs": 3.5,
+    "p95Ms": 12.299,
+    "p99Ms": 15.85,
+    "dropped": 0,
+    "meanBytes": 1723.915
+  },
+  {
+    "name": "rust",
+    "window": 2,
+    "resources": {
+      "seconds": 20.18,
+      "cpuPct": 23.99,
+      "rssMiB": 55.86,
+      "peakMiB": 71.44,
+      "sqliteMiB": 16.95
+    },
+    "operations": {
+      "chat": {
+        "requests": 1045,
+        "p95Ms": 17.452,
+        "p99Ms": 21.851
+      },
+      "sse": {
+        "requests": 1045,
+        "p95Ms": 14.229,
+        "p99Ms": 18.033
+      },
+      "settings": {
+        "requests": 1040,
+        "p95Ms": 7.538,
+        "p99Ms": 13.095
+      }
+    },
+    "scenario": "mixed",
+    "clients": 32,
+    "requests": 3130,
+    "failed": 0,
+    "upstream": 2090,
+    "rps": 155.354,
+    "medianMs": 3.535,
+    "p95Ms": 14.37,
+    "p99Ms": 19.507,
+    "dropped": 0,
+    "meanBytes": 1723.441
+  },
+  {
+    "name": "rust",
+    "window": 3,
+    "resources": {
+      "seconds": 20.23,
+      "cpuPct": 18.79,
+      "rssMiB": 56.5,
+      "peakMiB": 56.5,
+      "sqliteMiB": 22.32
+    },
+    "operations": {
+      "chat": {
+        "requests": 1045,
+        "p95Ms": 17.994,
+        "p99Ms": 24.679
+      },
+      "sse": {
+        "requests": 1045,
+        "p95Ms": 13.999,
+        "p99Ms": 21.534
+      },
+      "settings": {
+        "requests": 1041,
+        "p95Ms": 5.998,
+        "p99Ms": 10.701
+      }
+    },
+    "scenario": "mixed",
+    "clients": 32,
+    "requests": 3131,
+    "failed": 0,
+    "upstream": 2090,
+    "rps": 155.024,
+    "medianMs": 3.674,
+    "p95Ms": 14.564,
+    "p99Ms": 21.599,
+    "dropped": 0,
+    "meanBytes": 1724.169,
+    "maintenance": {
+      "artifactsRemoved": 0,
+      "errors": [],
+      "finishedAt": "2026-12-15T07:52:22.433Z",
+      "liveBytesAfter": 11780096,
+      "liveBytesBefore": 107728896,
+      "reclaimedPages": 23396,
+      "rows": {
+        "agentic_conversations": 50000,
+        "call_logs": 50000,
+        "conversation_turn_nodes": 50000,
+        "usage_history": 50000
+      }
+    }
+  }
+]

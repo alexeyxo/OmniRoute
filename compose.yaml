@@ -1,0 +1,36 @@
+services:
+  omniroute:
+    image: ${OMNIROUTE_IMAGE:-ghcr.io/alexeyxo/omniroute:main}
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 60s
+    ports:
+      - "127.0.0.1:${OMNIROUTE_PORT:-20128}:20128"
+    volumes:
+      - state:/var/lib/omniroute
+    environment:
+      INITIAL_PASSWORD: ${INITIAL_PASSWORD:?Set INITIAL_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:?Set STORAGE_ENCRYPTION_KEY}
+      API_KEY_SECRET: ${API_KEY_SECRET:?Set API_KEY_SECRET}
+      OMNIROUTE_SQLITE_READERS: ${OMNIROUTE_SQLITE_READERS:-2}
+      OMNIROUTE_SQLITE_BATCH_SIZE: ${OMNIROUTE_SQLITE_BATCH_SIZE:-16}
+      OMNIROUTE_SQLITE_MEMSTATUS: ${OMNIROUTE_SQLITE_MEMSTATUS:-0}
+      CALL_LOGS_TABLE_MAX_ROWS: ${CALL_LOGS_TABLE_MAX_ROWS:-100000}
+      OMNIROUTE_DB_MAX_MIB: ${OMNIROUTE_DB_MAX_MIB:-2048}
+      OPENROUTER_PROVIDER_STATS_ENABLED: ${OPENROUTER_PROVIDER_STATS_ENABLED:-false}
+      ARENA_ELO_SYNC_ENABLED: ${ARENA_ELO_SYNC_ENABLED:-false}
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  state:
+    name: ${OMNIROUTE_VOLUME:-${COMPOSE_PROJECT_NAME}_state}

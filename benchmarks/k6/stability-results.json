@@ -1,0 +1,210 @@
+{
+  "server": "3bdf481b49",
+  "sha256": "bfab95a26eee5d65a956a45342dec3ca2cf8f0b3280146861aadaa56316c27ae",
+  "provider": "loopback",
+  "overnightRun": false,
+  "pilot": {
+    "started": "2026-12-15T09:37:10.934Z",
+    "status": "passed",
+    "plan": {
+      "windows": 2,
+      "seconds": 5
+    },
+    "clients": 32,
+    "windows": [
+      {
+        "name": "rust",
+        "window": 1,
+        "resources": {
+          "seconds": 5.22,
+          "cpuPct": 15.71,
+          "fds": 44,
+          "peakFds": 78,
+          "freeMiB": 221418.53,
+          "cpuSeconds": 0.82,
+          "startMiB": 54.44,
+          "meanMiB": 57.64,
+          "rssMiB": 59.16,
+          "peakMiB": 59.16,
+          "sqliteMiB": 20.27
+        },
+        "operations": {
+          "chat": {
+            "requests": 266,
+            "p95Ms": 18.025,
+            "p99Ms": 19.563
+          },
+          "sse": {
+            "requests": 267,
+            "p95Ms": 14.697,
+            "p99Ms": 15.953
+          },
+          "settings": {
+            "requests": 267,
+            "p95Ms": 1.002,
+            "p99Ms": 1.176
+          }
+        },
+        "finished": "2026-12-15T09:37:16.223Z",
+        "scenario": "mixed",
+        "clients": 32,
+        "requests": 800,
+        "failed": 0,
+        "upstream": 533,
+        "rps": 154.527,
+        "medianMs": 4.741,
+        "p95Ms": 15.888,
+        "p99Ms": 18.517,
+        "dropped": 0,
+        "meanBytes": 1747.072
+      },
+      {
+        "name": "rust",
+        "window": 2,
+        "resources": {
+          "seconds": 5.27,
+          "cpuPct": 18.02,
+          "fds": 43,
+          "peakFds": 76,
+          "freeMiB": 221416.39,
+          "cpuSeconds": 0.95,
+          "startMiB": 59.16,
+          "meanMiB": 60.66,
+          "rssMiB": 61.94,
+          "peakMiB": 61.94,
+          "sqliteMiB": 22.18
+        },
+        "operations": {
+          "chat": {
+            "requests": 266,
+            "p95Ms": 22.405,
+            "p99Ms": 23.835
+          },
+          "sse": {
+            "requests": 267,
+            "p95Ms": 18.17,
+            "p99Ms": 20.296
+          },
+          "settings": {
+            "requests": 267,
+            "p95Ms": 1.08,
+            "p99Ms": 2.583
+          }
+        },
+        "finished": "2026-12-15T09:37:21.517Z",
+        "scenario": "mixed",
+        "clients": 32,
+        "requests": 800,
+        "failed": 0,
+        "upstream": 533,
+        "rps": 153.374,
+        "medianMs": 6.111,
+        "p95Ms": 20.406,
+        "p99Ms": 22.875,
+        "dropped": 0,
+        "meanBytes": 1765.832
+      }
+    ],
+    "trend": {
+      "windowsPerGroup": 1,
+      "cpuPct": {
+        "first": 15.71,
+        "last": 18.02,
+        "delta": 2.31
+      },
+      "meanMiB": {
+        "first": 57.64,
+        "last": 60.66,
+        "delta": 3.02
+      },
+      "fds": {
+        "first": 44,
+        "last": 43,
+        "delta": -1
+      },
+      "sqliteMiB": {
+        "first": 20.27,
+        "last": 22.18,
+        "delta": 1.91
+      },
+      "peakFds": 78,
+      "peakMiB": 61.94
+    },
+    "updated": "2026-12-15T09:37:29.037Z",
+    "requests": 1600,
+    "baseline": {
+      "rssMiB": 54.44,
+      "sqliteMiB": 4.92,
+      "fds": 31
+    },
+    "idle": {
+      "fds": 43,
+      "freeMiB": 221416.38,
+      "rssMiB": 61.94,
+      "sqliteMiB": 22.18,
+      "leaks": {
+        "available": true,
+        "blocks": 0,
+        "bytes": 0
+      },
+      "tablesMiB": {
+        "call_logs": 0.93,
+        "conversation_turn_nodes": 0.79,
+        "agentic_conversations": 0.59,
+        "usage_history": 0.54,
+        "request_cost_ledger": 0.41
+      }
+    },
+    "beforeRestart": {
+      "hits": 1086,
+      "microUsd": 54300
+    },
+    "afterRestart": {
+      "hits": 1086,
+      "microUsd": 54300
+    },
+    "recovery": {
+      "accountedIncludingWarmup": 1104,
+      "cacheWritesIncludingWarmup": 551
+    },
+    "afterProbe": {
+      "hits": 1104,
+      "microUsd": 55200
+    }
+  },
+  "providerRecovery": {
+    "offline": {
+      "direct": 502,
+      "fallback": ["chat", "sse"],
+      "resumed": true
+    },
+    "interruptedStream": {
+      "aborted": true,
+      "resumed": true
+    },
+    "rateLimit": {
+      "retryAfterSeconds": 2,
+      "stillLimitedMs": 1654,
+      "confirmedAfterMs": 2159
+    },
+    "cancelled": ["before-headers", "during-sse"],
+    "fallback": [500, 429],
+    "timeout": {
+      "elapsedMs": 120007,
+      "fallback": true,
+      "resumed": true
+    },
+    "breaker": {
+      "failures": 12,
+      "stillOpenMs": 29509,
+      "confirmedAfterMs": 30175
+    }
+  },
+  "proxyRotation": {
+    "clients": 32,
+    "waves": 32,
+    "requests": 1024,
+    "successesByProxy": [512, 512],
+    "directRequests": 0
+  }
+}

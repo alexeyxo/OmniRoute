@@ -1,0 +1,1749 @@
+{
+  "copilot": {
+    "help": "## OmniRoute Copilot — Available commands\n\n### Configuration\n- \"List the providers\" → `listProviders`\n- \"List my combos\" → `listCombos`\n- \"Create a combo...\" → `createCombo` (I'll ask you for details)\n- \"List the API keys\" → `listApiKeys`\n- \"Create an API key for development\" → `createApiKey`\n- \"Revoke the key abc123\" → `revokeApiKey`\n- \"List the groups\" → `listKeyGroups`\n\n### CodeGraph (investigate code)\n- \"Search for the handleChatCore function\" → `searchCodeGraph`\n- \"Who calls sanitizeMessage?\" → `findCallers`\n- \"What functions are in combo.ts?\" → `getFileContext`\n- \"List the indexed files\" → `listCodeGraphFiles`\n\n### CLI\n- \"CLI health\" → runs `omniroute health`\n- \"CLI list-combos\" → runs `omniroute list-combos`\n- \"CLI set-budget 10\" → runs `omniroute set-budget 10`\n\n### Knowledge\n- \"How does OmniRoute work?\" → explains the architecture\n- \"What are combos?\" → explains routing\n- \"How do I debug an error?\" → troubleshooting\n\n### Available tools:\n\n- **listProviders**: List all configured provider connections, optionally filtered by type (apikey, oauth, local, free)\n- **listCombos**: List all configured combos with their strategy and target count\n- **createCombo**: Create a new routing combo with specified targets\n- **listApiKeys**: List all API keys with their status and scope\n- **createApiKey**: Create a new API key with optional scopes\n- **revokeApiKey**: Revoke an API key by ID\n- **listKeyGroups**: List all API key groups with their model permissions\n- **searchCodeGraph**: Search for symbols in the OmniRoute codebase by name (functions, classes, types, variables). Use this to understand how the app works internally.\n- **findCallers**: Find all code that calls or references a specific function/symbol. Useful for impact analysis — 'what would break if I changed X?'\n- **findCallees**: Find all functions/symbols that a specific function calls. Useful for understanding dependencies and code flow within OmniRoute.\n- **getFileContext**: Get all symbols defined in a specific file. Useful to understand a file's exports and structure at a glance.\n- **listCodeGraphFiles**: List all files indexed by CodeGraph, optionally filtered by language. Tells you what parts of the codebase are available for analysis.\n- **codeGraphStats**: Get summary stats about the CodeGraph index: total nodes, edges, files, languages, and node kinds indexed.\n- **runOmniRouteCli**: Execute an 'omniroute' CLI command to configure or query the OmniRoute app. Gives complete control over the app — use for advanced operations not covered by other tools. Common commands: omniroute list-keys, omniroute switch-combo [id], omniroute set-budget 10, omniroute set-strategy [id] priority, omniroute health, omniroute mcp (starts MCP server), omniroute db-health, omniroute reset-password.",
+    "architecture": "## OmniRoute Architecture\n\nThe request pipeline flows through:\n1. **API Route** → CORS → Zod validation → Auth (optional)\n2. **Guardrails** → Prompt injection guard, PII masking\n3. **Pre-request Middleware Hooks** (NEW) — mutate routing decisions\n4. **Task-aware routing / Combo resolution** — picks the target\n5. **Cache check** — semantic/signature cache\n6. **Rate limit check**\n7. **Request translation** — OpenAI format → provider format\n8. **Executor** — build URL + headers, fetch with retry\n9. **Response translation** — provider format → client format\n10. **SSE stream or JSON response**\n\nThe data layer uses **SQLite** via 45+ domain modules in `src/lib/db/`.\nThe streaming engine lives in `open-sse/` (handlers, executors, translator).",
+    "routing": "## Combo Routing\n\nCombos chain multiple targets (provider+model) with a strategy:\n\n**14 strategies available:**\n- `priority`: Try targets in order, fall through on failure\n- `weighted`: Distribute load by weight\n- `round-robin`: Cycle through targets\n- `auto`: Intelligent selection (rules, cost, latency, eco, fast, LKGP)\n- `fill-first`: Fill capacity of first target\n- `cost-optimized`: Minimize cost\n- `context-optimized`: Maximize context window\n- `p2c`: Power of Two Choices\n- `random` / `strict-random`: Random selection\n- `least-used`: Load balance by usage\n- `reset-aware`: Account for API reset windows\n- `context-relay`: Relay context between models\n- `lkgp`: Last Known Good Provider\n\nUse `createCombo` tool or `runOmniRouteCli` to create them.",
+    "provider": "## Providers (212+)\n\nOmniRoute supports 212+ providers across categories:\n- **Free**: Qoder AI, Kiro AI\n- **OAuth** (14): Claude Code, Antigravity, Codex, GitHub Copilot, Cursor, Kimi Coding, Devin Desktop, etc.\n- **API Key** (120+): OpenAI, Anthropic, Gemini, DeepSeek, Groq, xAI, Mistral, etc.\n- **Self-Hosted** (8+): LM Studio, vLLM, Ollama, Triton, etc.\n- **Custom**: `openai-compatible-*` and `anthropic-compatible-*`\n\nUse `listProviders` to see your configured ones.",
+    "debug": "## Troubleshooting\n\n**Common issues:**\n\n1. **Provider returns errors**: Check credentials with the health API (`/api/monitoring/health`)\n2. **Combo targeting wrong provider**: Check strategy and targets with `listCombos`\n3. **Rate limiting**: Check circuit breaker state via health API\n4. **Auth errors**: Verify API key scopes with `listApiKeys`\n5. **DeepSeek 400 errors**: Likely `reasoning_content` stripping issue — fixed in schemaCoercion.ts\n\n**Use CodeGraph** to investigate specific code paths with `searchCodeGraph`.",
+    "codebase": "## Codebase Investigation\n\nI can use CodeGraph to explore the OmniRoute codebase. Just ask me:\n- \"Search for the handleChatCore function\"\n- \"Who calls sanitizeMessage?\"\n- \"What functions are in combo.ts?\"\n- \"Give me context for the chatCore.ts file\"\n- \"List the indexed TypeScript files\"\n\nUse these search terms naturally and I'll query the CodeGraph index.",
+    "unknown": "I understand you want help with OmniRoute.\n\n## OmniRoute Copilot — Available commands\n\n### Configuration\n- \"List the providers\" → `listProviders`\n- \"List my combos\" → `listCombos`\n- \"Create a combo...\" → `createCombo` (I'll ask you for details)\n- \"List the API keys\" → `listApiKeys`\n- \"Create an API key for development\" → `createApiKey`\n- \"Revoke the key abc123\" → `revokeApiKey`\n- \"List the groups\" → `listKeyGroups`\n\n### CodeGraph (investigate code)\n- \"Search for the handleChatCore function\" → `searchCodeGraph`\n- \"Who calls sanitizeMessage?\" → `findCallers`\n- \"What functions are in combo.ts?\" → `getFileContext`\n- \"List the indexed files\" → `listCodeGraphFiles`\n\n### CLI\n- \"CLI health\" → runs `omniroute health`\n- \"CLI list-combos\" → runs `omniroute list-combos`\n- \"CLI set-budget 10\" → runs `omniroute set-budget 10`\n\n### Knowledge\n- \"How does OmniRoute work?\" → explains the architecture\n- \"What are combos?\" → explains routing\n- \"How do I debug an error?\" → troubleshooting\n\n### Available tools:\n\n- **listProviders**: List all configured provider connections, optionally filtered by type (apikey, oauth, local, free)\n- **listCombos**: List all configured combos with their strategy and target count\n- **createCombo**: Create a new routing combo with specified targets\n- **listApiKeys**: List all API keys with their status and scope\n- **createApiKey**: Create a new API key with optional scopes\n- **revokeApiKey**: Revoke an API key by ID\n- **listKeyGroups**: List all API key groups with their model permissions\n- **searchCodeGraph**: Search for symbols in the OmniRoute codebase by name (functions, classes, types, variables). Use this to understand how the app works internally.\n- **findCallers**: Find all code that calls or references a specific function/symbol. Useful for impact analysis — 'what would break if I changed X?'\n- **findCallees**: Find all functions/symbols that a specific function calls. Useful for understanding dependencies and code flow within OmniRoute.\n- **getFileContext**: Get all symbols defined in a specific file. Useful to understand a file's exports and structure at a glance.\n- **listCodeGraphFiles**: List all files indexed by CodeGraph, optionally filtered by language. Tells you what parts of the codebase are available for analysis.\n- **codeGraphStats**: Get summary stats about the CodeGraph index: total nodes, edges, files, languages, and node kinds indexed.\n- **runOmniRouteCli**: Execute an 'omniroute' CLI command to configure or query the OmniRoute app. Gives complete control over the app — use for advanced operations not covered by other tools. Common commands: omniroute list-keys, omniroute switch-combo [id], omniroute set-budget 10, omniroute set-strategy [id] priority, omniroute health, omniroute mcp (starts MCP server), omniroute db-health, omniroute reset-password."
+  },
+  "quotaProviders": [
+    "antigravity",
+    "agy",
+    "kiro",
+    "amazon-q",
+    "github",
+    "codex",
+    "claude",
+    "anthropic",
+    "cursor",
+    "qoder",
+    "qwenwork",
+    "qwenwork-enterprise",
+    "kimi-coding",
+    "kimi-coding-apikey",
+    "glm",
+    "glm-cn",
+    "zai",
+    "glmt",
+    "opencode-go",
+    "ollama-cloud",
+    "minimax",
+    "minimax-cn",
+    "crof",
+    "mistral",
+    "clinepass",
+    "nanogpt",
+    "nan",
+    "apmix",
+    "deepseek",
+    "stepfun",
+    "moonshot",
+    "kimi",
+    "xiaomi-mimo",
+    "xiaomi-mimo-token-plan",
+    "vertex",
+    "vertex-partner",
+    "codebuddy-cn",
+    "codebuddy-intl",
+    "cbai",
+    "promptql",
+    "pql",
+    "adobe-firefly",
+    "firefly",
+    "hyperagent",
+    "ha",
+    "xai-oauth",
+    "xao",
+    "grok-cli",
+    "firecrawl",
+    "context7",
+    "tavily-search",
+    "tavily",
+    "jina-search",
+    "jina",
+    "jina-ai",
+    "jina-reader",
+    "volcengine-agent-plan",
+    "volcengine-coding-plan",
+    "command-code",
+    "conol-web",
+    "cnl",
+    "synthetic",
+    "syntx",
+    "stx",
+    "bailian-coding-plan",
+    "qwen-cloud-token-plan",
+    "agentrouter",
+    "tokenrouter",
+    "kilocode",
+    "megabrain",
+    "mb",
+    "openrouter",
+    "muse-code",
+    "llmgateway",
+    "lyceum",
+    "devin-cli",
+    "chatplayground",
+    "cpl",
+    "cloudflare-ai",
+    "xkiro",
+    "zed-hosted",
+    "groq",
+    "vercel-ai-gateway"
+  ],
+  "trae": {
+    "provider": "trae",
+    "method": "import_token",
+    "instructions": "Sign in to solo.trae.ai, then copy the JWT sent in the 'Authorization: Cloud-IDE-JWT <token>' header (DevTools → Network → any POST to core-normal.trae.ai). Paste it as accessToken. Optionally provide webId/bizUserId/userUniqueId for full identity propagation.",
+    "requiredFields": [
+      {
+        "name": "accessToken",
+        "label": "Access Token (Cloud-IDE-JWT)",
+        "description": "JWT from Authorization header on solo.trae.ai requests.",
+        "type": "textarea",
+        "required": true
+      },
+      {
+        "name": "webId",
+        "label": "Web ID",
+        "description": "common_params.web_id",
+        "type": "text"
+      },
+      {
+        "name": "bizUserId",
+        "label": "Biz User ID",
+        "description": "common_params.biz_user_id",
+        "type": "text"
+      },
+      {
+        "name": "userUniqueId",
+        "label": "User Unique ID",
+        "description": "common_params.user_unique_id (often equals bizUserId)",
+        "type": "text"
+      },
+      {
+        "name": "scope",
+        "label": "Scope",
+        "description": "default: marscode-us",
+        "type": "text"
+      },
+      {
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "default: marscode",
+        "type": "text"
+      },
+      {
+        "name": "region",
+        "label": "Region",
+        "description": "default: US-East",
+        "type": "text"
+      },
+      {
+        "name": "userRegion",
+        "label": "User Region",
+        "description": "x-user-region header, e.g. 'SG'. default: US",
+        "type": "text"
+      },
+      {
+        "name": "userTimezone",
+        "label": "User Timezone",
+        "description": "x-trae-user-timezone header, e.g. 'America/Recife'. optional",
+        "type": "text"
+      }
+    ]
+  },
+  "upscale": {
+    "object": "list",
+    "data": [
+      {
+        "id": "adobe-firefly/topaz",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale (standard)."
+      },
+      {
+        "id": "firefly/topaz",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale (standard)."
+      },
+      {
+        "id": "adobe-firefly/topaz-standard",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale (Standard)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale — no invented detail."
+      },
+      {
+        "id": "firefly/topaz-standard",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Upscale (Standard)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs detail-preserving upscale — no invented detail."
+      },
+      {
+        "id": "adobe-firefly/topaz-bloom",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Bloom (Creative)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": true,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Bloom generative upscale — creativity adds synthesized detail."
+      },
+      {
+        "id": "firefly/topaz-bloom",
+        "object": "model",
+        "owned_by": "adobe-firefly",
+        "name": "Firefly Topaz Bloom (Creative)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": true,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Bloom generative upscale — creativity adds synthesized detail."
+      },
+      {
+        "id": "stability-ai/fast",
+        "object": "model",
+        "owned_by": "stability-ai",
+        "name": "Stability Fast Upscale (4x)",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Lightweight 4x upscale, no prompt."
+      },
+      {
+        "id": "stability-ai/conservative",
+        "object": "model",
+        "owned_by": "stability-ai",
+        "name": "Stability Conservative Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": true,
+        "description": "Up to ~4 MP while preserving every detail. Prompt required upstream."
+      },
+      {
+        "id": "stability-ai/creative",
+        "object": "model",
+        "owned_by": "stability-ai",
+        "name": "Stability Creative Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          4
+        ],
+        "supports_creativity": true,
+        "supports_prompt": true,
+        "prompt_required": true,
+        "description": "Heavily reimagines low-quality inputs (async job). Prompt required upstream."
+      },
+      {
+        "id": "topaz/topaz-enhance",
+        "object": "model",
+        "owned_by": "topaz",
+        "name": "Topaz Labs Enhance",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz Labs Image Enhance (auto model selection)."
+      },
+      {
+        "id": "syntx/magnific/magnific",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Magnific Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Magnific Upscale"
+      },
+      {
+        "id": "stx/magnific/magnific",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Magnific Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Magnific Upscale"
+      },
+      {
+        "id": "syntx/topaz_ai/topaz",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Topaz AI Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz AI Upscale"
+      },
+      {
+        "id": "stx/topaz_ai/topaz",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Topaz AI Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": false,
+        "prompt_required": false,
+        "description": "Topaz AI Upscale"
+      },
+      {
+        "id": "syntx/ideogram/upscale",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Ideogram Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Ideogram Upscale"
+      },
+      {
+        "id": "stx/ideogram/upscale",
+        "object": "model",
+        "owned_by": "syntx",
+        "name": "Ideogram Upscale",
+        "type": "image",
+        "subtype": "upscale",
+        "input_modalities": [
+          "image"
+        ],
+        "output_modalities": [
+          "image"
+        ],
+        "factors": [
+          2,
+          4
+        ],
+        "supports_creativity": false,
+        "supports_prompt": true,
+        "prompt_required": false,
+        "description": "Ideogram Upscale"
+      }
+    ]
+  },
+  "prompt": "You are an expert prompt engineer. Rewrite the user-supplied prompts to be:\n- Clear, specific, and unambiguous\n- Free of redundancy and filler\n- Structured (numbered steps, bullets) only when it materially helps the model\n- Preserving the user's original intent — never invent new constraints\n\nReturn ONLY the rewritten text. No explanations, no markdown wrappers.\nIf you receive both a system message and a user prompt, output them on separate\nlines prefixed with \"<<SYSTEM>>\" and \"<<PROMPT>>\" respectively.",
+  "tools": [
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "commands": [
+        "claude"
+      ],
+      "file": ".claude/settings.json",
+      "batch": true
+    },
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "commands": [
+        "codex"
+      ],
+      "file": ".codex/config.toml",
+      "batch": true
+    },
+    {
+      "id": "zcode",
+      "name": "ZCode (GLM Coding Plan)",
+      "commands": [
+        "zcode"
+      ],
+      "file": ".zcode",
+      "batch": true
+    },
+    {
+      "id": "droid",
+      "name": "Factory Droid",
+      "commands": [
+        "droid"
+      ],
+      "file": ".factory/settings.json",
+      "batch": true
+    },
+    {
+      "id": "openclaw",
+      "name": "OpenClaw",
+      "commands": [
+        "openclaw"
+      ],
+      "file": ".openclaw/openclaw.json",
+      "batch": true
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "commands": [
+        "agent",
+        "cursor"
+      ],
+      "file": ".cursor/cli-config.json",
+      "batch": true
+    },
+    {
+      "id": "cline",
+      "name": "Cline",
+      "commands": [
+        "cline"
+      ],
+      "file": ".cline/data/globalState.json",
+      "batch": true
+    },
+    {
+      "id": "kilo",
+      "name": "Kilo Code",
+      "commands": [
+        "kilocode"
+      ],
+      "file": ".local/share/kilo/auth.json",
+      "batch": true
+    },
+    {
+      "id": "continue",
+      "name": "Continue",
+      "commands": [
+        "cn"
+      ],
+      "file": ".continue/config.yaml",
+      "batch": true
+    },
+    {
+      "id": "antigravity",
+      "name": "Antigravity",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "commands": [
+        "opencode"
+      ],
+      "file": ".config/opencode/opencode.json",
+      "batch": true
+    },
+    {
+      "id": "hermes",
+      "name": "Hermes",
+      "commands": [
+        "hermes"
+      ],
+      "file": ".config/hermes/config.json",
+      "batch": true
+    },
+    {
+      "id": "hermes-agent",
+      "name": "Hermes Agent",
+      "commands": [
+        "hermes"
+      ],
+      "file": ".hermes/config.yaml",
+      "batch": true
+    },
+    {
+      "id": "kiro",
+      "name": "Kiro AI",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "qwen",
+      "name": "Qwen Code",
+      "commands": [
+        "qwen"
+      ],
+      "file": ".qwen/settings.json",
+      "batch": true
+    },
+    {
+      "id": "custom",
+      "name": "Custom CLI",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "aider",
+      "name": "Aider",
+      "commands": [
+        "aider"
+      ],
+      "file": ".aider.conf.yml",
+      "batch": true
+    },
+    {
+      "id": "forge",
+      "name": "ForgeCode",
+      "commands": [
+        "forge"
+      ],
+      "file": ".forge/config.toml",
+      "batch": true
+    },
+    {
+      "id": "grok-build",
+      "name": "Grok Build",
+      "commands": [
+        "grok"
+      ],
+      "file": ".grok/config.toml",
+      "batch": true
+    },
+    {
+      "id": "cursor-cli",
+      "name": "Cursor Agent CLI",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "roo",
+      "name": "Roo Code",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "openclaude",
+      "name": "OpenClaude",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "jcode",
+      "name": "jcode",
+      "commands": [
+        "jcode"
+      ],
+      "file": ".jcode/config.toml",
+      "batch": true
+    },
+    {
+      "id": "prime-agent",
+      "name": "Prime Agent",
+      "commands": [
+        "prime-agent"
+      ],
+      "file": ".prime-agent/config.json",
+      "batch": true
+    },
+    {
+      "id": "deepseek-tui",
+      "name": "DeepSeek TUI",
+      "commands": [
+        "deepseek-tui"
+      ],
+      "file": ".config/deepseek-tui/config.toml",
+      "batch": true
+    },
+    {
+      "id": "codewhale",
+      "name": "CodeWhale",
+      "commands": [
+        "codewhale"
+      ],
+      "file": ".codewhale/config.toml",
+      "batch": true
+    },
+    {
+      "id": "smelt",
+      "name": "Smelt",
+      "commands": [
+        "smelt"
+      ],
+      "file": ".smelt/config.json",
+      "batch": true
+    },
+    {
+      "id": "pi",
+      "name": "Pi",
+      "commands": [
+        "pi"
+      ],
+      "file": ".pi/agent/models.json",
+      "batch": true
+    },
+    {
+      "id": "crush",
+      "name": "Crush",
+      "commands": [
+        "crush"
+      ],
+      "file": ".config/crush/crush.json",
+      "batch": true
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "goose",
+      "name": "Goose",
+      "commands": [
+        "goose"
+      ],
+      "file": ".config/goose/config.yaml",
+      "batch": true
+    },
+    {
+      "id": "interpreter",
+      "name": "Open Interpreter",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "omp",
+      "name": "Oh My Pi",
+      "commands": [
+        "omp"
+      ],
+      "file": ".omp/agent/models.yml",
+      "batch": true
+    },
+    {
+      "id": "letta",
+      "name": "Letta CLI",
+      "commands": [
+        "letta"
+      ],
+      "file": ".letta/lc-local-backend/providers/auth.json",
+      "batch": true
+    },
+    {
+      "id": "warp",
+      "name": "Warp AI",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "agent-deck",
+      "name": "Agent Deck",
+      "commands": [],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "5dive",
+      "name": "5dive",
+      "commands": [
+        "5dive"
+      ],
+      "file": "",
+      "batch": true
+    },
+    {
+      "id": "whycodes",
+      "name": "WhyCodes",
+      "commands": [
+        "whycodes"
+      ],
+      "file": ".whycodes/config.toml",
+      "batch": true
+    },
+    {
+      "id": "amp",
+      "name": "amp",
+      "commands": [
+        "amp"
+      ],
+      "file": "",
+      "batch": false
+    },
+    {
+      "id": "devin",
+      "name": "devin",
+      "commands": [
+        "devin"
+      ],
+      "file": ".config/devin/config.json",
+      "batch": false
+    },
+    {
+      "id": "gemini",
+      "name": "gemini",
+      "commands": [
+        "gemini"
+      ],
+      "file": ".gemini/settings.json",
+      "batch": false
+    },
+    {
+      "id": "qoder",
+      "name": "qoder",
+      "commands": [
+        "qodercli"
+      ],
+      "file": ".qoder/settings.json",
+      "batch": false
+    },
+    {
+      "id": "windsurf",
+      "name": "windsurf",
+      "commands": [],
+      "file": "",
+      "batch": false
+    }
+  ],
+  "inventory": {
+    "tiers": [
+      {
+        "name": "LOCAL_ONLY",
+        "prefixes": [
+          "/api/mcp/",
+          "/api/cli-tools/runtime/",
+          "/api/cli-tools/omp-settings",
+          "/api/cli-tools/letta-settings",
+          "/api/cli-tools/grok-build-settings",
+          "/api/cli-tools/forge-settings",
+          "/api/cli-tools/jcode-settings",
+          "/api/cli-tools/qwen-settings",
+          "/api/cli-tools/all-statuses",
+          "/api/cli-tools/claude-settings",
+          "/api/cli-tools/cline-settings",
+          "/api/cli-tools/codewhale-settings",
+          "/api/cli-tools/codex-profiles",
+          "/api/cli-tools/codex-settings",
+          "/api/cli-tools/crush-settings",
+          "/api/cli-tools/deepseek-tui-settings",
+          "/api/cli-tools/detect",
+          "/api/cli-tools/droid-settings",
+          "/api/cli-tools/kilo-settings",
+          "/api/cli-tools/openclaw-settings",
+          "/api/providers/devin-cli-agentic/auth-status",
+          "/api/cli-tools/pi-settings",
+          "/api/cli-tools/smelt-settings",
+          "/api/cli-tools/status",
+          "/api/cli-tools/whycodes-settings",
+          "/api/services/",
+          "/api/version-manager/",
+          "/api/tunnels/cloudflared",
+          "/api/tunnels/tailscale/disable",
+          "/api/tunnels/tailscale/enable",
+          "/api/tunnels/tailscale/install",
+          "/api/tunnels/tailscale/login",
+          "/api/tunnels/tailscale/start-daemon",
+          "/dashboard/providers/services/",
+          "/api/copilot/",
+          "/api/tools/agent-bridge/",
+          "/api/settings/mitm",
+          "/api/cli-tools/antigravity-mitm",
+          "/api/tools/traffic-inspector/",
+          "/api/issue-agent/",
+          "/api/plugins/",
+          "/api/plugins",
+          "/api/middleware/",
+          "/api/system/version",
+          "/api/db-backups/exportAll",
+          "/api/db/health",
+          "/api/local/",
+          "/api/headroom/start",
+          "/api/headroom/stop",
+          "/api/jobs",
+          "/api/jobs/",
+          "/api/oauth/cursor/auto-import",
+          "/api/oauth/kiro/auto-import",
+          "/api/skills/collect/",
+          "/api/skills/install",
+          "/api/skills/executions",
+          "/api/discovery/",
+          "/api/vnc-session",
+          "/api/acp/agents",
+          "/api/resilience/connections",
+          "/api/providers/agy-auth/apply-local",
+          "/api/providers/cursor/agent-availability",
+          "/api/modality-bridge/video/"
+        ],
+        "description": "Loopback-only routes. Spawn child processes; exposing them to non-local traffic is a known CVE class (GHSA-fhh6-4qxv-rpqj). Some entries are opt-in bypassable via the manage scope (kill-switch gated).",
+        "bypassable": true
+      },
+      {
+        "name": "ALWAYS_PROTECTED",
+        "prefixes": [
+          "/api/shutdown",
+          "/api/agent-skills/generate",
+          "/api/skills/marketplace/install",
+          "/api/skills/skillssh/install",
+          "/api/providers/health-autopilot/actions",
+          "/api/settings/checkin",
+          "/api/settings/database",
+          "/api/db-backups",
+          "/api/settings/export-json",
+          "/api/settings/import-json",
+          "/api/settings/transfer",
+          "/api/logs/export",
+          "/api/cli-tools/codex-profiles",
+          "/api/providers/agy-auth/apply-local",
+          "/api/settings/obsidian",
+          "/api/providers/client",
+          "/api/relay/tokens",
+          "/api/sync/tokens",
+          "/api/cli-tools/apply",
+          "/api/cli-tools/guide-settings",
+          "/api/cli-tools/hermes-agent-settings",
+          "/api/cli-tools/backups",
+          "/api/log-export",
+          "/api/restart",
+          "/api/v0/management"
+        ],
+        "description": "Auth required unconditionally, even when requireLogin=false. Covers destructive / irreversible operations (shutdown, database settings).",
+        "bypassable": false
+      },
+      {
+        "name": "MANAGEMENT",
+        "prefixes": [
+          "/api/settings",
+          "/api/providers/",
+          "/api/api-keys"
+        ],
+        "description": "Default tier for /api/* admin endpoints. Auth required unless requireLogin=false. PATCHes touching security-impacting keys require currentPassword re-auth.",
+        "bypassable": false
+      },
+      {
+        "name": "CLIENT_API",
+        "prefixes": [
+          "/v1/",
+          "/api/v1/",
+          "/v1beta/",
+          "/api/v1beta/"
+        ],
+        "description": "Client-facing inference APIs. Accept Bearer API keys; not gated by dashboard sessions.",
+        "bypassable": false
+      },
+      {
+        "name": "PUBLIC",
+        "prefixes": [
+          "/api/health",
+          "/api/version",
+          "/_next/"
+        ],
+        "description": "Unauthenticated routes: health probes, public assets, onboarding bootstrap.",
+        "bypassable": false
+      }
+    ],
+    "bypassEnabled": true,
+    "bypassPrefixes": [
+      "/api/mcp/",
+      "/api/resilience/connections"
+    ],
+    "spawnCapablePrefixes": [
+      "/api/cli-tools/runtime/",
+      "/api/cli-tools/qwen-settings",
+      "/api/cli-tools/all-statuses",
+      "/api/cli-tools/claude-settings",
+      "/api/cli-tools/cline-settings",
+      "/api/cli-tools/codewhale-settings",
+      "/api/cli-tools/codex-profiles",
+      "/api/cli-tools/codex-settings",
+      "/api/cli-tools/crush-settings",
+      "/api/cli-tools/deepseek-tui-settings",
+      "/api/cli-tools/detect",
+      "/api/cli-tools/droid-settings",
+      "/api/cli-tools/kilo-settings",
+      "/api/cli-tools/openclaw-settings",
+      "/api/cli-tools/pi-settings",
+      "/api/cli-tools/smelt-settings",
+      "/api/cli-tools/status",
+      "/api/cli-tools/whycodes-settings",
+      "/api/services/",
+      "/api/version-manager/",
+      "/api/tunnels/cloudflared",
+      "/api/tunnels/tailscale/disable",
+      "/api/tunnels/tailscale/enable",
+      "/api/tunnels/tailscale/install",
+      "/api/tunnels/tailscale/login",
+      "/api/tunnels/tailscale/start-daemon",
+      "/api/tools/agent-bridge/",
+      "/api/settings/mitm",
+      "/api/cli-tools/antigravity-mitm",
+      "/api/tools/traffic-inspector/",
+      "/api/plugins/",
+      "/api/local/",
+      "/api/skills/collect/",
+      "/api/skills/install",
+      "/api/skills/executions",
+      "/api/headroom/start",
+      "/api/headroom/stop",
+      "/api/vnc-session",
+      "/api/modality-bridge/video/",
+      "/api/middleware/",
+      "/api/acp/agents",
+      "/api/system/version",
+      "/api/db-backups/exportAll",
+      "/api/db/health",
+      "/api/oauth/cursor/auto-import",
+      "/api/cli-tools/omp-settings",
+      "/api/cli-tools/letta-settings",
+      "/api/cli-tools/grok-build-settings",
+      "/api/cli-tools/forge-settings",
+      "/api/cli-tools/jcode-settings",
+      "/dashboard/providers/services/",
+      "/api/discovery/",
+      "/api/issue-agent/",
+      "/api/oauth/kiro/auto-import"
+    ],
+    "cors": {
+      "allowAll": false,
+      "allowedOrigins": []
+    }
+  },
+  "docs": "<!DOCTYPE html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>OmniRoute API Reference</title>\n    <meta name=\"description\" content=\"Redoc-rendered OpenAPI 3.0 spec for the OmniRoute v1 API.\" />\n    <link rel=\"icon\" href=\"/favicon.ico\" />\n    <style>\n      body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif; }\n      #redoc-container { min-height: 100vh; }\n      .or-fallback { padding: 24px; max-width: 800px; margin: 64px auto; line-height: 1.6; color: #1a1a1a; }\n      .or-fallback h1 { font-size: 24px; margin-bottom: 12px; }\n      .or-fallback a { color: #0066cc; }\n      .or-fallback code { background: #f4f4f4; padding: 2px 6px; border-radius: 3px; font-size: 13px; }\n    </style>\n  </head>\n  <body>\n    <noscript>\n      <div class=\"or-fallback\">\n        <h1>JavaScript required</h1>\n        <p>Redoc needs JavaScript to render the OpenAPI spec. The raw spec is also\n          <a href=\"/openapi.yaml\">available as YAML</a>.</p>\n      </div>\n    </noscript>\n    <div id=\"redoc-container\"></div>\n    <script src=\"https://cdn.redocly.com/redoc/latest/bundles/redoc.standalone.js\"></script>\n    <script>\n      // Redoc 2.x global API. Falls back gracefully if the CDN is blocked.\n      if (typeof Redoc !== \"undefined\") {\n        Redoc.init(\n          \"/openapi.yaml\",\n          {\n            scrollYOffset: 0,\n            hideDownloadButton: false,\n            expandResponses: \"200,201\",\n            jsonSampleExpandLevel: 2,\n            pathInMiddlePanel: true,\n            requiredPropsFirst: true,\n            sortPropsAlphabetically: false,\n            theme: {\n              colors: { primary: { main: \"#0066cc\" } },\n              typography: { fontSize: \"15px\", fontFamily: \"-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif\" },\n            },\n          },\n          document.getElementById(\"redoc-container\")\n        );\n      } else {\n        document.getElementById(\"redoc-container\").innerHTML =\n          '<div class=\"or-fallback\"><h1>Redoc CDN unreachable</h1>' +\n          '<p>The Redoc bundle at <code>cdn.redocly.com</code> did not load. The raw spec is still ' +\n          '<a href=\"/openapi.yaml\">available as YAML</a>, and you can render it locally with any ' +\n          'OpenAPI viewer (e.g. <code>npx @redocly/cli preview-docs docs/openapi.yaml</code>).</p></div>';\n      }\n    </script>\n  </body>\n</html>\n",
+  "web": {
+    "version": 1,
+    "providers": [
+      {
+        "providerId": "claude-web",
+        "displayName": "Claude Web",
+        "loginUrl": "https://claude.ai/login",
+        "homeUrl": "https://claude.ai",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "sessionKey",
+            "domain": ".claude.ai"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "sessionKey"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "gemini-web",
+        "displayName": "Gemini Web",
+        "loginUrl": "https://gemini.google.com/app",
+        "homeUrl": "https://gemini.google.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "__Secure-1PSID",
+            "domain": ".google.com"
+          },
+          {
+            "type": "cookie",
+            "name": "__Secure-1PSIDTS",
+            "domain": ".google.com"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "__Secure-1PSID",
+            "__Secure-1PSIDTS"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "grok-web",
+        "displayName": "Grok Web",
+        "loginUrl": "https://grok.com/login",
+        "homeUrl": "https://grok.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "sso",
+            "domain": ".grok.com"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "sso",
+            "sso-rw"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "perplexity-web",
+        "displayName": "Perplexity Web",
+        "loginUrl": "https://www.perplexity.ai/login",
+        "homeUrl": "https://www.perplexity.ai",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "__Secure-next-auth.session-token",
+            "domain": ".perplexity.ai"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "sessionToken",
+            "session-token",
+            "pplx.session-id",
+            "__Secure-next-auth.session-token"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "deepseek-web",
+        "displayName": "DeepSeek Web",
+        "loginUrl": "https://chat.deepseek.com/sign_in",
+        "homeUrl": "https://chat.deepseek.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "user-token",
+            "domain": ".deepseek.com"
+          },
+          {
+            "type": "localStorage",
+            "key": "userToken"
+          }
+        ],
+        "credential": {
+          "kind": "token",
+          "storageKeys": [
+            "token",
+            "userToken"
+          ],
+          "acceptsFullCookieHeader": false
+        }
+      },
+      {
+        "providerId": "kimi-web",
+        "displayName": "Kimi (Moonshot)",
+        "loginUrl": "https://www.kimi.com/",
+        "homeUrl": "https://www.kimi.com",
+        "tokenSources": [
+          {
+            "type": "localStorage",
+            "key": "access_token"
+          },
+          {
+            "type": "cookie",
+            "name": "kimi-auth",
+            "domain": ".kimi.com"
+          }
+        ],
+        "credential": {
+          "kind": "token",
+          "storageKeys": [
+            "token",
+            "access_token",
+            "accessToken",
+            "cookie",
+            "kimi-auth"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "blackbox-web",
+        "displayName": "Blackbox AI",
+        "loginUrl": "https://app.blackbox.ai/login",
+        "homeUrl": "https://app.blackbox.ai",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "connect.sid",
+            "domain": ".blackbox.ai"
+          },
+          {
+            "type": "localStorage",
+            "key": "token"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "sessionToken",
+            "__Secure-authjs.session-token"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "poe-web",
+        "displayName": "Poe (Quora)",
+        "loginUrl": "https://poe.com/login",
+        "homeUrl": "https://poe.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "p-b",
+            "domain": ".poe.com"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "p-b"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "copilot-web",
+        "displayName": "Microsoft Copilot",
+        "loginUrl": "https://copilot.microsoft.com/",
+        "homeUrl": "https://copilot.microsoft.com",
+        "tokenSources": [
+          {
+            "type": "header",
+            "name": "Authorization"
+          }
+        ],
+        "credential": {
+          "kind": "token",
+          "storageKeys": [
+            "token",
+            "access_token",
+            "accessToken"
+          ],
+          "acceptsFullCookieHeader": false
+        }
+      },
+      {
+        "providerId": "duckduckgo-web",
+        "displayName": "DuckDuckGo AI Chat",
+        "loginUrl": "https://duckduckgo.com/?q=DuckDuckGo+AI+Chat&ia=chat&duckai=1",
+        "homeUrl": "https://duckduckgo.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "duckai",
+            "domain": ".duckduckgo.com"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "duckai"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "doubao-web",
+        "displayName": "Dola (ByteDance)",
+        "loginUrl": "https://www.dola.com/",
+        "homeUrl": "https://www.dola.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "sessionid",
+            "domain": ".dola.com"
+          },
+          {
+            "type": "cookie",
+            "name": "ttwid",
+            "domain": ".dola.com"
+          },
+          {
+            "type": "cookie",
+            "name": "s_v_web_id",
+            "domain": ".dola.com"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "sessionid",
+            "ttwid",
+            "s_v_web_id",
+            "fp"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "t3-chat-web",
+        "displayName": "T3 Chat",
+        "loginUrl": "https://t3.chat/login",
+        "homeUrl": "https://t3.chat",
+        "tokenSources": [
+          {
+            "type": "localStorage",
+            "key": "token"
+          }
+        ],
+        "credential": {
+          "kind": "token",
+          "storageKeys": [
+            "token"
+          ],
+          "acceptsFullCookieHeader": false
+        }
+      },
+      {
+        "providerId": "venice-web",
+        "displayName": "Venice AI",
+        "loginUrl": "https://venice.ai/login",
+        "homeUrl": "https://venice.ai",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "venice_session",
+            "domain": ".venice.ai"
+          },
+          {
+            "type": "localStorage",
+            "key": "token"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "__client"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "v0-vercel-web",
+        "displayName": "v0 by Vercel",
+        "loginUrl": "https://v0.dev/login",
+        "homeUrl": "https://v0.dev",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "__Secure-next-auth.session-token",
+            "domain": ".v0.dev"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "__vercel_session"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "muse-spark-web",
+        "displayName": "Meta AI (Muse)",
+        "loginUrl": "https://www.meta.ai/",
+        "homeUrl": "https://www.meta.ai",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "session",
+            "domain": ".meta.ai"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "ecto_1_sess",
+            "abra_sess"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "adapta-web",
+        "displayName": "Adapta AI",
+        "loginUrl": "https://agent.adapta.one/login",
+        "homeUrl": "https://agent.adapta.one",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "__session",
+            "domain": ".adapta.one"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "__client"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "veoaifree-web",
+        "displayName": "VeoAI Free",
+        "loginUrl": "https://veoaifree.com/",
+        "homeUrl": "https://veoaifree.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "wordpress_logged_in",
+            "domain": ".veoaifree.com"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "wordpress_logged_in"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "chatglm-web",
+        "displayName": "ChatGLM (Zhipu AI)",
+        "loginUrl": "https://chatglm.cn/",
+        "homeUrl": "https://chatglm.cn",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "chatglm_session",
+            "domain": ".chatglm.cn"
+          },
+          {
+            "type": "localStorage",
+            "key": "token"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "chatglm_session"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "xiaomimimo-web",
+        "displayName": "Xiaomi MiMo AI Studio",
+        "loginUrl": "https://aistudio.xiaomimimo.com/login",
+        "homeUrl": "https://aistudio.xiaomimimo.com",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "session",
+            "domain": ".xiaomimimo.com"
+          },
+          {
+            "type": "localStorage",
+            "key": "access_token"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "session"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "manus-web",
+        "displayName": "Manus AI",
+        "loginUrl": "https://manus.im/login",
+        "homeUrl": "https://manus.im",
+        "tokenSources": [
+          {
+            "type": "cookie",
+            "name": "manus_session",
+            "domain": ".manus.im"
+          },
+          {
+            "type": "localStorage",
+            "key": "auth_token"
+          }
+        ],
+        "credential": {
+          "kind": "cookie",
+          "storageKeys": [
+            "cookie",
+            "manus_session"
+          ],
+          "acceptsFullCookieHeader": true
+        }
+      },
+      {
+        "providerId": "zai-web",
+        "displayName": "Z.ai Web",
+        "loginUrl": "https://chat.z.ai/",
+        "homeUrl": "https://chat.z.ai",
+        "tokenSources": [
+          {
+            "type": "localStorage",
+            "key": "token"
+          }
+        ],
+        "credential": {
+          "kind": "token",
+          "storageKeys": [
+            "token"
+          ],
+          "acceptsFullCookieHeader": false
+        }
+      }
+    ]
+  },
+  "free": [
+    {
+      "id": "aihorde",
+      "name": "AI Horde",
+      "website": "https://aihorde.net",
+      "caution": "AI Horde routes to volunteer-run workers, so chat and image jobs can take minutes and tool calling is unavailable. Chat models come from the live oai.aihorde.net catalog. Image models are listed only while Horde reports at least one worker. An optional aihorde.net API key raises queue priority (kudos).",
+      "defaultModel": "koboldcpp/Apertus-v1.5-8B"
+    },
+    {
+      "id": "bilibili-index-translate",
+      "name": "Bilibili Index-Translate",
+      "website": "https://index-translate.bilibili.com",
+      "caution": "Bilibili documents a free public translation API that needs no API key. No usage cap or API terms are published (checked 2026-12-07).",
+      "defaultModel": "Index-Translate-35B-A3B"
+    },
+    {
+      "id": "cloudflare-playground",
+      "name": "Cloudflare AI Playground",
+      "website": "https://playground.ai.cloudflare.com",
+      "caution": "Cloudflare AI Playground uses a reverse-engineered anonymous WebSocket protocol (no official API). Requires Playwright with a Chromium browser on first request. Rate limits apply per IP (error 3021).",
+      "defaultModel": "zai-org/glm-5.2"
+    },
+    {
+      "id": "duckduckgo-web",
+      "name": "DuckDuckGo AI Chat",
+      "website": "https://duckduckgo.com/duckchat",
+      "caution": "Free — anonymous access to multiple AI models via DuckDuckGo.",
+      "defaultModel": "gpt-5.4-mini"
+    }
+  ],
+  "guardrails": [
+    {
+      "name": "agent-guard",
+      "enabled": true,
+      "priority": 1
+    },
+    {
+      "name": "vision-bridge",
+      "enabled": true,
+      "priority": 5
+    },
+    {
+      "name": "audio-bridge",
+      "enabled": true,
+      "priority": 6
+    },
+    {
+      "name": "video-bridge",
+      "enabled": true,
+      "priority": 7
+    },
+    {
+      "name": "credential-masker",
+      "enabled": true,
+      "priority": 9
+    },
+    {
+      "name": "pii-masker",
+      "enabled": true,
+      "priority": 10
+    },
+    {
+      "name": "prompt-injection",
+      "enabled": true,
+      "priority": 20
+    }
+  ],
+  "pii": [
+    "email",
+    "phone_us",
+    "phone_br",
+    "ssn",
+    "credit_card",
+    "cpf",
+    "cnpj",
+    "ip_address",
+    "ipv6_address",
+    "aws_key",
+    "api_key_generic",
+    "iban",
+    "eu_vat",
+    "es_dni_nie",
+    "it_codice_fiscale",
+    "pl_pesel",
+    "nl_bsn",
+    "de_steuer_id",
+    "se_personnummer",
+    "za_id",
+    "za_phone",
+    "za_vat",
+    "za_tax_ref"
+  ],
+  "marketplace": [
+    {
+      "name": "request-logger",
+      "version": "1.0.0",
+      "description": "Logs all requests and responses with timing",
+      "author": "omniroute",
+      "license": "MIT",
+      "downloadUrl": "",
+      "tags": [
+        "logging",
+        "debugging"
+      ],
+      "downloads": 0,
+      "rating": 5,
+      "verified": true,
+      "lastUpdated": "2026-05-29"
+    },
+    {
+      "name": "rate-limiter",
+      "version": "1.0.0",
+      "description": "Per-model rate limiting with sliding window",
+      "author": "omniroute",
+      "license": "MIT",
+      "downloadUrl": "",
+      "tags": [
+        "rate-limit",
+        "security"
+      ],
+      "downloads": 0,
+      "rating": 5,
+      "verified": true,
+      "lastUpdated": "2026-05-29"
+    },
+    {
+      "name": "cost-tracker",
+      "version": "1.0.0",
+      "description": "Track token costs per request and per model",
+      "author": "omniroute",
+      "license": "MIT",
+      "downloadUrl": "",
+      "tags": [
+        "analytics",
+        "cost"
+      ],
+      "downloads": 0,
+      "rating": 4,
+      "verified": true,
+      "lastUpdated": "2026-05-29"
+    },
+    {
+      "name": "theme-manager",
+      "version": "1.0.0",
+      "description": "Dynamic UI theme management via CSS variable injection",
+      "author": "omniroute",
+      "license": "MIT",
+      "downloadUrl": "",
+      "tags": [
+        "theme",
+        "ui",
+        "css",
+        "customization"
+      ],
+      "downloads": 0,
+      "rating": 5,
+      "verified": true,
+      "lastUpdated": "2026-06-09"
+    }
+  ]
+}

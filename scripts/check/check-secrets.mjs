@@ -1,31 +1,8 @@
 #!/usr/bin/env node
-// scripts/check/check-secrets.mjs
-// Catraca de secret scanning via gitleaks (Task 7.18 — Fase 7).
-//
-// Complementa `check-public-creds.mjs` (Fase 6, cobre credenciais OAuth públicas
-// conhecidas em 2 arquivos específicos): este gate pega a classe geral de secrets —
-// `const API_KEY = "sk-…"` e tokens indevidamente incluídos nos arquivos.
-//
-// Saída (stdout):
-//   secretFindings=N      — número de findings do gitleaks
-//   secretFindings=SKIP reason=binary-absent   — gitleaks não está no PATH
-//
-// A varredura por diretório é ADVISORY. Passe --ratchet para tornar BLOQUEANTE:
-// lê metrics.secretFindings.value de config/quality/quality-baseline.json, compara
-// a contagem MEDIDA e SAI 1 SE — E SOMENTE SE — a medida for MAIOR que o baseline
-// (regressão real, direction:down). Qualquer SKIP gracioso (binário ausente, nenhum
-// dir de fonte) SAI 0 mesmo com --ratchet — falta de infraestrutura nunca bloqueia,
-// só uma regressão medida bloqueia.
-//
-// Uso:
-//   node scripts/check/check-secrets.mjs
-//   node scripts/check/check-secrets.mjs --json     # imprime JSON com valores mascarados
-//   node scripts/check/check-secrets.mjs --quiet    # suprime logs de diagnóstico
-//   node scripts/check/check-secrets.mjs --ratchet   # falha (exit 1) numa regressão
-//   node scripts/check/check-secrets.mjs --staged   # 1 para bloqueios, 2 para erro do scanner
-//
-// Env: CHECK_SECRETS_DIR_TIMEOUT_MS — limit per `gitleaks dir` run (default 240000). A run
-// past the limit is retried once; a second timeout exits 2 (infrastructure timeout).
+// Scan for secrets with gitleaks. Use --staged for a blocking index scan.
+// Directory scans are advisory unless --ratchet finds a measured regression.
+// Use --json for structured output and --quiet to suppress diagnostics.
+// CHECK_SECRETS_DIR_TIMEOUT_MS limits each directory scan. Two timeouts exit 2.
 
 import fs from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -68,35 +45,9 @@ const STAGED_FINDINGS_EXIT_CODE = 99;
 // Pure parsing function (exported for tests)
 // ---------------------------------------------------------------------------
 
-/**
- * Conta findings no JSON emitido por `gitleaks detect --report-format json`.
- *
- * O gitleaks emite um array de findings (ou array vazio / null quando limpo):
- * [
- *   {
- *     Description: string,
- *     StartLine: number,
- *     EndLine: number,
- *     Match: string,       // valor mascarado ou trecho
- *     Secret: string,      // valor mascarado
- *     File: string,        // caminho relativo
- *     Commit: string,
- *     Entropy: number,
- *     Author: string,
- *     Email: string,
- *     Date: string,
- *     Tags: string[],
- *     RuleID: string,
- *     Fingerprint: string
- *   },
- *   ...
- * ]
- *
- * @param {Array|null} gitleaksJson - Array de findings do gitleaks (ou null)
- * @returns {{ findingCount: number, byRule: Record<string, number>, byFile: Record<string, number> }}
- */
+/** Count findings by rule and file. A clean JSON report can be null or an empty array. */
 export function parseGitleaksJson(gitleaksJson) {
-  // null ou array vazio = nenhum finding
+  // A null or empty array is a clean scan.
   if (gitleaksJson === null || (Array.isArray(gitleaksJson) && gitleaksJson.length === 0)) {
     return { findingCount: 0, byRule: {}, byFile: {} };
   }
@@ -114,11 +65,11 @@ export function parseGitleaksJson(gitleaksJson) {
 
     findingCount++;
 
-    // Agrupar por RuleID (gitleaks usa PascalCase)
+    // Group by the PascalCase RuleID field.
     const ruleId = finding.RuleID ?? finding.ruleId ?? "unknown";
     byRule[ruleId] = (byRule[ruleId] ?? 0) + 1;
 
-    // Agrupar por arquivo
+    // Group by file.
     const file = String(finding.File ?? finding.file ?? "unknown").replaceAll("\\", "/");
     byFile[file] = (byFile[file] ?? 0) + 1;
   }
@@ -130,14 +81,7 @@ export function parseGitleaksJson(gitleaksJson) {
 // Ratchet (direction:down) — exported for tests
 // ---------------------------------------------------------------------------
 
-/**
- * Avalia a contagem MEDIDA de secrets contra o baseline.
- * Direction: down (a contagem só pode CAIR — mais secrets = regressão).
- *
- * @param {number} current  - Contagem de findings medida agora.
- * @param {number} baseline - Contagem congelada em quality-baseline.json.
- * @returns {{ regressed: boolean, improved: boolean }}
- */
+/** An increase over the recorded finding count is a regression. */
 export function evaluateSecretsRatchet(current, baseline) {
   return {
     regressed: current > baseline,
@@ -145,14 +89,7 @@ export function evaluateSecretsRatchet(current, baseline) {
   };
 }
 
-/**
- * Lê metrics.secretFindings.value do quality-baseline.json.
- * Retorna null se o arquivo ou a métrica estiverem ausentes (sem baseline não há
- * ratchet possível — o caller trata como SKIP gracioso, exit 0).
- *
- * @param {string} baselinePath
- * @returns {number|null}
- */
+/** Return the configured finding count or null if there is no usable baseline. */
 export function readBaselineSecretsValue(baselinePath = BASELINE_PATH) {
   if (!fs.existsSync(baselinePath)) return null;
   let baselineJson;
@@ -170,12 +107,7 @@ export function readBaselineSecretsValue(baselinePath = BASELINE_PATH) {
 // Binary detection
 // ---------------------------------------------------------------------------
 
-/**
- * Detecta se o binário `gitleaks` está disponível no PATH.
- * Usa `which` (Unix) sem interpolação de shell — Hard Rule #13.
- *
- * @returns {string|null} Caminho para o binário, ou null se ausente.
- */
+/** Locate gitleaks on PATH without invoking a shell. */
 export function findGitleaks() {
   try {
     const result = spawnSync("which", ["gitleaks"], {
@@ -186,10 +118,10 @@ export function findGitleaks() {
       return result.stdout.trim();
     }
   } catch {
-    // which não disponível
+    // The which command is unavailable.
   }
 
-  // Fallback: tentar executar diretamente para verificar ENOENT
+  // Try the executable directly to check for ENOENT.
   try {
     const result = spawnSync("gitleaks", ["version"], {
       encoding: "utf8",
@@ -273,7 +205,7 @@ function reportInfraTimeout(dir, timeoutMs, err) {
   const summary =
     `gitleaks timed out twice on '${dir}' (limit ${formatSeconds(timeoutMs)} per attempt): ` +
     "infrastructure timeout, not a secret finding. The scan did not finish, so the gate fails closed.";
-  process.stderr.write(`[check-secrets] ERRO ao executar gitleaks em '${dir}': ${err.message}\n`);
+  process.stderr.write(`[check-secrets] Could not run gitleaks in '${dir}': ${err.message}\n`);
   process.stderr.write(`[check-secrets] infrastructure timeout: ${summary}\n`);
   if (process.env.GITHUB_ACTIONS === "true") {
     process.stdout.write(`::error title=check-secrets infrastructure timeout::${summary}\n`);
@@ -291,7 +223,7 @@ function main() {
     console.log("secretFindings=SKIP reason=binary-absent");
     if (STAGED || !QUIET) {
       process.stderr.write(
-        "[check-secrets] AVISO: gitleaks não encontrado no PATH. Varredura de segredos ignorada.\n"
+        "[check-secrets] Warning: gitleaks is missing from PATH. Skipping the scan.\n"
       );
     }
     process.exitCode = 0;
@@ -303,14 +235,14 @@ function main() {
     return;
   }
 
-  // Resolver os diretórios de fonte que realmente existem (robusto se um sumir).
+  // Scan only source directories present in this checkout.
   const scanDirs = SECRET_SCAN_DIRS.filter((d) => fs.existsSync(path.join(ROOT, d)));
 
   if (scanDirs.length === 0) {
-    // Nenhum dir de fonte encontrado — nada a escanear (advisory, sai 0).
+    // An empty source set completes the advisory scan.
     console.log("secretFindings=0");
     if (!QUIET) {
-      process.stderr.write("[check-secrets] Nenhum diretório de fonte encontrado para escanear.\n");
+      process.stderr.write("[check-secrets] No source directories found to scan.\n");
     }
     process.exitCode = 0;
     return;
@@ -318,15 +250,11 @@ function main() {
 
   if (!QUIET) {
     process.stderr.write(
-      `[check-secrets] Rodando gitleaks dir <dir> --report-format json para: ${scanDirs.join(", ")} ...\n`
+      `[check-secrets] Running gitleaks with JSON output for ${scanDirs.join(", ")} ...\n`
     );
   }
 
-  // `gitleaks dir` aceita UM ÚNICO path posicional (uso: `gitleaks dir [flags]
-  // [path]`). Passar múltiplos paths faz o gitleaks ignorar os extras e cair para
-  // escanear o CWD inteiro (`.`) — o que re-traz node_modules/docs/tests e o
-  // timeout original. Por isso escaneamos CADA diretório de fonte em uma invocação
-  // separada e concatenamos os findings.
+  // Run once per directory. Gitleaks accepts one path and may otherwise scan the entire checkout.
   const gitleaksJson = [];
   const dirTimeoutMs = resolveDirTimeoutMs();
   for (const dir of scanDirs) {
@@ -337,7 +265,7 @@ function main() {
       "--report-format",
       "json",
       "--report-path",
-      "-", // output para stdout
+      "-", // write to stdout
       "--no-banner",
     ];
     if (fs.existsSync(GITLEAKS_CONFIG)) {
@@ -347,7 +275,7 @@ function main() {
     const { stdout: scanStdout, err } = runGitleaksDir(gitleaksBin, args, dir, dirTimeoutMs);
     let stdout = scanStdout ?? "";
     if (err) {
-      // exit 1 com stdout = findings encontrados (comportamento esperado do gitleaks)
+      // Gitleaks uses exit 1 and a report on stdout to signal findings.
       stdout = err.stdout ? String(err.stdout) : "";
       const stderr = err.stderr ? String(err.stderr) : "";
 
@@ -357,10 +285,10 @@ function main() {
         reportInfraTimeout(dir, dirTimeoutMs, err);
         process.exit(2);
       } else if (err.status === 1 && stdout.trim()) {
-        // Normal: gitleaks achou findings neste dir e saiu com exit 1
+        // Parse the reported findings below.
       } else if (!stdout.trim()) {
         process.stderr.write(
-          `[check-secrets] ERRO ao executar gitleaks em '${dir}': ${err.message}\n`
+          `[check-secrets] Could not run gitleaks in '${dir}': ${err.message}\n`
         );
         if (stderr) process.stderr.write(`[check-secrets] stderr: ${stderr.slice(0, 500)}\n`);
         process.exit(2);
@@ -368,17 +296,17 @@ function main() {
     }
 
     if (!stdout.trim() || stdout.trim() === "null") {
-      continue; // sem findings neste dir
+      continue; // No findings in this directory.
     }
     let parsed;
     try {
       parsed = JSON.parse(stdout.trim());
     } catch (parseErr) {
       process.stderr.write(
-        `[check-secrets] ERRO ao parsear JSON do gitleaks em '${dir}': ${parseErr.message}\n`
+        `[check-secrets] Invalid gitleaks JSON in '${dir}': ${parseErr.message}\n`
       );
       process.stderr.write(
-        `[check-secrets] stdout (primeiros 500 chars): ${stdout.slice(0, 500)}\n`
+        `[check-secrets] stdout (first 500 characters): ${stdout.slice(0, 500)}\n`
       );
       process.exit(2);
     }
@@ -394,7 +322,7 @@ function main() {
 
   const { findingCount, byRule, byFile } = parseGitleaksJson(gitleaksJson);
 
-  // Emitir em formato KEY=VALUE para o coletor de métricas (collect-metrics.mjs)
+  // Emit a key-value pair for the metrics collector.
   console.log(`secretFindings=${findingCount}`);
 
   if (!QUIET) {
@@ -406,15 +334,15 @@ function main() {
         .join(", ");
       process.stderr.write(`[check-secrets] Findings: ${findingCount} (top rules: ${topRules})\n`);
       process.stderr.write(
-        "[check-secrets] Para allowlistar findings legítimos (fixtures de teste, creds públicas),\n" +
-          "[check-secrets] adicione entradas em .gitleaks.toml [[allowlists]] com comentário.\n"
+        "[check-secrets] For verified false positives such as test fixtures,\n" +
+          "[check-secrets] document the exception under [[allowlists]] in .gitleaks.toml.\n"
       );
     } else {
-      process.stderr.write("[check-secrets] Nenhum finding detectado.\n");
+      process.stderr.write("[check-secrets] No findings.\n");
     }
   }
 
-  // Medição bem-sucedida → aplica o ratchet (bloqueante só com --ratchet).
+  // Check the measured value against the baseline.
   applyRatchet(findingCount);
 }
 
@@ -443,7 +371,7 @@ function runStagedScan(gitleaksBin) {
   });
   if (error || (status !== 0 && status !== STAGED_FINDINGS_EXIT_CODE)) {
     process.stderr.write(
-      `[check-secrets --staged] ERRO ao executar gitleaks (${error?.code ?? signal ?? status}).\n`
+      `[check-secrets --staged] Could not run gitleaks (${error?.code ?? signal ?? status}).\n`
     );
     return 2;
   }
@@ -452,7 +380,7 @@ function runStagedScan(gitleaksBin) {
   try {
     findings = JSON.parse(stdout);
   } catch {
-    process.stderr.write("[check-secrets --staged] ERRO: JSON inválido do gitleaks.\n");
+    process.stderr.write("[check-secrets --staged] Invalid JSON from gitleaks.\n");
     return 2;
   }
   // Gitleaks versions may report a clean scan as either [] or null.
@@ -471,7 +399,7 @@ function runStagedScan(gitleaksBin) {
     (status === STAGED_FINDINGS_EXIT_CODE) !== findings.length > 0
   ) {
     process.stderr.write(
-      `[check-secrets --staged] ERRO: relatório inconsistente do gitleaks (código ${status}).\n`
+      `[check-secrets --staged] Inconsistent gitleaks report (exit code ${status}).\n`
     );
     return 2;
   }
@@ -496,33 +424,27 @@ function runStagedScan(gitleaksBin) {
     console.log(`stagedSecretFindings=${locations.length}`);
   }
 
-  reportStagedFindings("AVISO", warnings);
-  reportStagedFindings("BLOQUEADO", blockers);
+  reportStagedFindings("WARNING", warnings);
+  reportStagedFindings("BLOCKED", blockers);
   return blockers.length > 0 ? 1 : 0;
 }
 
 function reportStagedFindings(label, locations) {
   if (locations.length === 0) return;
   process.stderr.write(
-    `[check-secrets] ${label} — ${locations.length} achado(s) de segredos no stage:\n`
+    `[check-secrets] ${label} — ${locations.length} staged secret findings:\n`
   );
   for (const { File, RuleID, StartLine } of locations.slice(0, 20)) {
     process.stderr.write(`  • [${RuleID}] ${File}:${StartLine}\n`);
   }
 }
 
-/**
- * Aplica o ratchet (direction:down) sobre a contagem medida vs o baseline.
- * Sem --ratchet: advisory (exit 0). Com --ratchet: exit 1 numa regressão real
- * (medida > baseline). Baseline ausente → SKIP gracioso (exit 0).
- *
- * @param {number} findingCount - Contagem MEDIDA (medição bem-sucedida).
- */
+/** With --ratchet, fail if a measured count exceeds the available baseline. */
 function applyRatchet(findingCount) {
   if (!RATCHET) {
     if (!QUIET) {
       process.stderr.write(
-        "[check-secrets] ADVISORY — não falha pela contagem (passe --ratchet para bloquear regressão).\n"
+        "[check-secrets] Advisory scan. Use --ratchet to block regressions.\n"
       );
     }
     process.exitCode = 0;
@@ -533,7 +455,7 @@ function applyRatchet(findingCount) {
   if (baselineValue === null) {
     if (!QUIET) {
       process.stderr.write(
-        "[check-secrets] baseline ausente (metrics.secretFindings) — SKIP gracioso, sai 0.\n"
+        "[check-secrets] Missing metrics.secretFindings baseline. Skipping comparison.\n"
       );
     }
     process.exitCode = 0;
@@ -543,9 +465,9 @@ function applyRatchet(findingCount) {
   const { regressed } = evaluateSecretsRatchet(findingCount, baselineValue);
   if (regressed) {
     process.stderr.write(
-      `[check-secrets] REGRESSÃO — ${findingCount} secret findings > baseline ${baselineValue}\n` +
-        "  → Remova o novo secret (ou allowliste em .gitleaks.toml se for falso-positivo legítimo),\n" +
-        "    depois re-baseline metrics.secretFindings em config/quality/quality-baseline.json.\n"
+      `[check-secrets] REGRESSION — ${findingCount} secret findings > baseline ${baselineValue}\n` +
+        "  → Remove the new secret or document a verified false positive in .gitleaks.toml.\n" +
+        "    Then review metrics.secretFindings in config/quality/quality-baseline.json.\n"
     );
     process.exitCode = 1;
     return;
@@ -553,7 +475,7 @@ function applyRatchet(findingCount) {
 
   if (!QUIET) {
     process.stderr.write(
-      `[check-secrets] OK — sem regressão (${findingCount} findings, baseline ${baselineValue}).\n`
+      `[check-secrets] No regression (${findingCount} findings, baseline ${baselineValue}).\n`
     );
   }
   process.exitCode = 0;

@@ -1,0 +1,45 @@
+{
+  "profiles": {
+    "oauth": {
+      "transientCooldown": 5000,
+      "rateLimitCooldown": 60000,
+      "maxBackoffLevel": 8,
+      "circuitBreakerThreshold": 8,
+      "circuitBreakerReset": 60000,
+      "providerFailureThreshold": 10,
+      "providerFailureWindowMs": 900000,
+      "providerCooldownMs": 300000,
+      "degradationThreshold": 5,
+      "maxBackoffMultiplier": 8,
+      "backoffEscalationCount": 2
+    },
+    "apikey": {
+      "transientCooldown": 3000,
+      "rateLimitCooldown": 0,
+      "maxBackoffLevel": 5,
+      "circuitBreakerThreshold": 12,
+      "circuitBreakerReset": 30000,
+      "providerFailureThreshold": 15,
+      "providerFailureWindowMs": 1800000,
+      "providerCooldownMs": 600000,
+      "degradationThreshold": 7,
+      "maxBackoffMultiplier": 4,
+      "backoffEscalationCount": 3
+    },
+    "local": {
+      "transientCooldown": 2000,
+      "rateLimitCooldown": 5000,
+      "maxBackoffLevel": 3,
+      "circuitBreakerThreshold": 2,
+      "circuitBreakerReset": 15000,
+      "providerFailureThreshold": 2,
+      "providerFailureWindowMs": 300000,
+      "providerCooldownMs": 60000
+    }
+  },
+  "defaults": {
+    "requestsPerMinute": 60,
+    "minTimeBetweenRequests": 350,
+    "concurrentRequests": 6
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "windows": {
+    "v0-vercel": [
+      "credits",
+      "dailyOps"
+    ],
+    "freemodel-dev": [
+      "window5h",
+      "window7d"
+    ],
+    "xai-oauth": [
+      "weekly"
+    ],
+    "xao": [
+      "weekly"
+    ],
+    "llmgateway": [
+      "devpass_monthly",
+      "devpass_premium_weekly"
+    ],
+    "lyceum": [
+      "credits"
+    ],
+    "codex": [
+      "session",
+      "weekly",
+      "gpt_5_3_codex_spark_session",
+      "gpt_5_3_codex_spark_weekly"
+    ],
+    "bailian-coding-plan": [
+      "window_5h",
+      "window_weekly",
+      "window_monthly"
+    ],
+    "qwen-cloud-token-plan": [
+      "window_5h",
+      "window_weekly",
+      "window_monthly"
+    ],
+    "sensenova": [
+      "5h",
+      "7d"
+    ],
+    "opencode-go": [
+      "window_5h",
+      "window_weekly",
+      "window_monthly"
+    ],
+    "opencode-zen": [
+      "window_5h",
+      "window_weekly",
+      "window_monthly"
+    ],
+    "grok-web": [
+      "weekly"
+    ]
+  },
+  "unavailable": [
+    "agentrouter",
+    "v0-vercel",
+    "freemodel-dev",
+    "grok-cli",
+    "xai-oauth",
+    "xao",
+    "firecrawl",
+    "context7",
+    "tavily-search",
+    "tavily",
+    "jina-search",
+    "jina",
+    "jina-ai",
+    "jina-reader",
+    "llmgateway",
+    "lyceum",
+    "bailian-coding-plan",
+    "qwen-cloud-token-plan",
+    "crof",
+    "deepseek",
+    "moonshot",
+    "kimi",
+    "sensenova",
+    "openrouter",
+    "opencode-go",
+    "opencode-zen",
+    "grok-web"
+  ]
+}

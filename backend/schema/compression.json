@@ -1,0 +1,4379 @@
+{
+  "protocol": {
+    "tool": "omniroute_ccr_retrieve",
+    "ccr": "[CCR protocol] This conversation uses content-compression-retrieve (CCR). When you see a marker like `[CCR retrieve hash=<24hex> chars=N]` in a message, it means the full original text (N characters) was stored and replaced with this marker to save space — call the `omniroute_ccr_retrieve` tool with that hash to get the original text back verbatim. Copy the hash EXACTLY as written — all 24 hexadecimal characters, never truncated, abbreviated, or reformatted — a single wrong character will make the retrieval fail. If you instead see a marker like `[dedup:ref sha=...]`, it means that content already appeared earlier in this conversation — look back in the message history for it. Do NOT call omniroute_ccr_retrieve for a dedup reference.",
+    "dedup": "[CCR protocol] Some content in this conversation is replaced by markers like `[dedup:ref sha=...]`, which means that content already appeared earlier — look back in the message history for it."
+  },
+  "defaults": {
+    "enabled": false,
+    "defaultMode": "off",
+    "autoTriggerMode": "lite",
+    "autoTriggerTokens": 0,
+    "cacheMinutes": 5,
+    "preserveSystemPrompt": true,
+    "preserveSystemPromptMode": "always",
+    "mcpDescriptionCompressionEnabled": true,
+    "comboOverrides": {},
+    "compressionComboId": null,
+    "stackedPipeline": [
+      {
+        "engine": "rtk",
+        "intensity": "standard"
+      },
+      {
+        "engine": "caveman",
+        "intensity": "full"
+      }
+    ],
+    "engines": {
+      "session-dedup": {
+        "enabled": true
+      },
+      "ccr": {
+        "enabled": false
+      },
+      "lite": {
+        "enabled": true
+      },
+      "rtk": {
+        "enabled": false,
+        "level": "minimal"
+      },
+      "codex-responses": {
+        "enabled": false
+      },
+      "headroom": {
+        "enabled": false
+      },
+      "relevance": {
+        "enabled": false
+      },
+      "caveman": {
+        "enabled": true,
+        "level": "lite"
+      },
+      "aggressive": {
+        "enabled": false
+      },
+      "llmlingua": {
+        "enabled": false
+      },
+      "lean-ctx": {
+        "enabled": false
+      },
+      "ultra": {
+        "enabled": false
+      },
+      "omniglyph": {
+        "enabled": false
+      }
+    },
+    "activeComboId": null,
+    "ultraEngine": "heuristic",
+    "ultraSlmPrewarm": false,
+    "liveZone": {
+      "enabled": false
+    },
+    "lite": {
+      "compressToolResults": true
+    },
+    "codexResponsesConfig": {
+      "enabled": false,
+      "minBytes": 512,
+      "maxOutputBytes": 2097152,
+      "maxCandidateBytes": 524288,
+      "maxLines": 160,
+      "minSearchMatches": 8,
+      "minLogLines": 24,
+      "preserveToolNames": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Write",
+        "Edit",
+        "WebSearch",
+        "WebFetch",
+        "read",
+        "glob",
+        "grep",
+        "write",
+        "edit",
+        "web_search",
+        "web_fetch"
+      ]
+    },
+    "cavemanConfig": {
+      "enabled": true,
+      "compressRoles": [
+        "user"
+      ],
+      "skipRules": [],
+      "minMessageLength": 50,
+      "preservePatterns": [],
+      "intensity": "lite"
+    },
+    "cavemanOutputMode": {
+      "enabled": false,
+      "intensity": "lite",
+      "autoClarity": true
+    },
+    "outputStyles": [],
+    "rtkConfig": {
+      "enabled": false,
+      "intensity": "minimal",
+      "applyToToolResults": true,
+      "applyToCodeBlocks": false,
+      "applyToAssistantMessages": false,
+      "enabledFilters": [],
+      "disabledFilters": [],
+      "maxLinesPerResult": 120,
+      "maxCharsPerResult": 12000,
+      "deduplicateThreshold": 3,
+      "customFiltersEnabled": true,
+      "trustProjectFilters": false,
+      "rawOutputRetention": "never",
+      "rawOutputMaxBytes": 1048576,
+      "rawOutputMaxFiles": 100000,
+      "rawOutputMaxAgeDays": 30,
+      "enableGrouping": false,
+      "groupingThreshold": 3,
+      "stripCodeComments": false,
+      "preserveDocstrings": true,
+      "enableRenderers": false
+    },
+    "languageConfig": {
+      "enabled": false,
+      "defaultLanguage": "en",
+      "autoDetect": true,
+      "enabledPacks": [
+        "en"
+      ]
+    },
+    "aggressive": {
+      "thresholds": {
+        "fullSummary": 5,
+        "moderate": 3,
+        "light": 2,
+        "verbatim": 2
+      },
+      "toolStrategies": {
+        "fileContent": true,
+        "grepSearch": true,
+        "shellOutput": true,
+        "json": true,
+        "errorMessage": true
+      },
+      "summarizerEnabled": true,
+      "maxTokensPerMessage": 2048,
+      "minSavingsThreshold": 0.05
+    },
+    "ultra": {
+      "enabled": false,
+      "compressionRate": 0.5,
+      "minScoreThreshold": 0.3,
+      "slmFallbackToAggressive": true,
+      "maxTokensPerMessage": 0
+    },
+    "headroom": {
+      "minRows": 8
+    },
+    "sessionDedup": {
+      "minBlockChars": 80,
+      "fuzzy": false
+    },
+    "ccr": {
+      "minChars": 600,
+      "retrievalRampFactor": 2
+    },
+    "contextBudget": {
+      "mode": "off",
+      "policy": "reserve-output",
+      "outputReserve": 4096,
+      "safetyMargin": 1024,
+      "pct": 0.85,
+      "absoluteBudget": 0
+    },
+    "contextEditing": {
+      "enabled": false
+    },
+    "omniglyph": {
+      "profile": "aggressive"
+    },
+    "exclusions": [],
+    "enginesExplicit": false
+  },
+  "seed": {
+    "id": "default-caveman",
+    "name": "Standard Savings",
+    "description": "Default lossless dedup and whitespace compression",
+    "pipeline": [
+      {
+        "engine": "session-dedup"
+      },
+      {
+        "engine": "lite"
+      }
+    ],
+    "languagePacks": [
+      "en"
+    ],
+    "outputMode": false,
+    "outputModeIntensity": "full",
+    "outputStyles": [],
+    "isDefault": true
+  },
+  "accessibility": {
+    "enabled": true,
+    "maxTextChars": 50000,
+    "collapseThreshold": 30,
+    "collapseKeepHead": 10,
+    "collapseKeepTail": 5,
+    "minLengthToProcess": 2000
+  },
+  "settingsFields": [
+    "enabled",
+    "memoizeCompressionResults",
+    "defaultMode",
+    "autoTriggerMode",
+    "autoTriggerTokens",
+    "cacheMinutes",
+    "preserveSystemPrompt",
+    "preserveSystemPromptMode",
+    "mcpDescriptionCompressionEnabled",
+    "comboOverrides",
+    "compressionComboId",
+    "stackedPipeline",
+    "cavemanConfig",
+    "cavemanOutputMode",
+    "outputStyles",
+    "rtkConfig",
+    "codexResponsesConfig",
+    "languageConfig",
+    "aggressive",
+    "ultra",
+    "lite",
+    "headroom",
+    "sessionDedup",
+    "ccr",
+    "contextBudget",
+    "contextEditing",
+    "omniglyph",
+    "liveZone",
+    "engines",
+    "enginesExplicit",
+    "activeComboId",
+    "ultraEngine",
+    "ultraSlmPrewarm",
+    "exclusions"
+  ],
+  "rtkFields": [
+    "enabled",
+    "intensity",
+    "applyToToolResults",
+    "applyToCodeBlocks",
+    "applyToAssistantMessages",
+    "enabledFilters",
+    "disabledFilters",
+    "maxLinesPerResult",
+    "maxCharsPerResult",
+    "deduplicateThreshold",
+    "customFiltersEnabled",
+    "trustProjectFilters",
+    "rawOutputRetention",
+    "rawOutputMaxBytes",
+    "rawOutputMaxFiles",
+    "rawOutputMaxAgeDays",
+    "enableGrouping",
+    "groupingThreshold",
+    "stripCodeComments",
+    "preserveDocstrings",
+    "enableRenderers"
+  ],
+  "schemas": {
+    "create": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "trim": true
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "trim": true
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "pipeline": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "lite"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "const": "lite"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "caveman"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "lite",
+                      "full",
+                      "ultra"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "compressRoles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "assistant",
+                            "system"
+                          ]
+                        }
+                      },
+                      "skipRules": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "minMessageLength": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "preservePatterns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "intensity": {
+                        "type": "string",
+                        "enum": [
+                          "lite",
+                          "full",
+                          "ultra"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "aggressive"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "ultra"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "thresholds": {
+                        "type": "object",
+                        "properties": {
+                          "fullSummary": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "moderate": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "light": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "verbatim": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "toolStrategies": {
+                        "type": "object",
+                        "properties": {
+                          "fileContent": {
+                            "type": "boolean"
+                          },
+                          "grepSearch": {
+                            "type": "boolean"
+                          },
+                          "shellOutput": {
+                            "type": "boolean"
+                          },
+                          "json": {
+                            "type": "boolean"
+                          },
+                          "errorMessage": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "summarizerEnabled": {
+                        "type": "boolean"
+                      },
+                      "maxTokensPerMessage": {
+                        "type": "integer",
+                        "minimum": 256,
+                        "maximum": 32768
+                      },
+                      "minSavingsThreshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "preserveSystemPrompt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "ultra"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "const": "ultra"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "compressionRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minScoreThreshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "slmFallbackToAggressive": {
+                        "type": "boolean"
+                      },
+                      "modelPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "trim": true
+                      },
+                      "maxTokensPerMessage": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 32768
+                      },
+                      "preserveSystemPrompt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "rtk"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "minimal",
+                      "standard",
+                      "aggressive"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "intensity": {
+                        "type": "string",
+                        "enum": [
+                          "minimal",
+                          "standard",
+                          "aggressive"
+                        ]
+                      },
+                      "applyToToolResults": {
+                        "type": "boolean"
+                      },
+                      "applyToCodeBlocks": {
+                        "type": "boolean"
+                      },
+                      "applyToAssistantMessages": {
+                        "type": "boolean"
+                      },
+                      "enabledFilters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "disabledFilters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "maxLinesPerResult": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "maxCharsPerResult": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "deduplicateThreshold": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100
+                      },
+                      "customFiltersEnabled": {
+                        "type": "boolean"
+                      },
+                      "trustProjectFilters": {
+                        "type": "boolean"
+                      },
+                      "rawOutputRetention": {
+                        "type": "string",
+                        "enum": [
+                          "never",
+                          "failures",
+                          "always"
+                        ]
+                      },
+                      "rawOutputMaxBytes": {
+                        "type": "integer",
+                        "minimum": 1024,
+                        "maximum": 10000000
+                      },
+                      "rawOutputMaxFiles": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000
+                      },
+                      "rawOutputMaxAgeDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3650
+                      },
+                      "enableGrouping": {
+                        "type": "boolean"
+                      },
+                      "groupingThreshold": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100
+                      },
+                      "stripCodeComments": {
+                        "type": "boolean"
+                      },
+                      "preserveDocstrings": {
+                        "type": "boolean"
+                      },
+                      "enableRenderers": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "codex-responses"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "minBytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2000000
+                      },
+                      "maxOutputBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000
+                      },
+                      "maxCandidateBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000000
+                      },
+                      "maxLines": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "minSearchMatches": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 10000
+                      },
+                      "minLogLines": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 10000
+                      },
+                      "preserveToolNames": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "trim": true
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "session-dedup"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "ccr"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "headroom"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "relevance"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "llmlingua"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "lean-ctx"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "omniglyph"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "languagePacks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "trim": true
+          }
+        },
+        "outputMode": {
+          "type": "boolean"
+        },
+        "outputStyles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "trim": true
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "lite",
+                  "full",
+                  "ultra"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "outputModeIntensity": {
+          "type": "string",
+          "enum": [
+            "lite",
+            "full",
+            "ultra"
+          ]
+        },
+        "isDefault": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "update": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "trim": true
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "pipeline": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "lite"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "const": "lite"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "caveman"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "lite",
+                      "full",
+                      "ultra"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "compressRoles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "assistant",
+                            "system"
+                          ]
+                        }
+                      },
+                      "skipRules": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "minMessageLength": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "preservePatterns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "intensity": {
+                        "type": "string",
+                        "enum": [
+                          "lite",
+                          "full",
+                          "ultra"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "aggressive"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "ultra"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "thresholds": {
+                        "type": "object",
+                        "properties": {
+                          "fullSummary": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "moderate": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "light": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "verbatim": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "toolStrategies": {
+                        "type": "object",
+                        "properties": {
+                          "fileContent": {
+                            "type": "boolean"
+                          },
+                          "grepSearch": {
+                            "type": "boolean"
+                          },
+                          "shellOutput": {
+                            "type": "boolean"
+                          },
+                          "json": {
+                            "type": "boolean"
+                          },
+                          "errorMessage": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "summarizerEnabled": {
+                        "type": "boolean"
+                      },
+                      "maxTokensPerMessage": {
+                        "type": "integer",
+                        "minimum": 256,
+                        "maximum": 32768
+                      },
+                      "minSavingsThreshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "preserveSystemPrompt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "ultra"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "const": "ultra"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "compressionRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minScoreThreshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "slmFallbackToAggressive": {
+                        "type": "boolean"
+                      },
+                      "modelPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "trim": true
+                      },
+                      "maxTokensPerMessage": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 32768
+                      },
+                      "preserveSystemPrompt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "rtk"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "minimal",
+                      "standard",
+                      "aggressive"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "intensity": {
+                        "type": "string",
+                        "enum": [
+                          "minimal",
+                          "standard",
+                          "aggressive"
+                        ]
+                      },
+                      "applyToToolResults": {
+                        "type": "boolean"
+                      },
+                      "applyToCodeBlocks": {
+                        "type": "boolean"
+                      },
+                      "applyToAssistantMessages": {
+                        "type": "boolean"
+                      },
+                      "enabledFilters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "disabledFilters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "maxLinesPerResult": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "maxCharsPerResult": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "deduplicateThreshold": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100
+                      },
+                      "customFiltersEnabled": {
+                        "type": "boolean"
+                      },
+                      "trustProjectFilters": {
+                        "type": "boolean"
+                      },
+                      "rawOutputRetention": {
+                        "type": "string",
+                        "enum": [
+                          "never",
+                          "failures",
+                          "always"
+                        ]
+                      },
+                      "rawOutputMaxBytes": {
+                        "type": "integer",
+                        "minimum": 1024,
+                        "maximum": 10000000
+                      },
+                      "rawOutputMaxFiles": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000
+                      },
+                      "rawOutputMaxAgeDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3650
+                      },
+                      "enableGrouping": {
+                        "type": "boolean"
+                      },
+                      "groupingThreshold": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100
+                      },
+                      "stripCodeComments": {
+                        "type": "boolean"
+                      },
+                      "preserveDocstrings": {
+                        "type": "boolean"
+                      },
+                      "enableRenderers": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "codex-responses"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "minBytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2000000
+                      },
+                      "maxOutputBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000
+                      },
+                      "maxCandidateBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000000
+                      },
+                      "maxLines": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "minSearchMatches": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 10000
+                      },
+                      "minLogLines": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 10000
+                      },
+                      "preserveToolNames": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "trim": true
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "session-dedup"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "ccr"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "headroom"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "relevance"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "llmlingua"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "lean-ctx"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "omniglyph"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "languagePacks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "trim": true
+          }
+        },
+        "outputMode": {
+          "type": "boolean"
+        },
+        "outputStyles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "trim": true
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "lite",
+                  "full",
+                  "ultra"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "outputModeIntensity": {
+          "type": "string",
+          "enum": [
+            "lite",
+            "full",
+            "ultra"
+          ]
+        },
+        "isDefault": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "assign": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "routingComboIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "trim": true
+          }
+        }
+      },
+      "required": [
+        "routingComboIds"
+      ],
+      "additionalProperties": false
+    },
+    "settings": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "memoizeCompressionResults": {
+          "type": "boolean"
+        },
+        "defaultMode": {
+          "type": "string",
+          "enum": [
+            "off",
+            "lite",
+            "standard",
+            "aggressive",
+            "ultra",
+            "rtk",
+            "codex-responses",
+            "omniglyph",
+            "stacked"
+          ]
+        },
+        "autoTriggerMode": {
+          "type": "string",
+          "enum": [
+            "off",
+            "lite",
+            "standard",
+            "aggressive",
+            "ultra",
+            "rtk",
+            "codex-responses",
+            "omniglyph",
+            "stacked"
+          ]
+        },
+        "autoTriggerTokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cacheMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "preserveSystemPrompt": {
+          "type": "boolean"
+        },
+        "preserveSystemPromptMode": {
+          "type": "string",
+          "enum": [
+            "always",
+            "whenNoCache",
+            "never"
+          ]
+        },
+        "mcpDescriptionCompressionEnabled": {
+          "type": "boolean"
+        },
+        "comboOverrides": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "off",
+              "lite",
+              "standard",
+              "aggressive",
+              "ultra",
+              "rtk",
+              "codex-responses",
+              "omniglyph",
+              "stacked"
+            ]
+          }
+        },
+        "compressionComboId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "trim": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stackedPipeline": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "lite"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "const": "lite"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "caveman"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "lite",
+                      "full",
+                      "ultra"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "compressRoles": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "assistant",
+                            "system"
+                          ]
+                        }
+                      },
+                      "skipRules": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "minMessageLength": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "preservePatterns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "intensity": {
+                        "type": "string",
+                        "enum": [
+                          "lite",
+                          "full",
+                          "ultra"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "aggressive"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "ultra"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "thresholds": {
+                        "type": "object",
+                        "properties": {
+                          "fullSummary": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "moderate": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "light": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          },
+                          "verbatim": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "toolStrategies": {
+                        "type": "object",
+                        "properties": {
+                          "fileContent": {
+                            "type": "boolean"
+                          },
+                          "grepSearch": {
+                            "type": "boolean"
+                          },
+                          "shellOutput": {
+                            "type": "boolean"
+                          },
+                          "json": {
+                            "type": "boolean"
+                          },
+                          "errorMessage": {
+                            "type": "boolean"
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      "summarizerEnabled": {
+                        "type": "boolean"
+                      },
+                      "maxTokensPerMessage": {
+                        "type": "integer",
+                        "minimum": 256,
+                        "maximum": 32768
+                      },
+                      "minSavingsThreshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "preserveSystemPrompt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "ultra"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "const": "ultra"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "compressionRate": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minScoreThreshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "slmFallbackToAggressive": {
+                        "type": "boolean"
+                      },
+                      "modelPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "trim": true
+                      },
+                      "maxTokensPerMessage": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 32768
+                      },
+                      "preserveSystemPrompt": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "rtk"
+                  },
+                  "intensity": {
+                    "type": "string",
+                    "enum": [
+                      "minimal",
+                      "standard",
+                      "aggressive"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "intensity": {
+                        "type": "string",
+                        "enum": [
+                          "minimal",
+                          "standard",
+                          "aggressive"
+                        ]
+                      },
+                      "applyToToolResults": {
+                        "type": "boolean"
+                      },
+                      "applyToCodeBlocks": {
+                        "type": "boolean"
+                      },
+                      "applyToAssistantMessages": {
+                        "type": "boolean"
+                      },
+                      "enabledFilters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "disabledFilters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "maxLinesPerResult": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100000
+                      },
+                      "maxCharsPerResult": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000
+                      },
+                      "deduplicateThreshold": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100
+                      },
+                      "customFiltersEnabled": {
+                        "type": "boolean"
+                      },
+                      "trustProjectFilters": {
+                        "type": "boolean"
+                      },
+                      "rawOutputRetention": {
+                        "type": "string",
+                        "enum": [
+                          "never",
+                          "failures",
+                          "always"
+                        ]
+                      },
+                      "rawOutputMaxBytes": {
+                        "type": "integer",
+                        "minimum": 1024,
+                        "maximum": 10000000
+                      },
+                      "rawOutputMaxFiles": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000
+                      },
+                      "rawOutputMaxAgeDays": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3650
+                      },
+                      "enableGrouping": {
+                        "type": "boolean"
+                      },
+                      "groupingThreshold": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 100
+                      },
+                      "stripCodeComments": {
+                        "type": "boolean"
+                      },
+                      "preserveDocstrings": {
+                        "type": "boolean"
+                      },
+                      "enableRenderers": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "codex-responses"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "minBytes": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2000000
+                      },
+                      "maxOutputBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000000
+                      },
+                      "maxCandidateBytes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2000000
+                      },
+                      "maxLines": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "minSearchMatches": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 10000
+                      },
+                      "minLogLines": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 10000
+                      },
+                      "preserveToolNames": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100,
+                          "trim": true
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "session-dedup"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "ccr"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "headroom"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "relevance"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "llmlingua"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "lean-ctx"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "const": "omniglyph"
+                  },
+                  "intensity": {
+                    "type": "string"
+                  },
+                  "config": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "cavemanConfig": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "compressRoles": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "assistant",
+                  "system"
+                ]
+              }
+            },
+            "skipRules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "minMessageLength": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "preservePatterns": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "lite",
+                "full",
+                "ultra"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "cavemanOutputMode": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "lite",
+                "full",
+                "ultra"
+              ]
+            },
+            "autoClarity": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "outputStyles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "trim": true
+              },
+              "level": {
+                "type": "string",
+                "enum": [
+                  "lite",
+                  "full",
+                  "ultra"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "level"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "rtkConfig": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "intensity": {
+              "type": "string",
+              "enum": [
+                "minimal",
+                "standard",
+                "aggressive"
+              ]
+            },
+            "applyToToolResults": {
+              "type": "boolean"
+            },
+            "applyToCodeBlocks": {
+              "type": "boolean"
+            },
+            "applyToAssistantMessages": {
+              "type": "boolean"
+            },
+            "enabledFilters": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "disabledFilters": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "maxLinesPerResult": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            },
+            "maxCharsPerResult": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000
+            },
+            "deduplicateThreshold": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 100
+            },
+            "customFiltersEnabled": {
+              "type": "boolean"
+            },
+            "trustProjectFilters": {
+              "type": "boolean"
+            },
+            "rawOutputRetention": {
+              "type": "string",
+              "enum": [
+                "never",
+                "failures",
+                "always"
+              ]
+            },
+            "rawOutputMaxBytes": {
+              "type": "integer",
+              "minimum": 1024,
+              "maximum": 10000000
+            },
+            "rawOutputMaxFiles": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            },
+            "rawOutputMaxAgeDays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            },
+            "enableGrouping": {
+              "type": "boolean"
+            },
+            "groupingThreshold": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 100
+            },
+            "stripCodeComments": {
+              "type": "boolean"
+            },
+            "preserveDocstrings": {
+              "type": "boolean"
+            },
+            "enableRenderers": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "codexResponsesConfig": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "minBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000000
+            },
+            "maxOutputBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000
+            },
+            "maxCandidateBytes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000000
+            },
+            "maxLines": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000
+            },
+            "minSearchMatches": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10000
+            },
+            "minLogLines": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10000
+            },
+            "preserveToolNames": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "trim": true
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "languageConfig": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "defaultLanguage": {
+              "type": "string",
+              "minLength": 1,
+              "trim": true
+            },
+            "autoDetect": {
+              "type": "boolean"
+            },
+            "enabledPacks": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "trim": true
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "aggressive": {
+          "type": "object",
+          "properties": {
+            "thresholds": {
+              "type": "object",
+              "properties": {
+                "fullSummary": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "moderate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "light": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "verbatim": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              },
+              "additionalProperties": false
+            },
+            "toolStrategies": {
+              "type": "object",
+              "properties": {
+                "fileContent": {
+                  "type": "boolean"
+                },
+                "grepSearch": {
+                  "type": "boolean"
+                },
+                "shellOutput": {
+                  "type": "boolean"
+                },
+                "json": {
+                  "type": "boolean"
+                },
+                "errorMessage": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            "summarizerEnabled": {
+              "type": "boolean"
+            },
+            "maxTokensPerMessage": {
+              "type": "integer",
+              "minimum": 256,
+              "maximum": 32768
+            },
+            "minSavingsThreshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "preserveSystemPrompt": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "ultra": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "compressionRate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minScoreThreshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "slmFallbackToAggressive": {
+              "type": "boolean"
+            },
+            "modelPath": {
+              "type": "string",
+              "minLength": 1,
+              "trim": true
+            },
+            "maxTokensPerMessage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32768
+            },
+            "preserveSystemPrompt": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "lite": {
+          "type": "object",
+          "properties": {
+            "compressToolResults": {
+              "type": "boolean"
+            },
+            "maxToolLength": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 256,
+                  "maximum": 1000000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "headroom": {
+          "type": "object",
+          "properties": {
+            "minRows": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 10000
+            }
+          },
+          "additionalProperties": false
+        },
+        "sessionDedup": {
+          "type": "object",
+          "properties": {
+            "minBlockChars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "fuzzy": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "ccr": {
+          "type": "object",
+          "properties": {
+            "minChars": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 1000000
+            },
+            "retrievalRampFactor": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "contextBudget": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "floor",
+                "replace-autotrigger",
+                "off"
+              ]
+            },
+            "policy": {
+              "type": "string",
+              "enum": [
+                "reserve-output",
+                "percentage",
+                "absolute"
+              ]
+            },
+            "outputReserve": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "safetyMargin": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "absoluteBudget": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "ladderOverride": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "engine": {
+                    "type": "string",
+                    "minLength": 1,
+                    "trim": true
+                  },
+                  "intensity": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "engine"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "contextEditing": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "omniglyph": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "string",
+              "enum": [
+                "coding-safe",
+                "balanced",
+                "aggressive",
+                "passthrough"
+              ]
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "liveZone": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "engines": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              },
+              "level": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          }
+        },
+        "enginesExplicit": {
+          "type": "boolean"
+        },
+        "activeComboId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ultraEngine": {
+          "type": "string",
+          "enum": [
+            "heuristic",
+            "slm"
+          ]
+        },
+        "ultraSlmPrewarm": {
+          "type": "boolean"
+        },
+        "exclusions": {
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "accessibility": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "maxTextChars": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "collapseThreshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "collapseKeepHead": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "collapseKeepTail": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "minLengthToProcess": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": false
+    },
+    "retrieve": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "hash": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "head",
+            "tail",
+            "lines",
+            "grep",
+            "stats"
+          ]
+        },
+        "n": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 10000
+        },
+        "start": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pattern": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "unique": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "hash"
+      ],
+      "order": [
+        "hash",
+        "mode",
+        "n",
+        "start",
+        "end",
+        "pattern",
+        "unique"
+      ]
+    }
+  },
+  "engines": {
+    "engines": [
+      {
+        "id": "lite",
+        "name": "Lite",
+        "description": "Fast whitespace, tool-result and image URL reduction.",
+        "icon": "compress",
+        "stackable": true,
+        "stackPriority": 5,
+        "metadata": {
+          "id": "lite",
+          "name": "Lite",
+          "description": "Fast whitespace, tool-result and image URL reduction.",
+          "inputScope": "messages",
+          "targetLatencyMs": 1,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "compressToolResults",
+            "type": "boolean",
+            "label": "Proactively truncate long tool results",
+            "description": "Truncates long tool results during Lite compression. The Maximum tool-result length field (or OMNIROUTE_LITE_MAX_TOOL_LENGTH when that field is unset) sets the cap. Emergency overflow protection may still trim content when the context exceeds the model budget.",
+            "defaultValue": true
+          },
+          {
+            "key": "maxToolLength",
+            "type": "number",
+            "label": "Maximum tool-result length",
+            "description": "Character cap for proactive tool-result truncation. Default 2000. Override with OMNIROUTE_LITE_MAX_TOOL_LENGTH when this field is unset.",
+            "defaultValue": 2000,
+            "min": 256,
+            "max": 1000000
+          }
+        ]
+      },
+      {
+        "id": "caveman",
+        "name": "Caveman",
+        "description": "Rule-based message compression with preservation and validation.",
+        "icon": "compress",
+        "stackable": true,
+        "stackPriority": 20,
+        "metadata": {
+          "id": "caveman",
+          "name": "Caveman",
+          "description": "Rule-based message compression with preservation and validation.",
+          "inputScope": "messages",
+          "targetLatencyMs": 1,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "intensity",
+            "type": "select",
+            "label": "Intensity",
+            "defaultValue": "full",
+            "options": [
+              {
+                "value": "lite",
+                "label": "lite"
+              },
+              {
+                "value": "full",
+                "label": "full"
+              },
+              {
+                "value": "ultra",
+                "label": "ultra"
+              }
+            ]
+          },
+          {
+            "key": "minMessageLength",
+            "type": "number",
+            "label": "Minimum message length",
+            "defaultValue": 50,
+            "min": 0,
+            "max": 10000
+          },
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          }
+        ]
+      },
+      {
+        "id": "aggressive",
+        "name": "Aggressive",
+        "description": "Summarization, tool result compression and progressive aging.",
+        "icon": "speed",
+        "stackable": true,
+        "stackPriority": 30,
+        "metadata": {
+          "id": "aggressive",
+          "name": "Aggressive",
+          "description": "Summarization, tool result compression and progressive aging.",
+          "inputScope": "messages",
+          "targetLatencyMs": 5,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "summarizerEnabled",
+            "type": "boolean",
+            "label": "Summarizer enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "maxTokensPerMessage",
+            "type": "number",
+            "label": "Max tokens per message",
+            "defaultValue": 2048,
+            "min": 256,
+            "max": 32768
+          },
+          {
+            "key": "minSavingsThreshold",
+            "type": "number",
+            "label": "Minimum savings threshold",
+            "defaultValue": 0.05,
+            "min": 0,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": "ultra",
+        "name": "Ultra",
+        "description": "Heuristic token pruning with optional local SLM fallback.",
+        "icon": "bolt",
+        "stackable": true,
+        "stackPriority": 40,
+        "metadata": {
+          "id": "ultra",
+          "name": "Ultra",
+          "description": "Heuristic token pruning with optional local SLM fallback.",
+          "inputScope": "messages",
+          "targetLatencyMs": 5,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": false
+          },
+          {
+            "key": "compressionRate",
+            "type": "number",
+            "label": "Compression rate",
+            "defaultValue": 0.5,
+            "min": 0,
+            "max": 1
+          },
+          {
+            "key": "minScoreThreshold",
+            "type": "number",
+            "label": "Minimum score threshold",
+            "defaultValue": 0.3,
+            "min": 0,
+            "max": 1
+          },
+          {
+            "key": "slmFallbackToAggressive",
+            "type": "boolean",
+            "label": "Fallback to aggressive",
+            "defaultValue": true
+          },
+          {
+            "key": "modelPath",
+            "type": "string",
+            "label": "Model path",
+            "defaultValue": ""
+          },
+          {
+            "key": "maxTokensPerMessage",
+            "type": "number",
+            "label": "Max tokens per message",
+            "defaultValue": 0,
+            "min": 0,
+            "max": 32768
+          }
+        ]
+      },
+      {
+        "id": "rtk",
+        "name": "RTK",
+        "description": "Command-aware tool output compression with declarative filters.",
+        "icon": "filter_alt",
+        "stackable": true,
+        "stackPriority": 10,
+        "metadata": {
+          "id": "rtk",
+          "name": "RTK",
+          "description": "Command-aware tool output compression with declarative filters.",
+          "inputScope": "tool-results",
+          "targetLatencyMs": 5,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "intensity",
+            "type": "select",
+            "label": "Intensity",
+            "defaultValue": "minimal",
+            "options": [
+              {
+                "value": "minimal",
+                "label": "minimal"
+              },
+              {
+                "value": "standard",
+                "label": "standard"
+              },
+              {
+                "value": "aggressive",
+                "label": "aggressive"
+              }
+            ]
+          },
+          {
+            "key": "applyToToolResults",
+            "type": "boolean",
+            "label": "Apply to tool results",
+            "defaultValue": true
+          },
+          {
+            "key": "applyToAssistantMessages",
+            "type": "boolean",
+            "label": "Apply to assistant messages",
+            "defaultValue": false
+          },
+          {
+            "key": "applyToCodeBlocks",
+            "type": "boolean",
+            "label": "Apply to code blocks",
+            "defaultValue": false
+          },
+          {
+            "key": "maxLinesPerResult",
+            "type": "number",
+            "label": "Max lines per result",
+            "defaultValue": 120,
+            "min": 0,
+            "max": 5000
+          },
+          {
+            "key": "maxCharsPerResult",
+            "type": "number",
+            "label": "Max chars per result",
+            "defaultValue": 12000,
+            "min": 0,
+            "max": 500000
+          },
+          {
+            "key": "deduplicateThreshold",
+            "type": "number",
+            "label": "Deduplicate threshold",
+            "defaultValue": 3,
+            "min": 2,
+            "max": 100
+          },
+          {
+            "key": "rawOutputRetention",
+            "type": "select",
+            "label": "Raw output retention",
+            "defaultValue": "never",
+            "options": [
+              {
+                "value": "never",
+                "label": "never"
+              },
+              {
+                "value": "failures",
+                "label": "failures"
+              },
+              {
+                "value": "always",
+                "label": "always"
+              }
+            ]
+          },
+          {
+            "key": "rawOutputMaxFiles",
+            "type": "number",
+            "label": "Max raw-output files (oldest purged beyond this)",
+            "defaultValue": 100000,
+            "min": 1,
+            "max": 10000000
+          },
+          {
+            "key": "rawOutputMaxAgeDays",
+            "type": "number",
+            "label": "Max raw-output age (days)",
+            "defaultValue": 30,
+            "min": 1,
+            "max": 3650
+          },
+          {
+            "key": "enableRenderers",
+            "type": "boolean",
+            "label": "Semantic renderers",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "id": "codex-responses",
+        "name": "Responses Tool Output",
+        "description": "Conservative lossless-first compression for supported Responses tool outputs.",
+        "icon": "data_object",
+        "stackable": true,
+        "stackPriority": 12,
+        "metadata": {
+          "id": "codex-responses",
+          "name": "Responses Tool Output",
+          "description": "Compresses eligible shell, patch, search, build, and JSON outputs.",
+          "inputScope": "tool-results",
+          "targetLatencyMs": 5,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": false
+          },
+          {
+            "key": "minBytes",
+            "type": "number",
+            "label": "Minimum output bytes",
+            "defaultValue": 512,
+            "min": 0,
+            "max": 2000000
+          },
+          {
+            "key": "maxOutputBytes",
+            "type": "number",
+            "label": "Maximum output bytes",
+            "defaultValue": 2097152,
+            "min": 1,
+            "max": 10000000
+          },
+          {
+            "key": "maxCandidateBytes",
+            "type": "number",
+            "label": "Maximum candidate bytes",
+            "defaultValue": 524288,
+            "min": 1,
+            "max": 2000000
+          },
+          {
+            "key": "maxLines",
+            "type": "number",
+            "label": "Maximum retained lines",
+            "defaultValue": 160,
+            "min": 1,
+            "max": 10000
+          }
+        ]
+      },
+      {
+        "id": "session-dedup",
+        "name": "Session Dedup",
+        "description": "Content-addressed cross-turn deduplication: replaces repeated multi-line blocks with short reference markers (R11/N2/TO1, TokenMizer blueprint).",
+        "icon": "content_copy",
+        "stackable": true,
+        "stackPriority": 3,
+        "metadata": {
+          "id": "session-dedup",
+          "name": "Session Dedup",
+          "description": "Content-addressed cross-turn deduplication: replaces repeated multi-line blocks with short reference markers.",
+          "inputScope": "messages",
+          "targetLatencyMs": 1,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "minBlockChars",
+            "type": "number",
+            "label": "Minimum block characters",
+            "description": "Minimum character count for a suffix block to be a dedup candidate.",
+            "defaultValue": 80,
+            "min": 1,
+            "max": 100000
+          },
+          {
+            "key": "fuzzy",
+            "type": "boolean",
+            "label": "Fuzzy near-duplicate dedup",
+            "description": "Opt-in: replace whole messages ~85%+ similar to an earlier one with a recoverable CCR marker.",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "id": "headroom",
+        "name": "Headroom SmartCrusher",
+        "description": "Lossless tabular compaction of homogeneous JSON arrays (H3 + N5 + GP5'). Replaces repetitive JSON arrays with compact columnar blocks, including explicit [N rows] count markers for auditability.",
+        "icon": "compress",
+        "stackable": true,
+        "stackPriority": 15,
+        "metadata": {
+          "id": "headroom",
+          "name": "Headroom SmartCrusher",
+          "description": "Lossless tabular compaction of homogeneous JSON arrays with [N rows] count markers.",
+          "inputScope": "messages",
+          "targetLatencyMs": 5,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "minRows",
+            "type": "number",
+            "label": "Minimum rows to compact",
+            "description": "Minimum number of rows in a homogeneous JSON array to trigger tabular compaction. Default: 8.",
+            "defaultValue": 8,
+            "min": 2,
+            "max": 10000
+          }
+        ]
+      },
+      {
+        "id": "ccr",
+        "name": "CCR (Content-Compression-Retrieve)",
+        "description": "Replaces large blocks of text with content-addressed retrieve markers `[CCR retrieve hash=<24hex> chars=N]`. The original block is stored and retrievable via the `omniroute_ccr_retrieve` MCP tool (H4). Store is principal-scoped: only the storing principal can retrieve their blocks.",
+        "icon": "archive",
+        "stackable": true,
+        "stackPriority": 4,
+        "metadata": {
+          "id": "ccr",
+          "name": "CCR (Content-Compression-Retrieve)",
+          "description": "Reversible compression: large blocks → retrieve marker. Original retrievable via MCP tool (H4). Principal-scoped for tenant isolation.",
+          "inputScope": "messages",
+          "targetLatencyMs": 1,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "minChars",
+            "type": "number",
+            "label": "Minimum block characters",
+            "description": "Minimum character count for a block to be a CCR candidate.",
+            "defaultValue": 600,
+            "min": 100,
+            "max": 1000000
+          },
+          {
+            "key": "retrievalRampFactor",
+            "type": "number",
+            "label": "Retrieval ramp factor (H8)",
+            "description": "How steeply frequently-retrieved blocks resist compression. Each prior retrieval raises the effective minimum block size linearly; 1 disables the ramp (binary skip at the threshold only).",
+            "defaultValue": 2,
+            "min": 1,
+            "max": 100
+          }
+        ]
+      },
+      {
+        "id": "llmlingua",
+        "name": "LLMLingua-2 (Semantic Pruning)",
+        "description": "Async semantic token pruning via LLMLingua-2 (ONNX/worker-thread backend). Compresses prose in non-system messages; fenced code blocks and other preserved constructs are never altered. Fail-opens on any backend error. Production backend: @atjsh/llmlingua-2 (TinyBERT 57 MB default, BERT-base optional) in a worker thread; model lazy-downloaded to DATA_DIR. Optional deps — fail-opens if not installed.",
+        "icon": "brain",
+        "stackable": true,
+        "stackPriority": 35,
+        "metadata": {
+          "id": "llmlingua",
+          "name": "LLMLingua-2 (Semantic Pruning)",
+          "description": "ONNX-based semantic token classification. Compresses prose only; code blocks and preserved constructs are protected. Fail-open on model/worker error.",
+          "inputScope": "messages",
+          "targetLatencyMs": 200,
+          "supportsPreview": false,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "model",
+            "type": "select",
+            "label": "Model",
+            "defaultValue": "tinybert",
+            "options": [
+              {
+                "value": "tinybert",
+                "label": "TinyBERT (57MB, fast — default)"
+              },
+              {
+                "value": "bert-base",
+                "label": "BERT-base (710MB, higher accuracy)"
+              }
+            ]
+          },
+          {
+            "key": "minTokens",
+            "type": "number",
+            "label": "Min tokens (floor)",
+            "defaultValue": 2000,
+            "min": 0,
+            "max": 100000
+          },
+          {
+            "key": "compressionRate",
+            "type": "number",
+            "label": "Compression rate (keep ratio)",
+            "defaultValue": 0.5,
+            "min": 0.1,
+            "max": 0.9
+          },
+          {
+            "key": "modelPath",
+            "type": "string",
+            "label": "Model path (offline override)",
+            "defaultValue": ""
+          }
+        ]
+      },
+      {
+        "id": "lean-ctx",
+        "name": "lean-ctx",
+        "description": "Optional local sidecar that compresses tool output and history through POST /v1/compress. Documents, images, thinking and tool-use blocks stay on the original request. Fails open on timeout, auth failure, or an invalid reply.",
+        "icon": "compress",
+        "stackable": true,
+        "stackPriority": 36,
+        "metadata": {
+          "id": "lean-ctx",
+          "name": "lean-ctx",
+          "description": "External messages-in/messages-out compressor. Text leaves are projected; structured blocks are not sent.",
+          "inputScope": "mixed",
+          "targetLatencyMs": 500,
+          "supportsPreview": false,
+          "stable": false
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "baseUrl",
+            "type": "string",
+            "label": "Sidecar base URL",
+            "description": "http(s) origin of the local sidecar. Defaults to LEAN_CTX_BASE_URL or port 4444.",
+            "defaultValue": "http://127.0.0.1:4444"
+          },
+          {
+            "key": "apiKey",
+            "type": "string",
+            "label": "Bearer token",
+            "description": "Optional proxy token. Empty uses LEAN_CTX_API_KEY, or sends no Authorization header.",
+            "defaultValue": ""
+          },
+          {
+            "key": "timeoutMs",
+            "type": "number",
+            "label": "Timeout (ms)",
+            "defaultValue": 3000,
+            "min": 100,
+            "max": 30000
+          },
+          {
+            "key": "compressUserMessages",
+            "type": "boolean",
+            "label": "Compress user messages",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "id": "ionizer",
+        "name": "Ionizer",
+        "description": "Lossy statistical sampling of oversized homogeneous JSON arrays. Keeps schema + error rows + first/last rows + a seeded uniform middle sample inline; stores the whole array in CCR for recovery. Complements headroom (lossless) as the fallback when columnar still overflows.",
+        "icon": "filter_alt",
+        "stackable": true,
+        "stackPriority": 13,
+        "metadata": {
+          "id": "ionizer",
+          "name": "Ionizer",
+          "description": "Lossy statistical sampling of oversized homogeneous JSON arrays, reversible via CCR.",
+          "inputScope": "messages",
+          "targetLatencyMs": 2,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": true
+          },
+          {
+            "key": "threshold",
+            "type": "number",
+            "label": "Row threshold",
+            "description": "Only arrays with more than this many object rows are sampled. Default: 200.",
+            "defaultValue": 200,
+            "min": 2,
+            "max": 1000000
+          },
+          {
+            "key": "targetRows",
+            "type": "number",
+            "label": "Target kept rows",
+            "description": "Approximate number of rows kept inline after sampling. Default: 50.",
+            "defaultValue": 50,
+            "min": 1,
+            "max": 100000
+          }
+        ]
+      },
+      {
+        "id": "relevance",
+        "name": "Relevance",
+        "description": "Extractive sentence scoring against the last user query.",
+        "icon": "target",
+        "stackable": true,
+        "stackPriority": 18,
+        "metadata": {
+          "id": "relevance",
+          "name": "Relevance",
+          "description": "Extractive sentence scoring against the last user query.",
+          "inputScope": "messages",
+          "targetLatencyMs": 2,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": false
+          },
+          {
+            "key": "compressToolResults",
+            "type": "boolean",
+            "label": "Compress tool results",
+            "description": "Opt in to lossy relevance filtering of tool results.",
+            "defaultValue": false
+          },
+          {
+            "key": "overlapThreshold",
+            "type": "number",
+            "label": "Overlap threshold",
+            "description": "Sentences with Jaccard overlap below this are candidates for removal.",
+            "defaultValue": 0.1,
+            "min": 0,
+            "max": 1
+          },
+          {
+            "key": "budgetPercent",
+            "type": "number",
+            "label": "Budget percent",
+            "description": "Target fraction of original character count to retain (0–1).",
+            "defaultValue": 0.5,
+            "min": 0.1,
+            "max": 1
+          },
+          {
+            "key": "boilerplateWeight",
+            "type": "number",
+            "label": "Boilerplate weight",
+            "description": "Weight applied to boilerplate penalty when scoring sentences.",
+            "defaultValue": 0.5,
+            "min": 0,
+            "max": 1
+          }
+        ]
+      },
+      {
+        "id": "llm",
+        "name": "LLM Compressor (opt-in)",
+        "description": "Opt-in LLM-tier compression: condenses the prose of non-system messages via a pluggable chat-completion backend. Default-off and a no-op until an operator both enables it and wires a real backend; fenced code blocks and system messages are never sent to the model. Fail-opens on any backend error.",
+        "icon": "robot",
+        "stackable": true,
+        "stackPriority": 38,
+        "metadata": {
+          "id": "llm",
+          "name": "LLM Compressor (opt-in)",
+          "description": "Opt-in LLM-tier prose compression via a pluggable backend. Default-off / no-op; code blocks and system messages are protected; fail-open on backend error.",
+          "inputScope": "messages",
+          "targetLatencyMs": 1500,
+          "supportsPreview": false,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": false
+          },
+          {
+            "key": "model",
+            "type": "string",
+            "label": "Compression model",
+            "defaultValue": ""
+          },
+          {
+            "key": "minTokens",
+            "type": "number",
+            "label": "Min tokens (floor)",
+            "defaultValue": 2000,
+            "min": 0,
+            "max": 100000
+          },
+          {
+            "key": "compressionRate",
+            "type": "number",
+            "label": "Compression rate (keep ratio)",
+            "defaultValue": 0.5,
+            "min": 0.1,
+            "max": 0.9
+          }
+        ]
+      },
+      {
+        "id": "read-lifecycle",
+        "name": "Read Lifecycle (opt-in)",
+        "description": "Collapses stale/superseded file-Read tool results: when the same path is re-read or modified later in the conversation, earlier Reads are replaced with a short stub, keeping the current Read intact. Lossy + opt-in (default off). Supports Anthropic and OpenAI tool shapes.",
+        "icon": "history",
+        "stackable": true,
+        "stackPriority": 5,
+        "metadata": {
+          "id": "read-lifecycle",
+          "name": "Read Lifecycle (opt-in)",
+          "description": "Collapse superseded file-Read tool results (same path re-read/modified later). Lossy, opt-in, default off. Anthropic + OpenAI shapes.",
+          "inputScope": "messages",
+          "targetLatencyMs": 2,
+          "supportsPreview": true,
+          "stable": true
+        },
+        "configSchema": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "label": "Enabled",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "id": "omniglyph",
+        "name": "OmniGlyph",
+        "description": "Contexto-como-imagem para Claude Fable 5 na rota direta medida; wires GPT nativos ficam disponíveis apenas após recibo de fidelidade do provedor.",
+        "icon": "image",
+        "stackable": true,
+        "stackPriority": 90,
+        "metadata": {
+          "id": "omniglyph",
+          "name": "OmniGlyph",
+          "description": "Contexto-como-imagem para Claude Fable 5 na rota direta medida; transformadores GPT nativos permanecem fail-closed até validação do provedor.",
+          "inputScope": "mixed",
+          "targetLatencyMs": 250,
+          "supportsPreview": true,
+          "stable": false,
+          "executionStages": [
+            "pre-translation",
+            "post-translation"
+          ]
+        },
+        "configSchema": []
+      }
+    ]
+  },
+  "rules": {
+    "rules": [
+      {
+        "name": "redundant_phrasing",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "Replace verbose stock phrases with shorter equivalents."
+      },
+      {
+        "name": "pleasantries",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "Drop conversational acknowledgements that do not change request meaning."
+      },
+      {
+        "name": "polite_framing",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "polite framing"
+      },
+      {
+        "name": "hedging",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "hedging"
+      },
+      {
+        "name": "verbose_instructions",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "verbose instructions"
+      },
+      {
+        "name": "filler_adverbs",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "filler adverbs"
+      },
+      {
+        "name": "articles",
+        "context": "all",
+        "category": "terse",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "Remove English articles from prose while protected technical tokens stay intact."
+      },
+      {
+        "name": "filler_phrases",
+        "context": "user",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "filler phrases"
+      },
+      {
+        "name": "redundant_openers",
+        "context": "user",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "redundant openers"
+      },
+      {
+        "name": "verbose_requests",
+        "context": "user",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "verbose requests"
+      },
+      {
+        "name": "leader_phrases",
+        "context": "all",
+        "category": "terse",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "Remove leading helper phrases before the actual instruction or answer."
+      },
+      {
+        "name": "self_reference",
+        "context": "user",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "self reference"
+      },
+      {
+        "name": "excessive_gratitude",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "excessive gratitude"
+      },
+      {
+        "name": "qualifier_removal",
+        "context": "all",
+        "category": "filler",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "qualifier removal"
+      },
+      {
+        "name": "compound_collapse",
+        "context": "all",
+        "category": "context",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "compound collapse"
+      },
+      {
+        "name": "explanatory_prefix",
+        "context": "all",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "explanatory prefix"
+      },
+      {
+        "name": "question_to_directive",
+        "context": "user",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "question to directive"
+      },
+      {
+        "name": "context_setup",
+        "context": "user",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "context setup"
+      },
+      {
+        "name": "intent_clarification",
+        "context": "user",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "intent clarification"
+      },
+      {
+        "name": "background_removal",
+        "context": "all",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "background removal"
+      },
+      {
+        "name": "meta_commentary",
+        "context": "all",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "meta commentary"
+      },
+      {
+        "name": "purpose_statement",
+        "context": "all",
+        "category": "context",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "purpose statement"
+      },
+      {
+        "name": "list_conjunction",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "list conjunction"
+      },
+      {
+        "name": "purpose_phrases",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "purpose phrases"
+      },
+      {
+        "name": "redundant_quantifiers",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "redundant quantifiers"
+      },
+      {
+        "name": "verbose_connectors",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "verbose connectors"
+      },
+      {
+        "name": "transition_removal",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "transition removal"
+      },
+      {
+        "name": "emphasis_removal",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "emphasis removal"
+      },
+      {
+        "name": "passive_voice",
+        "context": "all",
+        "category": "structural",
+        "minIntensity": "full",
+        "intensities": [
+          "full",
+          "ultra"
+        ],
+        "description": "passive voice"
+      },
+      {
+        "name": "repeated_context",
+        "context": "all",
+        "category": "dedup",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "repeated context"
+      },
+      {
+        "name": "repeated_question",
+        "context": "user",
+        "category": "dedup",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "repeated question"
+      },
+      {
+        "name": "reestablished_context",
+        "context": "all",
+        "category": "dedup",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "reestablished context"
+      },
+      {
+        "name": "summary_replacement",
+        "context": "assistant",
+        "category": "dedup",
+        "minIntensity": "lite",
+        "intensities": [
+          "lite",
+          "full",
+          "ultra"
+        ],
+        "description": "summary replacement"
+      },
+      {
+        "name": "ultra_abbreviations",
+        "context": "all",
+        "category": "ultra",
+        "minIntensity": "ultra",
+        "intensities": [
+          "ultra"
+        ],
+        "description": "ultra abbreviations"
+      }
+    ]
+  },
+  "languages": {
+    "languages": [
+      "en",
+      "zh",
+      "it",
+      "pt-BR",
+      "es",
+      "de",
+      "fr",
+      "ru",
+      "ja",
+      "hu",
+      "id"
+    ],
+    "packs": [
+      {
+        "language": "de",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 31
+      },
+      {
+        "language": "en",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 49
+      },
+      {
+        "language": "es",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 48
+      },
+      {
+        "language": "fr",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 31
+      },
+      {
+        "language": "hu",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 54
+      },
+      {
+        "language": "id",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 53
+      },
+      {
+        "language": "it",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 47
+      },
+      {
+        "language": "ja",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 29
+      },
+      {
+        "language": "pt-BR",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 49
+      },
+      {
+        "language": "ru",
+        "categories": [
+          "context",
+          "dedup",
+          "filler",
+          "structural",
+          "ultra"
+        ],
+        "ruleCount": 32
+      },
+      {
+        "language": "zh",
+        "categories": [
+          "dedup",
+          "filler",
+          "ultra"
+        ],
+        "ruleCount": 16
+      }
+    ]
+  },
+  "plan": [
+    {
+      "id": "session-dedup",
+      "priority": 3,
+      "mode": "stacked"
+    },
+    {
+      "id": "ccr",
+      "priority": 4,
+      "mode": "stacked"
+    },
+    {
+      "id": "lite",
+      "priority": 5,
+      "mode": "lite"
+    },
+    {
+      "id": "rtk",
+      "priority": 10,
+      "mode": "rtk"
+    },
+    {
+      "id": "codex-responses",
+      "priority": 12,
+      "mode": "codex-responses"
+    },
+    {
+      "id": "headroom",
+      "priority": 15,
+      "mode": "stacked"
+    },
+    {
+      "id": "relevance",
+      "priority": 18
+    },
+    {
+      "id": "caveman",
+      "priority": 20,
+      "mode": "standard"
+    },
+    {
+      "id": "aggressive",
+      "priority": 30,
+      "mode": "aggressive"
+    },
+    {
+      "id": "llmlingua",
+      "priority": 35,
+      "mode": "stacked"
+    },
+    {
+      "id": "lean-ctx",
+      "priority": 36,
+      "mode": "stacked"
+    },
+    {
+      "id": "ultra",
+      "priority": 40,
+      "mode": "ultra"
+    },
+    {
+      "id": "omniglyph",
+      "priority": 90,
+      "mode": "omniglyph"
+    }
+  ],
+  "deprecated": {
+    "error": {
+      "message": "The default compression pipeline is now derived from the engines map. Edit engines at <path>.",
+      "type": "invalid_request_error",
+      "code": "model_shutdown"
+    }
+  }
+}

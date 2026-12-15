@@ -1,0 +1,1757 @@
+{
+  "endpoints": [
+    [
+      "/v1/video-bridge/drilldown",
+      "video"
+    ],
+    [
+      "/v1/multimodal-embeddings",
+      "embeddings"
+    ],
+    [
+      "/v1/chat/completions",
+      "chat"
+    ],
+    [
+      "/v1/sound-generation",
+      "elevenlabs"
+    ],
+    [
+      "/v1/speech-to-text",
+      "elevenlabs"
+    ],
+    [
+      "/v1/text-to-speech",
+      "elevenlabs"
+    ],
+    [
+      "/v1/completions",
+      "chat"
+    ],
+    [
+      "/v1/moderations",
+      "moderations"
+    ],
+    [
+      "/v1/embeddings",
+      "embeddings"
+    ],
+    [
+      "/v1/responses",
+      "chat"
+    ],
+    [
+      "/v1/systemone",
+      "decisions"
+    ],
+    [
+      "/v1/decisions",
+      "decisions"
+    ],
+    [
+      "/v1/messages",
+      "chat"
+    ],
+    [
+      "/v1/batches",
+      "batches"
+    ],
+    [
+      "/v1/search",
+      "search"
+    ],
+    [
+      "/v1/images",
+      "images"
+    ],
+    [
+      "/v1/voices",
+      "elevenlabs"
+    ],
+    [
+      "/v1/videos",
+      "video"
+    ],
+    [
+      "/v1/rerank",
+      "rerank"
+    ],
+    [
+      "/v1/models",
+      "models"
+    ],
+    [
+      "/v1/agents",
+      "agents"
+    ],
+    [
+      "/v1/audio",
+      "audio"
+    ],
+    [
+      "/v1/music",
+      "music"
+    ],
+    [
+      "/v1/files",
+      "files"
+    ],
+    [
+      "/v1/fal",
+      "fal"
+    ],
+    [
+      "/v1/ocr",
+      "ocr"
+    ],
+    [
+      "/v1/web",
+      "web-fetch"
+    ]
+  ],
+  "access": {
+    "type": "object",
+    "properties": [
+      [
+        "add",
+        {
+          "type": "object",
+          "properties": [
+            [
+              "models",
+              {
+                "maxItems": 1000,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ],
+            [
+              "combos",
+              {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            ]
+          ]
+        }
+      ],
+      [
+        "remove",
+        {
+          "type": "object",
+          "properties": [
+            [
+              "models",
+              {
+                "maxItems": 1000,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ],
+            [
+              "combos",
+              {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            ]
+          ]
+        }
+      ],
+      [
+        "switchToRestricted",
+        {
+          "type": "boolean"
+        }
+      ]
+    ]
+  },
+  "fields": [
+    {
+      "column": "model_access_mode",
+      "field": "modelAccessMode",
+      "kind": "modelAccessMode"
+    },
+    {
+      "column": "allowed_models",
+      "field": "allowedModels",
+      "kind": "list"
+    },
+    {
+      "column": "blocked_models",
+      "field": "blockedModels",
+      "kind": "list"
+    },
+    {
+      "column": "allowed_combos",
+      "field": "allowedCombos",
+      "kind": "combos"
+    },
+    {
+      "column": "allowed_connections",
+      "field": "allowedConnections",
+      "kind": "list"
+    },
+    {
+      "column": "preferred_connections",
+      "field": "preferredConnections",
+      "kind": "list"
+    },
+    {
+      "column": "allowed_quotas",
+      "field": "allowedQuotas",
+      "kind": "list"
+    },
+    {
+      "column": "no_log",
+      "field": "noLog",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "auto_resolve",
+      "field": "autoResolve",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "is_active",
+      "field": "isActive",
+      "kind": "boolTrue"
+    },
+    {
+      "column": "is_banned",
+      "field": "isBanned",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "access_schedule",
+      "field": "accessSchedule",
+      "kind": "schedule"
+    },
+    {
+      "column": "max_requests_per_day",
+      "field": "maxRequestsPerDay",
+      "kind": "nullableInt"
+    },
+    {
+      "column": "max_requests_per_minute",
+      "field": "maxRequestsPerMinute",
+      "kind": "nullableInt"
+    },
+    {
+      "column": "throttle_delay_ms",
+      "field": "throttleDelayMs",
+      "kind": "nullableInt"
+    },
+    {
+      "column": "rate_limits",
+      "field": "rateLimits",
+      "kind": "rateLimits"
+    },
+    {
+      "column": "max_sessions",
+      "field": "maxSessions",
+      "kind": "int0"
+    },
+    {
+      "column": "ip_allowlist",
+      "field": "ipAllowlist",
+      "kind": "list"
+    },
+    {
+      "column": "scopes",
+      "field": "scopes",
+      "kind": "list"
+    },
+    {
+      "column": "proxy_id",
+      "field": "proxyId",
+      "kind": "nullableString"
+    },
+    {
+      "column": "allowed_endpoints",
+      "field": "allowedEndpoints",
+      "kind": "list"
+    },
+    {
+      "column": "stream_default_mode",
+      "field": "streamDefaultMode",
+      "kind": "enum",
+      "values": [
+        "legacy",
+        "json"
+      ],
+      "fallback": "legacy"
+    },
+    {
+      "column": "codex_service_mode",
+      "field": "codexServiceMode",
+      "kind": "enum",
+      "values": [
+        "inherit",
+        "default",
+        "priority",
+        "flex"
+      ],
+      "fallback": "inherit"
+    },
+    {
+      "column": "cache_default_mode",
+      "field": "cacheDefaultMode",
+      "kind": "enum",
+      "values": [
+        "legacy",
+        "bypass"
+      ],
+      "fallback": "legacy"
+    },
+    {
+      "column": "disable_non_public_models",
+      "field": "disableNonPublicModels",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "allow_usage_command",
+      "field": "allowUsageCommand",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "usage_limit_enabled",
+      "field": "usageLimitEnabled",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "daily_usage_limit_usd",
+      "field": "dailyUsageLimitUsd",
+      "kind": "nullablePositive"
+    },
+    {
+      "column": "weekly_usage_limit_usd",
+      "field": "weeklyUsageLimitUsd",
+      "kind": "nullablePositive"
+    },
+    {
+      "column": "five_hour_usage_limit_usd",
+      "field": "fiveHourUsageLimitUsd",
+      "kind": "nullablePositive"
+    },
+    {
+      "column": "chaos_mode_enabled",
+      "field": "chaosModeEnabled",
+      "kind": "boolFalse"
+    },
+    {
+      "column": "compression_enabled",
+      "field": "compressionEnabled",
+      "kind": "boolTrue"
+    },
+    {
+      "column": "allow_auto_combos",
+      "field": "allowAutoCombos",
+      "kind": "boolTrue"
+    },
+    {
+      "column": "allow_cc_discovery_aliases",
+      "field": "allowCcDiscoveryAliases",
+      "kind": "boolTrue"
+    },
+    {
+      "column": "catalog_scope",
+      "field": "catalogScope",
+      "kind": "enum",
+      "values": [
+        "all",
+        "combos",
+        "models"
+      ],
+      "fallback": "all"
+    },
+    {
+      "column": "forced_model",
+      "field": "forcedModel",
+      "kind": "nullableString"
+    }
+  ],
+  "related": {
+    "groups": {
+      "table": "key_group_members",
+      "keyColumn": "key_id",
+      "config": [
+        "group_id"
+      ],
+      "ignored": [
+        "key_id",
+        "created_at"
+      ]
+    },
+    "domainBudget": {
+      "table": "domain_budgets",
+      "keyColumn": "api_key_id",
+      "config": [
+        "daily_limit_usd",
+        "weekly_limit_usd",
+        "monthly_limit_usd",
+        "warning_threshold",
+        "reset_interval",
+        "reset_time"
+      ],
+      "ignored": [
+        "api_key_id",
+        "budget_reset_at",
+        "last_budget_reset_at",
+        "warning_emitted_at",
+        "warning_period_start"
+      ]
+    },
+    "quotaLimits": {
+      "table": "api_key_quota_limits",
+      "keyColumn": "api_key_id",
+      "config": [
+        "tpm_limit",
+        "rpm_limit",
+        "monthly_amount_usd"
+      ],
+      "ignored": [
+        "api_key_id",
+        "updated_at"
+      ]
+    },
+    "tokenLimits": {
+      "table": "api_key_token_limits",
+      "keyColumn": "api_key_id",
+      "config": [
+        "scope_type",
+        "scope_value",
+        "metric",
+        "token_limit",
+        "reset_interval",
+        "reset_time",
+        "enabled"
+      ],
+      "ignored": [
+        "id",
+        "api_key_id",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "autoCandidateOverrides": {
+      "table": "auto_candidate_overrides",
+      "keyColumn": "api_key_id",
+      "config": [
+        "auto_channel",
+        "connection_id",
+        "excluded"
+      ],
+      "ignored": [
+        "id",
+        "api_key_id",
+        "created_at"
+      ]
+    },
+    "reasoningRules": {
+      "table": "reasoning_routing_rules",
+      "keyColumn": "api_key_id",
+      "config": [
+        "name",
+        "description",
+        "scope",
+        "combo_id",
+        "connection_id",
+        "model_pattern",
+        "source_effort",
+        "request_tags",
+        "tag_match_mode",
+        "effort_mode",
+        "target_effort",
+        "target_kind",
+        "target_model",
+        "target_combo_id",
+        "budget_action",
+        "budget_tokens",
+        "priority",
+        "enabled"
+      ],
+      "ignored": [
+        "id",
+        "api_key_id",
+        "created_at",
+        "updated_at"
+      ]
+    }
+  },
+  "policy": {
+    "type": "object",
+    "properties": [
+      [
+        "schemaVersion",
+        {
+          "type": "number",
+          "const": 1
+        }
+      ],
+      [
+        "key",
+        {
+          "type": "object",
+          "properties": [
+            [
+              "modelAccessMode",
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "restricted"
+                ]
+              }
+            ],
+            [
+              "allowedModels",
+              {
+                "maxItems": 1000,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ],
+            [
+              "blockedModels",
+              {
+                "maxItems": 1000,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ],
+            [
+              "allowedCombos",
+              {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            ],
+            [
+              "allowedConnections",
+              {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              }
+            ],
+            [
+              "preferredConnections",
+              {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              }
+            ],
+            [
+              "allowedQuotas",
+              {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            ],
+            [
+              "noLog",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "autoResolve",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "isActive",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "isBanned",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "accessSchedule",
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": [
+                      [
+                        "enabled",
+                        {
+                          "type": "boolean"
+                        }
+                      ],
+                      [
+                        "from",
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{2}:\\d{2}$"
+                        }
+                      ],
+                      [
+                        "until",
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{2}:\\d{2}$"
+                        }
+                      ],
+                      [
+                        "days",
+                        {
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 6
+                          }
+                        }
+                      ],
+                      [
+                        "tz",
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      ]
+                    ],
+                    "required": [
+                      "enabled",
+                      "from",
+                      "until",
+                      "days",
+                      "tz"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "maxRequestsPerDay",
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "maxRequestsPerMinute",
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "throttleDelayMs",
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 300000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "rateLimits",
+              {
+                "anyOf": [
+                  {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": [
+                        [
+                          "limit",
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        [
+                          "window",
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ]
+                      ],
+                      "required": [
+                        "limit",
+                        "window"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "maxSessions",
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            ],
+            [
+              "ipAllowlist",
+              {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                }
+              }
+            ],
+            [
+              "scopes",
+              {
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              }
+            ],
+            [
+              "proxyId",
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "allowedEndpoints",
+              {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                }
+              }
+            ],
+            [
+              "streamDefaultMode",
+              {
+                "type": "string",
+                "enum": [
+                  "legacy",
+                  "json"
+                ]
+              }
+            ],
+            [
+              "codexServiceMode",
+              {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "default",
+                  "priority",
+                  "flex"
+                ]
+              }
+            ],
+            [
+              "cacheDefaultMode",
+              {
+                "type": "string",
+                "enum": [
+                  "legacy",
+                  "bypass"
+                ]
+              }
+            ],
+            [
+              "disableNonPublicModels",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "allowUsageCommand",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "usageLimitEnabled",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "dailyUsageLimitUsd",
+              {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "weeklyUsageLimitUsd",
+              {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "fiveHourUsageLimitUsd",
+              {
+                "default": null,
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "chaosModeEnabled",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "compressionEnabled",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "allowAutoCombos",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "allowCcDiscoveryAliases",
+              {
+                "type": "boolean"
+              }
+            ],
+            [
+              "catalogScope",
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "combos",
+                  "models"
+                ]
+              }
+            ],
+            [
+              "forcedModel",
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ]
+          ],
+          "required": [
+            "modelAccessMode",
+            "allowedModels",
+            "blockedModels",
+            "allowedCombos",
+            "allowedConnections",
+            "preferredConnections",
+            "allowedQuotas",
+            "noLog",
+            "autoResolve",
+            "isActive",
+            "isBanned",
+            "accessSchedule",
+            "maxRequestsPerDay",
+            "maxRequestsPerMinute",
+            "throttleDelayMs",
+            "rateLimits",
+            "maxSessions",
+            "ipAllowlist",
+            "scopes",
+            "proxyId",
+            "allowedEndpoints",
+            "streamDefaultMode",
+            "codexServiceMode",
+            "cacheDefaultMode",
+            "disableNonPublicModels",
+            "allowUsageCommand",
+            "usageLimitEnabled",
+            "dailyUsageLimitUsd",
+            "weeklyUsageLimitUsd",
+            "chaosModeEnabled",
+            "compressionEnabled",
+            "allowAutoCombos",
+            "allowCcDiscoveryAliases",
+            "catalogScope",
+            "forcedModel"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      [
+        "related",
+        {
+          "type": "object",
+          "properties": [
+            [
+              "groupIds",
+              {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              }
+            ],
+            [
+              "domainBudget",
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": [
+                      [
+                        "dailyLimitUsd",
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      ],
+                      [
+                        "weeklyLimitUsd",
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      ],
+                      [
+                        "monthlyLimitUsd",
+                        {
+                          "type": "number",
+                          "minimum": 0
+                        }
+                      ],
+                      [
+                        "warningThreshold",
+                        {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      ],
+                      [
+                        "resetInterval",
+                        {
+                          "type": "string",
+                          "enum": [
+                            "daily",
+                            "weekly",
+                            "monthly"
+                          ]
+                        }
+                      ],
+                      [
+                        "resetTime",
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{2}:\\d{2}$"
+                        }
+                      ]
+                    ],
+                    "required": [
+                      "dailyLimitUsd",
+                      "weeklyLimitUsd",
+                      "monthlyLimitUsd",
+                      "warningThreshold",
+                      "resetInterval",
+                      "resetTime"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "quotaLimits",
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": [
+                      [
+                        "tpmLimit",
+                        {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      ],
+                      [
+                        "rpmLimit",
+                        {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      ],
+                      [
+                        "monthlyAmountUsd",
+                        {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      ]
+                    ],
+                    "required": [
+                      "tpmLimit",
+                      "rpmLimit",
+                      "monthlyAmountUsd"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            [
+              "tokenLimits",
+              {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": [
+                    [
+                      "scopeType",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "model",
+                          "provider",
+                          "global"
+                        ]
+                      }
+                    ],
+                    [
+                      "scopeValue",
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    [
+                      "metric",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "total",
+                          "input",
+                          "output"
+                        ]
+                      }
+                    ],
+                    [
+                      "tokenLimit",
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    ],
+                    [
+                      "resetInterval",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "daily",
+                          "weekly",
+                          "monthly"
+                        ]
+                      }
+                    ],
+                    [
+                      "resetTime",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d{2}:\\d{2}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "enabled",
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  ],
+                  "required": [
+                    "scopeType",
+                    "scopeValue",
+                    "tokenLimit",
+                    "resetInterval",
+                    "resetTime",
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            ],
+            [
+              "autoCandidateOverrides",
+              {
+                "maxItems": 500,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": [
+                    [
+                      "autoChannel",
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    ],
+                    [
+                      "connectionId",
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    ],
+                    [
+                      "excluded",
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  ],
+                  "required": [
+                    "autoChannel",
+                    "connectionId",
+                    "excluded"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            ],
+            [
+              "reasoningRules",
+              {
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": [
+                    [
+                      "name",
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    ],
+                    [
+                      "description",
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    ],
+                    [
+                      "scope",
+                      {
+                        "type": "string",
+                        "const": "apiKey"
+                      }
+                    ],
+                    [
+                      "comboId",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "connectionId",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "modelPattern",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "sourceEffort",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "any",
+                              "missing"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "low",
+                              "medium",
+                              "high",
+                              "xhigh",
+                              "max",
+                              "ultra"
+                            ]
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "requestTags",
+                      {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      }
+                    ],
+                    [
+                      "tagMatchMode",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "any",
+                          "all"
+                        ]
+                      }
+                    ],
+                    [
+                      "effortMode",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "inherit",
+                          "default",
+                          "force"
+                        ]
+                      }
+                    ],
+                    [
+                      "targetEffort",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "low",
+                              "medium",
+                              "high",
+                              "xhigh",
+                              "max",
+                              "ultra"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "targetKind",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "keep",
+                          "model",
+                          "combo"
+                        ]
+                      }
+                    ],
+                    [
+                      "targetModel",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "targetComboId",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "budgetAction",
+                      {
+                        "type": "string",
+                        "enum": [
+                          "preserve",
+                          "remove",
+                          "set"
+                        ]
+                      }
+                    ],
+                    [
+                      "budgetTokens",
+                      {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 10000000
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    ],
+                    [
+                      "priority",
+                      {
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      }
+                    ],
+                    [
+                      "enabled",
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  ],
+                  "required": [
+                    "name",
+                    "description",
+                    "scope",
+                    "comboId",
+                    "connectionId",
+                    "modelPattern",
+                    "sourceEffort",
+                    "requestTags",
+                    "tagMatchMode",
+                    "effortMode",
+                    "targetEffort",
+                    "targetKind",
+                    "targetModel",
+                    "targetComboId",
+                    "budgetAction",
+                    "budgetTokens",
+                    "priority",
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            ]
+          ],
+          "required": [
+            "groupIds",
+            "domainBudget",
+            "quotaLimits",
+            "tokenLimits",
+            "autoCandidateOverrides",
+            "reasoningRules"
+          ],
+          "additionalProperties": false
+        }
+      ],
+      [
+        "expiry",
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": [
+                [
+                  "mode",
+                  {
+                    "type": "string",
+                    "const": "none"
+                  }
+                ]
+              ],
+              "required": [
+                "mode"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": [
+                [
+                  "mode",
+                  {
+                    "type": "string",
+                    "const": "relative"
+                  }
+                ],
+                [
+                  "ttlSeconds",
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 315360000
+                  }
+                ]
+              ],
+              "required": [
+                "mode",
+                "ttlSeconds"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      ]
+    ],
+    "required": [
+      "schemaVersion",
+      "key",
+      "related",
+      "expiry"
+    ],
+    "additionalProperties": false
+  },
+  "create": {
+    "type": "object",
+    "properties": [
+      [
+        "name",
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ],
+      [
+        "description",
+        {
+          "type": "string",
+          "maxLength": 2000
+        }
+      ],
+      [
+        "policy",
+        {
+          "policy": true
+        }
+      ],
+      [
+        "fromKeyId",
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ],
+      [
+        "acknowledge",
+        {
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      ]
+    ],
+    "required": [
+      "name"
+    ],
+    "additionalProperties": false
+  },
+  "update": {
+    "type": "object",
+    "properties": [
+      [
+        "revision",
+        {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      ],
+      [
+        "name",
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ],
+      [
+        "description",
+        {
+          "type": "string",
+          "maxLength": 2000
+        }
+      ],
+      [
+        "policy",
+        {
+          "policy": true
+        }
+      ]
+    ],
+    "required": [
+      "revision"
+    ],
+    "additionalProperties": false
+  },
+  "issue": {
+    "type": "object",
+    "properties": [
+      [
+        "name",
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      ],
+      [
+        "policy",
+        {
+          "policy": true
+        }
+      ],
+      [
+        "templateRef",
+        {
+          "type": "object",
+          "properties": [
+            [
+              "id",
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            ],
+            [
+              "revision",
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            ]
+          ],
+          "required": [
+            "id",
+            "revision"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    ],
+    "required": [
+      "name",
+      "policy"
+    ],
+    "additionalProperties": false
+  }
+}

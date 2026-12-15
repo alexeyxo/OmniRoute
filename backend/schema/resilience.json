@@ -1,0 +1,121 @@
+{
+  "antigravityTimingTelemetry": {
+    "enabled": false
+  },
+  "requestQueue": {
+    "autoEnableApiKeyProviders": true,
+    "requestsPerMinute": 60,
+    "minTimeBetweenRequestsMs": 350,
+    "concurrentRequests": 6,
+    "globalConcurrentRequests": 0,
+    "maxWaitMs": 30000,
+    "executionMaxWaitMs": 600000,
+    "maxQueueDepth": 0
+  },
+  "preferredAccountFailover": {
+    "enabled": false,
+    "defaultTimeoutMs": 20000,
+    "providerTimeoutsMs": {},
+    "modelTimeoutsMs": {}
+  },
+  "connectionCooldown": {
+    "oauth": {
+      "baseCooldownMs": 5000,
+      "useUpstreamRetryHints": false,
+      "maxBackoffSteps": 8
+    },
+    "apikey": {
+      "baseCooldownMs": 3000,
+      "useUpstreamRetryHints": true,
+      "maxBackoffSteps": 5
+    }
+  },
+  "providerBreaker": {
+    "oauth": {
+      "failureThreshold": 8,
+      "degradationThreshold": 5,
+      "resetTimeoutMs": 60000
+    },
+    "apikey": {
+      "failureThreshold": 12,
+      "degradationThreshold": 7,
+      "resetTimeoutMs": 30000
+    }
+  },
+  "tokenRefreshBreaker": {
+    "scope": "provider",
+    "failureThreshold": 5,
+    "cooldownMs": 1800000
+  },
+  "waitForCooldown": {
+    "enabled": true,
+    "maxRetries": 3,
+    "maxRetryWaitSec": 30
+  },
+  "comboCooldownWait": {
+    "enabled": true,
+    "maxWaitMs": 90000,
+    "maxAttempts": 5,
+    "budgetMs": 300000
+  },
+  "quotaShareConcurrencyLimit": {
+    "enabled": true
+  },
+  "streamStallCooldown": {
+    "enabled": false
+  },
+  "p2cLatency": {
+    "weight": 0
+  },
+  "streamRecovery": {
+    "enabled": false,
+    "continueMidStream": false,
+    "throughputWatchdog": {
+      "enabled": false,
+      "warmupMs": 30000,
+      "windowMs": 30000,
+      "minUsefulBytesPerSecond": 4,
+      "minUsefulBytes": 1
+    }
+  },
+  "providerCooldown": {
+    "enabled": false,
+    "minRetryCooldownMs": 5000,
+    "maxRetryCooldownMs": 300000
+  },
+  "quotaPreflight": {
+    "enabled": false,
+    "defaultThresholdPercent": 2,
+    "warnThresholdPercent": 20,
+    "providerWindowDefaults": {}
+  },
+  "providerQuotaOverrides": {},
+  "credentialHealthCheck": {
+    "intervalMinutes": 60
+  },
+  "legacy": {
+    "profiles": {
+      "oauth": {
+        "transientCooldown": 5000,
+        "rateLimitCooldown": 5000,
+        "maxBackoffLevel": 8,
+        "circuitBreakerThreshold": 8,
+        "degradationThreshold": 5,
+        "circuitBreakerReset": 60000
+      },
+      "apikey": {
+        "transientCooldown": 3000,
+        "rateLimitCooldown": 0,
+        "maxBackoffLevel": 5,
+        "circuitBreakerThreshold": 12,
+        "degradationThreshold": 7,
+        "circuitBreakerReset": 30000
+      }
+    },
+    "defaults": {
+      "requestsPerMinute": 60,
+      "minTimeBetweenRequests": 350,
+      "concurrentRequests": 6
+    }
+  }
+}

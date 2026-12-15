@@ -1,0 +1,360 @@
+{
+  "defaults": {
+    "logs": {
+      "detailedLogsEnabled": true,
+      "callLogPipelineEnabled": false,
+      "maxDetailSizeKb": 500,
+      "ringBufferSize": 1000
+    },
+    "backup": {
+      "autoBackupEnabled": false,
+      "autoBackupFrequency": "never",
+      "keepLastNBackups": 3
+    },
+    "cache": {
+      "semanticCacheEnabled": true,
+      "semanticCacheMaxSize": 100,
+      "semanticCacheTTL": 1800000,
+      "semanticCacheVectorEnabled": false,
+      "semanticCacheBackend": "memory",
+      "semanticCacheThreshold": 0.8,
+      "semanticCacheEmbeddingProvider": "lemonade",
+      "semanticCacheEmbeddingModel": "harrier-oss-v1-0.6b",
+      "semanticCacheEmbeddingDimension": 1024,
+      "semanticCacheEmbeddingBaseUrl": "",
+      "semanticCacheEmbeddingApiKey": "",
+      "semanticCacheRedisUrl": "",
+      "semanticCacheRedisPrefix": "omniroute:semcache:",
+      "semanticCacheRequireZeroTemp": true,
+      "promptCacheEnabled": true,
+      "promptCacheStrategy": "auto",
+      "alwaysPreserveClientCache": "auto",
+      "modelCatalogCacheTtlMs": 60000
+    },
+    "retention": {
+      "quotaSnapshots": 90,
+      "compressionAnalytics": 30,
+      "mcpAudit": 30,
+      "configAudit": 30,
+      "a2aEvents": 30,
+      "callLogs": 7,
+      "conversationTurnNodes": 30,
+      "usageHistory": 365,
+      "memoryEntries": 180,
+      "domainCostHistory": 30,
+      "compressionCacheStats": 30,
+      "xpAuditLog": 30,
+      "compressionRunTelemetry": 30,
+      "mediaStoreMaxMb": 2048,
+      "autoCleanupEnabled": true
+    },
+    "aggregation": {
+      "enabled": false,
+      "rawDataRetentionDays": 7,
+      "granularity": "daily"
+    },
+    "optimization": {
+      "autoVacuumMode": "INCREMENTAL",
+      "scheduledVacuum": "weekly",
+      "vacuumHour": 2,
+      "pageSize": 4096,
+      "cacheSize": 16384,
+      "optimizeOnStartup": true
+    }
+  },
+  "schemas": {
+    "logs": {
+      "detailedLogsEnabled": {
+        "type": "boolean"
+      },
+      "callLogPipelineEnabled": {
+        "type": "boolean"
+      },
+      "maxDetailSizeKb": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+      },
+      "ringBufferSize": {
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 10000
+      }
+    },
+    "backup": {
+      "autoBackupEnabled": {
+        "type": "boolean"
+      },
+      "autoBackupFrequency": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "never"
+                  },
+                  {
+                    "type": "string",
+                    "const": "daily"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": "weekly"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "const": "monthly"
+          }
+        ]
+      },
+      "keepLastNBackups": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+      }
+    },
+    "cache": {
+      "semanticCacheEnabled": {
+        "type": "boolean"
+      },
+      "semanticCacheMaxSize": {
+        "type": "integer",
+        "minimum": 10,
+        "maximum": 1000
+      },
+      "semanticCacheTTL": {
+        "type": "integer",
+        "minimum": 60000,
+        "maximum": 9007199254740991
+      },
+      "promptCacheEnabled": {
+        "type": "boolean"
+      },
+      "promptCacheStrategy": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "string",
+                "const": "system-only"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "const": "manual"
+          }
+        ]
+      },
+      "alwaysPreserveClientCache": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "auto"
+              },
+              {
+                "type": "string",
+                "const": "always"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "const": "never"
+          }
+        ]
+      },
+      "modelCatalogCacheTtlMs": {
+        "type": "integer",
+        "minimum": 500,
+        "maximum": 60000
+      }
+    },
+    "retention": {
+      "quotaSnapshots": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "compressionAnalytics": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "mcpAudit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "configAudit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "a2aEvents": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "callLogs": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "conversationTurnNodes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "usageHistory": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "memoryEntries": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "domainCostHistory": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "compressionCacheStats": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "xpAuditLog": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "compressionRunTelemetry": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 365
+      },
+      "mediaStoreMaxMb": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1048576
+      },
+      "autoCleanupEnabled": {
+        "type": "boolean"
+      }
+    },
+    "aggregation": {
+      "enabled": {
+        "type": "boolean"
+      },
+      "rawDataRetentionDays": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 3650
+      },
+      "granularity": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "hourly"
+              },
+              {
+                "type": "string",
+                "const": "daily"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "const": "weekly"
+          }
+        ]
+      }
+    },
+    "optimization": {
+      "autoVacuumMode": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "NONE"
+              },
+              {
+                "type": "string",
+                "const": "FULL"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "const": "INCREMENTAL"
+          }
+        ]
+      },
+      "scheduledVacuum": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "never"
+                  },
+                  {
+                    "type": "string",
+                    "const": "daily"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "const": "weekly"
+              }
+            ]
+          },
+          {
+            "type": "string",
+            "const": "monthly"
+          }
+        ]
+      },
+      "vacuumHour": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 23
+      },
+      "pageSize": {
+        "type": "number",
+        "minimum": 512,
+        "maximum": 65536,
+        "multipleOf": 512
+      },
+      "cacheSize": {
+        "type": "integer",
+        "exclusiveMinimum": 0,
+        "maximum": 1000000
+      },
+      "optimizeOnStartup": {
+        "type": "boolean"
+      }
+    }
+  }
+}

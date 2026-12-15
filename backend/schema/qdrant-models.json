@@ -1,0 +1,422 @@
+{
+  "models": [
+    {
+      "value": "bedrock/amazon.titan-embed-image-v1",
+      "label": "bedrock/amazon.titan-embed-image-v1 - Titan Multimodal Embeddings G1 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "bedrock/amazon.titan-embed-text-v1",
+      "label": "bedrock/amazon.titan-embed-text-v1 - Titan Text Embeddings G1 (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "bedrock/amazon.titan-embed-text-v2:0",
+      "label": "bedrock/amazon.titan-embed-text-v2:0 - Titan Text Embeddings V2 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "bedrock/cohere.embed-english-v3",
+      "label": "bedrock/cohere.embed-english-v3 - Cohere Embed English v3 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "bedrock/cohere.embed-multilingual-v3",
+      "label": "bedrock/cohere.embed-multilingual-v3 - Cohere Embed Multilingual v3 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "bedrock/cohere.embed-v4:0",
+      "label": "bedrock/cohere.embed-v4:0 - Cohere Embed v4 (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "cloudflare-ai/@cf/baai/bge-base-en-v1.5",
+      "label": "cloudflare-ai/@cf/baai/bge-base-en-v1.5 - BGE Base EN v1.5 (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "cloudflare-ai/@cf/baai/bge-large-en-v1.5",
+      "label": "cloudflare-ai/@cf/baai/bge-large-en-v1.5 - BGE Large EN v1.5 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "cloudflare-ai/@cf/baai/bge-m3",
+      "label": "cloudflare-ai/@cf/baai/bge-m3 - BGE-M3 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "clova-studio/clova-embedding-v2",
+      "label": "clova-studio/clova-embedding-v2 - CLOVA Embedding v2 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "cohere/embed-multilingual-light-v3.0",
+      "label": "cohere/embed-multilingual-light-v3.0 - Embed Multilingual Light v3.0"
+    },
+    {
+      "value": "cohere/embed-multilingual-light-v3.0-images",
+      "label": "cohere/embed-multilingual-light-v3.0-images - Embed Multilingual Light v3.0 Image"
+    },
+    {
+      "value": "cohere/embed-multilingual-v3.0",
+      "label": "cohere/embed-multilingual-v3.0 - Embed Multilingual v3.0"
+    },
+    {
+      "value": "cohere/embed-multilingual-v3.0-images",
+      "label": "cohere/embed-multilingual-v3.0-images - Embed Multilingual v3.0 Image"
+    },
+    {
+      "value": "cohere/embed-v4.0",
+      "label": "cohere/embed-v4.0 - Embed v4.0"
+    },
+    {
+      "value": "deapi/Bge_M3_FP16",
+      "label": "deapi/Bge_M3_FP16 - BGE-M3 (deAPI) (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "deepinfra/BAAI/bge-base-en-v1.5",
+      "label": "deepinfra/BAAI/bge-base-en-v1.5 - BGE Base EN v1.5 (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "deepinfra/BAAI/bge-large-en-v1.5",
+      "label": "deepinfra/BAAI/bge-large-en-v1.5 - BGE Large EN v1.5 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "deepinfra/BAAI/bge-m3",
+      "label": "deepinfra/BAAI/bge-m3 - BGE-M3 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "deepinfra/intfloat/e5-large-v2",
+      "label": "deepinfra/intfloat/e5-large-v2 - E5 Large v2 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "deepinfra/Qwen/Qwen3-Embedding-0.6B",
+      "label": "deepinfra/Qwen/Qwen3-Embedding-0.6B - Qwen3 Embedding 0.6B (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "deepinfra/Qwen/Qwen3-Embedding-4B",
+      "label": "deepinfra/Qwen/Qwen3-Embedding-4B - Qwen3 Embedding 4B (2560d)",
+      "dimensions": 2560
+    },
+    {
+      "value": "deepinfra/Qwen/Qwen3-Embedding-8B",
+      "label": "deepinfra/Qwen/Qwen3-Embedding-8B - Qwen3 Embedding 8B (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "deepinfra/thenlper/gte-large",
+      "label": "deepinfra/thenlper/gte-large - GTE Large (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "digitalocean/qwen3-embedding-0.6b",
+      "label": "digitalocean/qwen3-embedding-0.6b - Qwen3 Embedding 0.6B"
+    },
+    {
+      "value": "fireworks/accounts/fireworks/models/qwen3-embedding-8b",
+      "label": "fireworks/accounts/fireworks/models/qwen3-embedding-8b - Qwen3 Embedding 8B (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "fireworks/nomic-ai/nomic-embed-text-v1.5",
+      "label": "fireworks/nomic-ai/nomic-embed-text-v1.5 - Nomic Embed Text v1.5 (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "gemini/gemini-embedding-001",
+      "label": "gemini/gemini-embedding-001 - Gemini Embedding 001 (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "gemini/gemini-embedding-2",
+      "label": "gemini/gemini-embedding-2 - Gemini Embedding 2 (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "gemini/gemini-embedding-2-preview",
+      "label": "gemini/gemini-embedding-2-preview - Gemini Embedding 2 Preview (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "github/text-embedding-3-small",
+      "label": "github/text-embedding-3-small - Text Embedding 3 Small (GitHub) (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "github/text-embedding-ada-002",
+      "label": "github/text-embedding-ada-002 - Text Embedding Ada 002 (GitHub) (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "hcnsec/Qwen3-Embedding-8B",
+      "label": "hcnsec/Qwen3-Embedding-8B - Qwen3 Embedding 8B"
+    },
+    {
+      "value": "jina-ai/jina-clip-v2",
+      "label": "jina-ai/jina-clip-v2 - Jina CLIP v2 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "jina-ai/jina-code-embeddings-0.5b",
+      "label": "jina-ai/jina-code-embeddings-0.5b - Jina Code Embeddings 0.5B (896d)",
+      "dimensions": 896
+    },
+    {
+      "value": "jina-ai/jina-code-embeddings-1.5b",
+      "label": "jina-ai/jina-code-embeddings-1.5b - Jina Code Embeddings 1.5B (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "jina-ai/jina-colbert-v2",
+      "label": "jina-ai/jina-colbert-v2 - Jina ColBERT v2 (128d)",
+      "dimensions": 128
+    },
+    {
+      "value": "jina-ai/jina-embeddings-v4",
+      "label": "jina-ai/jina-embeddings-v4 - Jina Embeddings v4 (2048d)",
+      "dimensions": 2048
+    },
+    {
+      "value": "jina-ai/jina-embeddings-v5-omni-nano",
+      "label": "jina-ai/jina-embeddings-v5-omni-nano - Jina Embeddings v5 Omni Nano (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "jina-ai/jina-embeddings-v5-omni-small",
+      "label": "jina-ai/jina-embeddings-v5-omni-small - Jina Embeddings v5 Omni Small (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "jina-ai/jina-embeddings-v5-text-nano",
+      "label": "jina-ai/jina-embeddings-v5-text-nano - Jina Embeddings v5 Text Nano (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "jina-ai/jina-embeddings-v5-text-small",
+      "label": "jina-ai/jina-embeddings-v5-text-small - Jina Embeddings v5 Text Small (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "lemonade/harrier-oss-v1-0.6b",
+      "label": "lemonade/harrier-oss-v1-0.6b - Harrier OSS v1 0.6B (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "mistral/mistral-embed",
+      "label": "mistral/mistral-embed - Mistral Embed (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "mixedbread/mixedbread-ai/mxbai-embed-2d-large-v1",
+      "label": "mixedbread/mixedbread-ai/mxbai-embed-2d-large-v1 - Mixedbread Embed 2D Large v1 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "mixedbread/mixedbread-ai/mxbai-embed-large-v1",
+      "label": "mixedbread/mixedbread-ai/mxbai-embed-large-v1 - Mixedbread Embed Large v1 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "nan/qwen3-embedding",
+      "label": "nan/qwen3-embedding - Qwen3 Embedding (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "nanogpt/text-embedding-3-large",
+      "label": "nanogpt/text-embedding-3-large - Text Embedding 3 Large (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "nanogpt/text-embedding-3-small",
+      "label": "nanogpt/text-embedding-3-small - Text Embedding 3 Small (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "nebius/Qwen/Qwen3-Embedding-8B",
+      "label": "nebius/Qwen/Qwen3-Embedding-8B - Qwen3 Embedding 8B (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "nvidia/nv-embedqa-e5-v5",
+      "label": "nvidia/nv-embedqa-e5-v5 - NV EmbedQA E5 v5 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "nvidia/nvidia/nv-embedqa-e5-v5",
+      "label": "nvidia/nvidia/nv-embedqa-e5-v5 - NV EmbedQA E5 v5 (1024d)"
+    },
+    {
+      "value": "ollama-local/bge-m3",
+      "label": "ollama-local/bge-m3 - BGE M3"
+    },
+    {
+      "value": "ollama-local/embeddinggemma",
+      "label": "ollama-local/embeddinggemma - EmbeddingGemma"
+    },
+    {
+      "value": "ollama-local/nomic-embed-text",
+      "label": "ollama-local/nomic-embed-text - Nomic Embed Text"
+    },
+    {
+      "value": "openai/text-embedding-3-large",
+      "label": "openai/text-embedding-3-large - Text Embedding 3 Large (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "openai/text-embedding-3-small",
+      "label": "openai/text-embedding-3-small - Text Embedding 3 Small (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "openai/text-embedding-ada-002",
+      "label": "openai/text-embedding-ada-002 - Text Embedding Ada 002 (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "openrouter/baai/bge-m3",
+      "label": "openrouter/baai/bge-m3 - BGE-M3 (OpenRouter) (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "openrouter/google/gemini-embedding-001",
+      "label": "openrouter/google/gemini-embedding-001 - Gemini Embedding 001 (OpenRouter) (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "openrouter/google/gemini-embedding-2",
+      "label": "openrouter/google/gemini-embedding-2 - Gemini Embedding 2 (OpenRouter) (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "openrouter/google/gemini-embedding-2-preview",
+      "label": "openrouter/google/gemini-embedding-2-preview - Gemini Embedding 2 Preview (OpenRouter) (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "openrouter/mistralai/mistral-embed-2312",
+      "label": "openrouter/mistralai/mistral-embed-2312 - Mistral Embed (OpenRouter) (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "openrouter/openai/text-embedding-3-large",
+      "label": "openrouter/openai/text-embedding-3-large - Text Embedding 3 Large (OpenRouter) (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "openrouter/openai/text-embedding-3-small",
+      "label": "openrouter/openai/text-embedding-3-small - Text Embedding 3 Small (OpenRouter) (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "openrouter/qwen/qwen3-embedding-4b",
+      "label": "openrouter/qwen/qwen3-embedding-4b - Qwen3 Embedding 4B (OpenRouter) (2560d)",
+      "dimensions": 2560
+    },
+    {
+      "value": "openrouter/qwen/qwen3-embedding-8b",
+      "label": "openrouter/qwen/qwen3-embedding-8b - Qwen3 Embedding 8B (OpenRouter) (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "paraloncloud/multilingual-e5-small",
+      "label": "paraloncloud/multilingual-e5-small - Multilingual E5 Small (384d)",
+      "dimensions": 384
+    },
+    {
+      "value": "together/BAAI/bge-large-en-v1.5",
+      "label": "together/BAAI/bge-large-en-v1.5 - BGE Large EN v1.5 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "together/togethercomputer/m2-bert-80M-8k-retrieval",
+      "label": "together/togethercomputer/m2-bert-80M-8k-retrieval - M2 BERT 80M 8K (768d)",
+      "dimensions": 768
+    },
+    {
+      "value": "upstage/embedding-passage",
+      "label": "upstage/embedding-passage - Embedding Passage (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "upstage/embedding-query",
+      "label": "upstage/embedding-query - Embedding Query (4096d)",
+      "dimensions": 4096
+    },
+    {
+      "value": "vercel-ai-gateway/text-embedding-3-large",
+      "label": "vercel-ai-gateway/text-embedding-3-large - Text Embedding 3 Large (3072d)",
+      "dimensions": 3072
+    },
+    {
+      "value": "vercel-ai-gateway/text-embedding-3-small",
+      "label": "vercel-ai-gateway/text-embedding-3-small - Text Embedding 3 Small (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "voyage-ai/voyage-3-large",
+      "label": "voyage-ai/voyage-3-large - Voyage 3 Large (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-3.5",
+      "label": "voyage-ai/voyage-3.5 - Voyage 3.5 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-3.5-lite",
+      "label": "voyage-ai/voyage-3.5-lite - Voyage 3.5 Lite (512d)",
+      "dimensions": 512
+    },
+    {
+      "value": "voyage-ai/voyage-4",
+      "label": "voyage-ai/voyage-4 - Voyage 4 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-4-large",
+      "label": "voyage-ai/voyage-4-large - Voyage 4 Large (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-4-lite",
+      "label": "voyage-ai/voyage-4-lite - Voyage 4 Lite (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-code-2",
+      "label": "voyage-ai/voyage-code-2 - Voyage Code 2 (1536d)",
+      "dimensions": 1536
+    },
+    {
+      "value": "voyage-ai/voyage-code-3",
+      "label": "voyage-ai/voyage-code-3 - Voyage Code 3 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-finance-2",
+      "label": "voyage-ai/voyage-finance-2 - Voyage Finance 2 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-law-2",
+      "label": "voyage-ai/voyage-law-2 - Voyage Law 2 (1024d)",
+      "dimensions": 1024
+    },
+    {
+      "value": "voyage-ai/voyage-multilingual-2",
+      "label": "voyage-ai/voyage-multilingual-2 - Voyage Multilingual 2 (1024d)",
+      "dimensions": 1024
+    }
+  ],
+  "keyless": [
+    "lemonade",
+    "ollama-local"
+  ]
+}
